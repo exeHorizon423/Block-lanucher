@@ -21,7 +21,7 @@ The engine and the original Android launcher are **not** our work. Full credit g
 - **New home screen:** a voxel night world with a rift gate, block-style buttons and a 3D player preview.
 - **Hotbar navigation:** nine slots for moving between the launcher's pages.
 - **New look:** dark surfaces with deep violet and electric purple accents.
-- **New logo:** app icon and TV banner.
+- **Old logo:** app icon and TV banner.
 - **Discord removed:** buttons, Rich Presence, webhook and related settings.
 - **Accounts kept:** Microsoft, Ely.by and Offline (local).
 
