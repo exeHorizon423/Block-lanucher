@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Volt Launcher scalable TV banner, obsidian & crimson-red, no game assets. -->
+<!-- VOLT scalable TV banner: violet voxel block and bolt, no game assets. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="320dp" android:height="180dp"
     android:viewportWidth="320" android:viewportHeight="180">
-    <path android:fillColor="#07070A" android:pathData="M0,0h320v180h-320z" />
-    <path android:fillColor="#9A9AA8" android:pathData="M126,38l28,88l20,0l42,-96l-18,0l-34,76l-20,-68z" />
-    <path android:fillColor="#F4F4F8" android:pathData="M116,42l30,88l20,0l42,-96l-22,0l-30,70l-18,-62z" />
-    <path android:fillColor="#DC143C" android:pathData="M0,162h320v18h-320z" />
+    <path android:fillColor="#0C0716" android:pathData="M0,0h320v180h-320z" />
+    <group android:translateX="70" android:translateY="0" android:scaleX="0.17578" android:scaleY="0.17578">
+        <path android:fillColor="#B98BFF" android:pathData="M512,150L826,331L512,512L198,331z" />
+        <path android:fillColor="#6A2FD6" android:pathData="M198,331L512,512L512,874L198,693z" />
+        <path android:fillColor="#3D1A86" android:pathData="M512,512L826,331L826,693L512,874z" />
+        <path android:fillColor="#FFF4A8" android:strokeColor="#14081F" android:strokeWidth="18" android:pathData="M560,222L358,556L482,556L430,820L690,436L548,436L638,222z" />
+    </group>
 </vector>
