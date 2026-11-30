@@ -27,7 +27,7 @@ The engine and the original Android launcher are **not** our work. Full credit g
 
 ## Download
 
-1. Open the **[Android APK ](https://github.com/exeHorizon423/volt-bypass-ui/actions/runs/46334952793/artifacts/15340570751)**
+1. Open the **[Android APK ](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/actions/runs/46334952793/artifacts/15340570751)**
 2. Choose the latest auto install file`Volt-Launcher-…-arm64-v8a`.
 3. Download the ZIP, extract it and install the APK.
 
