@@ -1284,7 +1284,7 @@ jobs:
                   if bad_entry is not None:
                       raise RuntimeError(f"Corrupted ZIP entry in staged APK: {bad_entry}")
 
-              shutil.copy2("LICENSE", dist / "LICENSE.txt")
+              (dist / "LICENSE.txt").write_bytes(Path("LICENSE").read_bytes() + b"\n\n" + Path("NOTICE").read_bytes())
               shutil.copy2("THIRD_PARTY_NOTICES.md", dist / "THIRD_PARTY_NOTICES.md")
 
               sha256 = hashlib.sha256(dst_apk.read_bytes()).hexdigest()

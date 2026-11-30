@@ -80,7 +80,7 @@ def main():
 
     build_targets(abis, parallel, invoke)
     check_source()
-    shutil.copy2(ROOT / 'LICENSE', output / 'LICENSE.txt')
+    (output / 'LICENSE.txt').write_bytes((ROOT / 'LICENSE').read_bytes() + b'\n\n' + (ROOT / 'NOTICE').read_bytes())
     shutil.copy2(ROOT / 'THIRD_PARTY_NOTICES.md', output / 'THIRD_PARTY_NOTICES.md')
     sums = ''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n'
                    for p in sorted(output.glob(f'Horizon-Android-{version}-*.apk')))

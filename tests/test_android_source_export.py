@@ -12,7 +12,7 @@ from check_public_tree import prohibited
 
 class SourceExportTests(unittest.TestCase):
     def source(self, root):
-        for name in ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'Cargo.toml', 'README.md']:
+        for name in ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'Cargo.toml', 'README.md']:
             (root / name).write_text('Original source\n', encoding='utf-8')
 
     def test_private_inputs_are_excluded_and_workflows_inactive(self):

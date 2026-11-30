@@ -198,7 +198,7 @@ def main():
                                environment.get('HORIZON_ANDROID_BUILD_COMMIT', 'unknown'))
     assets = ROOT / '.local/android/gradle-assets'
     assets.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(ROOT / 'LICENSE', assets / 'LICENSE.txt')
+    (assets / 'LICENSE.txt').write_bytes((ROOT / 'LICENSE').read_bytes() + b'\n\n' + (ROOT / 'NOTICE').read_bytes())
     shutil.copyfile(ROOT / 'THIRD_PARTY_NOTICES.md', assets / 'THIRD_PARTY_NOTICES.md')
     shutil.copyfile(engine_data(args.public), assets / 'engine-data.zip')
     controls = ROOT / '.local/android/bedrock-controls.zip'

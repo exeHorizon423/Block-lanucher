@@ -52,6 +52,8 @@ Run the **Android APK** workflow from the Actions tab with:
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Copyright (c) 2026 Ludovic Marie and the Horizon contributors. Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The Bypass UI Edition changes are licensed under the [Apache License 2.0](LICENSE).
+
+The Horizon engine and the original Volt Launcher code remain under the MIT License, Copyright (c) 2026 Ludovic Marie and the Horizon contributors; that notice is kept in [NOTICE](NOTICE). Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 This project is not affiliated with or endorsed by Mojang or Microsoft. Minecraft is a trademark of Mojang. Play with a copy of the game you own.

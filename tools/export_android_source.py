@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DIRECTORIES = {'.githooks', '.github', 'benchmarks', 'crates', 'docs', 'launcher',
                'mods', 'packaging', 'packs', 'tests', 'third_party', 'tools', 'website', 'xtask'}
 FILES = {'.dockerignore', '.gitattributes', '.gitignore', 'AGENTS.md', 'CLAUDE.md',
-         'Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', 'CONTRIBUTING.md', 'CONTRIBUTING_ANDROID.md', 'LICENSE', 'README.md',
+         'Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', 'CONTRIBUTING.md', 'CONTRIBUTING_ANDROID.md', 'LICENSE', 'NOTICE', 'README.md',
          'research-lock.json', 'THIRD_PARTY_NOTICES.md'}
 SKIP = {'.git', '.local', 'target', 'build', 'dist', 'logs', 'node_modules',
         '__pycache__', '.gradle', '.venv', '.horizon-cache'}
@@ -67,7 +67,7 @@ def export(root, output):
             inactive.append(relative)
         payload.append((destination, data))
         entries.append({'path': destination, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()})
-    required = {'LICENSE', 'THIRD_PARTY_NOTICES.md', 'Cargo.toml', 'README.md'}
+    required = {'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'Cargo.toml', 'README.md'}
     if not required.issubset({e['path'] for e in entries}):
         raise ValueError('Missing source/license files')
     workflow = root / 'packaging/android/source-checks.yml'
