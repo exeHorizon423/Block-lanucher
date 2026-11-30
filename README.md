@@ -1,7 +1,57 @@
-# Volt Launcher — Project Shutdown Notice
+<p align="center"><img src="docs/volt/logo.png" alt="VOLT Launcher" width="640"></p>
 
-This project has been permanently shut down. After extensive development and testing, we have encountered a large number of persistent bugs, stability problems, compatibility issues, performance regressions, and other technical challenges that could not be resolved in a maintainable way. These issues affected core functionality, the Android port, touch controls, modding support, rendering, and overall reliability across different devices and Minecraft versions. Continuing development on the current codebase was no longer viable.
+<h1 align="center">VOLT Launcher: Bypass UI Edition</h1>
+<p align="center">Android ARM64 (<code>arm64-v8a</code>) · New violet block-world UI · No Discord</p>
 
-The owner is now working on a new project called **Volt+**. Volt+ is a direct continuation of this effort, rebuilt from the ground up with lessons learned from the problems encountered here. It aims to deliver a more stable, better-architected native Rust Minecraft experience for Android while carrying forward the original goals of Vulkan rendering, modern touch controls, sandboxed mods, and a clean launcher experience.
+## 1. UI Engine, APK and Real Developers
 
-Thank you to everyone who tried Volt Launcher, reported issues, and supported the project. All further development and announcements will move to Volt+.
+The engine and the original Android launcher are **not** our work. Full credit goes to:
+
+| Work | Real developer |
+|---|---|
+| Horizon engine (Minecraft Java rewritten in Rust) | [Ludovic Marie](https://github.com/ludovic111) and the Horizon contributors |
+| Original Volt Launcher (Android app and APK) | [entitybrian](https://github.com/entitybrian69-bit) · [original repository](https://github.com/entitybrian69-bit/Volt-launcher) |
+
+## 2. Main Developer of the Bypass UI Edition
+
+**[exeHorizon423](https://github.com/exeHorizon423)**: the new interface, Discord removal and this edition.
+
+## What changed
+
+- **New home screen:** a voxel night world with a rift gate, block-style buttons and a 3D player preview.
+- **Hotbar navigation:** nine slots for moving between the launcher's pages.
+- **New look:** dark surfaces with deep violet and electric purple accents.
+- **New logo:** app icon and TV banner.
+- **Discord removed:** buttons, Rich Presence, webhook and related settings.
+- **Accounts kept:** Microsoft, Ely.by and Offline (local).
+
+## Download
+
+1. Open the [Android APK workflow](../../actions/workflows/android-apk.yml).
+2. Choose the latest run that has an artifact named `Volt-Launcher-…-arm64-v8a`.
+3. Download the ZIP, extract it and install the APK.
+
+**Requirements:** Android 9 or newer on a 64-bit ARM device. The app downloads the game's files from Mojang's servers.
+
+## Current limits
+
+- This is a **test build** (`fast` profile, app id `ae.net.Voltlauncher.debug`). It installs beside the stable app.
+- The extra registry mods that the original release builds bundle are **not included**, because their source was unavailable.
+- It has not yet been verified on a physical phone.
+- The in-app updater and project links point to `exeHorizon423/Volt-launcher`, not to this repository.
+
+## Build
+
+Run the **Android APK** workflow from the Actions tab with:
+
+| Input | Value |
+|---|---|
+| `abis` | `arm64-v8a` |
+| `profile` | `fast` |
+| `publish_release` | off |
+
+## License
+
+MIT, see [LICENSE](LICENSE). Copyright (c) 2026 Ludovic Marie and the Horizon contributors. Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+This project is not affiliated with or endorsed by Mojang or Microsoft. Minecraft is a trademark of Mojang. Play with a copy of the game you own.
