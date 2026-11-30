@@ -57,5 +57,8 @@ The Bypass UI Edition changes are licensed under the [Apache License 2.0](LICENS
 The Horizon engine and the original Volt Launcher code remain under the MIT License, Copyright (c) 2026 Ludovic Marie and the Horizon contributors; that notice is kept in [NOTICE](NOTICE). Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 This project is not affiliated with or endorsed by Mojang or Microsoft. Minecraft is a trademark of Mojang. Play with a copy of the game you own.
+<h2 align="center">New UI</h2>
 
-**[Screenshots](Screenshot_20261130-075250192.jpg)**
+<p align="center">
+  <img src="Screenshot_20261130-075250192.jpg" width="95%" alt="New UI Screenshot"/>
+</p>
