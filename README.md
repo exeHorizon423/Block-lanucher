@@ -62,3 +62,10 @@ This project is not affiliated with or endorsed by Mojang or Microsoft. Minecraf
 <p align="center">
   <img src="Screenshot_20261130-075250192.jpg" width="95%" alt="New UI Screenshot"/>
 </p>
+
+
+
+
+## Old UI
+
+![Old UI](screenshots/Screenshot_20261130-083717652.jpg)
