@@ -396,6 +396,8 @@ pub struct Ui<'a> {
     /// Physical pixels per dp.
     pub density: f32,
     scale: f32,
+    /// Draw rounded shapes as bevelled blocks (the VOLT launcher's look).
+    pub blocky: bool,
 }
 impl<'a> Ui<'a> {
     /// `cursor` is in GUI pixels, like every screen's input.
@@ -410,6 +412,7 @@ impl<'a> Ui<'a> {
             cursor: (cursor.0 * scale / density, cursor.1 * scale / density),
             density,
             scale,
+            blocky: false,
             batch,
         }
     }
@@ -519,6 +522,14 @@ impl<'a> Ui<'a> {
             .min(((x1 - x0) / 2.0).floor())
             .min(((y1 - y0) / 2.0).floor())
             .max(0.0);
+        if self.blocky && r >= 1.0 {
+            // A square block with a one-step notch at each corner.
+            let n = (2.0 * self.density).round().min(r);
+            self.raw_fill(x0 + n, y0, x1 - n, y0 + n, color);
+            self.raw_fill(x0, y0 + n, x1, y1 - n, color);
+            self.raw_fill(x0 + n, y1 - n, x1 - n, y1, color);
+            return;
+        }
         if r < 1.0 {
             self.raw_fill(x0, y0, x1, y1, color);
             return;
@@ -544,6 +555,20 @@ impl<'a> Ui<'a> {
             .min(((x1 - x0) / 2.0).floor())
             .min(((y1 - y0) / 2.0).floor())
             .max(0.0);
+        if self.blocky {
+            // A two-step pixel frame with a lit top edge and a shaded base.
+            let t = (1.5 * self.density).round().max(1.0);
+            let n = if r >= 1.0 { (2.0 * self.density).round() } else { 0.0 };
+            self.raw_fill(x0 + n, y0, x1 - n, y0 + t, color);
+            self.raw_fill(x0 + n, y1 - t, x1 - n, y1, color);
+            self.raw_fill(x0, y0 + n, x0 + t, y1 - n, color);
+            self.raw_fill(x1 - t, y0 + n, x1, y1 - n, color);
+            if y1 - y0 > 8.0 * t {
+                self.raw_fill(x0 + t, y0 + t, x1 - t, y0 + 2.0 * t, color::hex(0xcdb0ff, 38));
+                self.raw_fill(x0 + t, y1 - 3.0 * t, x1 - t, y1 - t, color::hex(0x000000, 80));
+            }
+            return;
+        }
         self.raw_fill(x0 + r, y0, x1 - r, y0 + 1.0, color);
         self.raw_fill(x0 + r, y1 - 1.0, x1 - r, y1, color);
         self.raw_fill(x0, y0 + r, x0 + 1.0, y1 - r, color);

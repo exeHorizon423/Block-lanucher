@@ -10,15 +10,6 @@
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
-    <!-- The Discord app, for Rich Presence through its exported RPC service (Android 11+ package visibility). -->
-    <queries>
-        <intent>
-            <action android:name="com.discord.socialsdk.rpc.IDiscordRpcService" />
-        </intent>
-        <package android:name="com.discord" />
-        <package android:name="app.revenge" />
-        <package android:name="cocobo1.pupu.app" />
-    </queries>
     <application android:label="${appLabel}" android:appCategory="game" android:icon="@drawable/launcher_icon" android:banner="@drawable/tv_banner" android:extractNativeLibs="false" android:hasFragileUserData="true" android:usesCleartextTraffic="false">
         <provider android:name="dev.horizon.android.HorizonDocumentsProvider" android:authorities="${applicationId}.documents" android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
             <intent-filter>

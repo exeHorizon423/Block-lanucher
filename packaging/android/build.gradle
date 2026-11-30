@@ -7,7 +7,7 @@ android {
         applicationId providers.gradleProperty('appId').getOrElse('ae.net.Voltlauncher')
         // The rolling debug channel is a separate app: its own icon label, so
         // testers can keep it next to the stable launcher without confusion.
-        manifestPlaceholders = [appLabel: providers.gradleProperty('appId').getOrElse('ae.net.Voltlauncher') == 'ae.net.Voltlauncher.debug' ? 'Volt Debug' : 'Volt Launcher']
+        manifestPlaceholders = [appLabel: providers.gradleProperty('appId').getOrElse('ae.net.Voltlauncher') == 'ae.net.Voltlauncher.debug' ? 'Volt Bypass UI Debug' : 'VOLT Bypass UI']
         minSdk providers.gradleProperty('minSdk').getOrElse('28').toInteger()
         targetSdk 35
         versionCode providers.gradleProperty('versionCode').orElse(providers.environmentVariable('VOLT_VERSION_CODE')).getOrElse('34').toInteger()
@@ -44,13 +44,10 @@ android {
     sourceSets.main {
         java.srcDirs = ['java']
         manifest.srcFile 'AndroidManifest.xml'
-        // The Discord app's Rich Presence service interface (see THIRD_PARTY_NOTICES.md).
-        aidl.srcDirs = ['aidl']
         jniLibs.srcDirs = ['../../.local/android/gradle-jni']
         assets.srcDirs = ['../../.local/android/gradle-assets']
         res.srcDirs = ['res']
     }
-    buildFeatures { aidl = true }
     packaging { jniLibs { useLegacyPackaging = false; keepDebugSymbols += '**/*.so' } }
 }
 layout.buildDirectory = file('../../.local/android/gradle-build')

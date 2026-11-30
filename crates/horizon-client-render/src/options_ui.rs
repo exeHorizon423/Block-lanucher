@@ -2887,7 +2887,7 @@ impl OptionsUi {
             Page::Horizon => {
                 let open =
                     |key: &str, page: Page| button(0.0, 0.0, 150.0, tr(key), Act::Push(page));
-                vec![
+                let mut rows = vec![
                     Row::Header("Volt Core Suites"),
                     Row::Buttons(
                         open("volt.boost.button", Page::VoltBoost),
@@ -2942,12 +2942,22 @@ impl OptionsUi {
                             open("horizon.pages.open.agent", Page::Agent)
                         }),
                     ),
+                    // Android ships without a Discord bridge, so no switch there.
+                    // With AI off the NoAi switch is already in the row above.
                     Row::Buttons(
-                        self.extra_button(s, crate::extras::Item::DiscordPresence),
-                        (!s.extras.no_ai)
+                        if cfg!(target_os = "android") {
+                            self.extra_button(s, crate::extras::Item::NoAi)
+                        } else {
+                            self.extra_button(s, crate::extras::Item::DiscordPresence)
+                        },
+                        (!cfg!(target_os = "android") && !s.extras.no_ai)
                             .then(|| self.extra_button(s, crate::extras::Item::NoAi)),
                     ),
-                ]
+                ];
+                if cfg!(target_os = "android") && s.extras.no_ai {
+                    rows.pop();
+                }
+                rows
             }
             Page::Agent => {
                 let mut rows = vec![Row::Buttons(

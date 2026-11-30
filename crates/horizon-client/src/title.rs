@@ -1527,9 +1527,8 @@ impl Title {
                 ];
                 // CommonButtons' icon buttons; Horizon's Join a Friend (an
                 // invite code) sits behind vanilla's Friends button. Volt
-                // adds its Discord on the left and its website on the right.
+                // adds its website on the right.
                 for (key, plain, id, icon, dx) in [
-                    ("volt.discord", "Join the Discord", 125, "volt/discord", -58.0),
                     ("gui.friends.open", "Friends", 5, "friends/friends", -34.0),
                     ("options.language", "Language...", 6, "icon/language", -10.0),
                     (
@@ -2841,11 +2840,8 @@ impl Title {
                 self.onboarding_close();
                 Action::None
             }
-            (Mode::Main, Some(125)) => {
-                Action::OpenUri("https://discord.gg/WsBxGsKyhU".to_owned())
-            }
             (Mode::Main, Some(126)) => {
-                Action::OpenUri("https://entitybrian69-bit.github.io/Volt-launcher/".to_owned())
+                Action::OpenUri("https://github.com/exeHorizon423/Volt-launcher".to_owned())
             }
             (Mode::Main, Some(3)) => Action::Options,
             (Mode::Main, Some(8)) => Action::VoltBoost,
@@ -3643,19 +3639,13 @@ mod classic_tests {
                     title.mode = Mode::Main;
                 }
             }
-            // Volt's Discord and website buttons flank the icon row.
+            // Volt's website button ends the icon row.
             for (id, x, icon, uri) in [
-                (
-                    125,
-                    cx - 58.0,
-                    "volt/discord",
-                    "https://discord.gg/WsBxGsKyhU",
-                ),
                 (
                     126,
                     cx + 38.0,
                     "volt/v",
-                    "https://entitybrian69-bit.github.io/Volt-launcher/",
+                    "https://github.com/exeHorizon423/Volt-launcher",
                 ),
             ] {
                 let b = buttons.iter().find(|b| b.id == id).unwrap();

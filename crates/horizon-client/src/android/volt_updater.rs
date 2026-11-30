@@ -15,9 +15,9 @@ use std::{
 };
 
 const RELEASES_LIST_URL: &str =
-    "https://api.github.com/repos/entitybrian69-bit/Volt-launcher/releases?per_page=15";
+    "https://api.github.com/repos/exeHorizon423/Volt-launcher/releases?per_page=15";
 const RELEASES_LATEST_URL: &str =
-    "https://api.github.com/repos/entitybrian69-bit/Volt-launcher/releases/latest";
+    "https://api.github.com/repos/exeHorizon423/Volt-launcher/releases/latest";
 const SEEN_FILE: &str = "volt-seen-updates.json";
 
 #[derive(Clone, Debug)]

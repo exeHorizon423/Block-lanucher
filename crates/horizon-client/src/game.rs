@@ -20127,7 +20127,10 @@ pub(crate) fn android_game(handoff: Option<(Arc<Window>, Renderer)>) -> Result<A
         || options.offscreen
         || options.frames.is_some()
         || options.world_frames.is_some();
-    horizon_client::discord_presence::start(settings.extras.discord_presence, automated);
+    horizon_client::discord_presence::start(
+        !cfg!(target_os = "android") && settings.extras.discord_presence,
+        automated,
+    );
     let root = options.resources.clone();
     horizon_threads::put_helpers_behind();
     Behaviours::set_cache_dir(std::env::current_dir()?.join(".horizon-cache"));
@@ -20246,7 +20249,10 @@ pub fn run() -> Result<()> {
             || options.offscreen
             || options.frames.is_some()
             || options.world_frames.is_some();
-        horizon_client::discord_presence::start(early_settings.extras.discord_presence, automated);
+        horizon_client::discord_presence::start(
+            !cfg!(target_os = "android") && early_settings.extras.discord_presence,
+            automated,
+        );
     }
     // Snapshots of derived tables live in the game folder, never beside the
     // shared resources.

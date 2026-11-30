@@ -52,7 +52,7 @@ impl RendererMode {
 }
 
 fn default_launcher_dark() -> bool { true }
-fn default_launcher_accent() -> u32 { 0x79e59c }
+fn default_launcher_accent() -> u32 { 0x9b4dff }
 fn default_launcher_liquid() -> bool { true }
 
 fn default_pack_source() -> crate::shader_catalog::Origin {
@@ -82,10 +82,6 @@ pub struct Config {
     /// launcher's one-tap "MP4" button).
     #[serde(default)]
     pub replay_export: bool,
-    /// Tier-1 Discord presence: the owner's webhook URL for session embeds
-    /// (empty = off). Passed to the game as VOLT_DISCORD_WEBHOOK.
-    #[serde(default)]
-    pub discord_webhook: String,
     #[serde(skip)]
     pub microsoft_client_id: String,
     pub renderer: RendererMode,
@@ -124,7 +120,6 @@ impl Default for Config {
             profile: 0, launcher_dark: default_launcher_dark(), launcher_accent: default_launcher_accent(),
             launcher_liquid: default_launcher_liquid(),
             proxy: None, name: String::new(), server: String::new(), replay: String::new(), replay_export: false,
-            discord_webhook: String::new(),
             microsoft_client_id: String::new(),
             renderer: Default::default(), render_scale: Default::default(), orientation: Default::default(),
             screen: Default::default(), input_host: Default::default(), keypad_controls: false,
@@ -187,9 +182,8 @@ impl Config {
         if value.get("launcher_accent").is_none() { config.launcher_accent = default_launcher_accent(); }
         if value.get("launcher_liquid").is_none() { config.launcher_liquid = default_launcher_liquid(); }
         config.launcher_accent &= 0x00ff_ffff;
-        // The launcher's stock look moved from violet to the reference blue;
-        // carry installs that still sit on the old default across with it.
-        if matches!(config.launcher_accent, 0x6b4bff | 0x3b82f6 | 0x5b67f2) {
+        // Installs still on an earlier stock accent move to VOLT's violet.
+        if matches!(config.launcher_accent, 0x79e59c | 0x6b4bff | 0x5b67f2) {
             config.launcher_accent = default_launcher_accent();
         }
         // Fold a finished play session into the running total (capped per session).
@@ -1184,7 +1178,6 @@ impl Catalog {
         let field = match self.editing {
             Some("name") => &mut self.config.name,
             Some("server") => &mut self.config.server,
-            Some("discord_webhook") => &mut self.config.discord_webhook,
             Some("render_scale") => &mut self.render_scale_text,
             Some("client_id") => &mut self.config.microsoft_client_id,
             Some("offline_name") => &mut self.offline_name_input,
@@ -1334,7 +1327,7 @@ fn fetch_and_round_icon(home: &Path, url: &str) -> Option<(u64, Vec<u8>)> {
         ureq::AgentBuilder::new()
             .https_only(true)
             .user_agent(&format!(
-                "VoltLauncher/{} (github.com/entitybrian69-bit/Volt-launcher)",
+                "VoltLauncher/{} (github.com/exeHorizon423/Volt-launcher)",
                 crate::backend::VERSION
             ))
             .timeout_connect(std::time::Duration::from_secs(12))

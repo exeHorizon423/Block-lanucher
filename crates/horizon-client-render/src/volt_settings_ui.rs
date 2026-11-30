@@ -530,7 +530,10 @@ fn tab_groups(s: &Settings) -> Vec<(VoltTab, Vec<(&'static str, Vec<VoltEntry>)>
             ext_rows.push(e_ext(item, None));
         }
     }
-    ext_rows.push(e_ext(ExtraItem::DiscordPresence, None));
+    // The Android launcher ships without any Discord integration.
+    if !cfg!(target_os = "android") {
+        ext_rows.push(e_ext(ExtraItem::DiscordPresence, None));
+    }
     ext_rows.push(e_ext(ExtraItem::NoAi, None));
     if !s.extras.no_ai {
         ext_rows.push(VoltEntry {

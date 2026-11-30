@@ -5,91 +5,40 @@ use winit::{
     keyboard::{KeyCode, PhysicalKey},
 };
 
-/// Launcher colors: the upstream glass calculations with Volt's deep-blue
-/// night palette and a bright blue accent, as in the reference capture.
-/// The scene is approximated in this mobile renderer; no backdrop blur is claimed.
+/// VOLT's palette: obsidian surfaces with an electric violet accent.
 pub(crate) mod theme {
     #![allow(non_snake_case)]
     use horizon_client::ui_theme::color::{hex, lerp};
     use std::cell::Cell;
-    use horizon_theme::glass::{Glass, ACCENT, BLUR, TINT};
-    #[derive(Clone, Copy)]
-    struct Look { dark: bool, liquid: bool, glass: Glass }
-    thread_local! { static LOOK: Cell<Option<Look>> = const { Cell::new(None) }; }
-    thread_local! { static EMBER: Cell<f32> = const { Cell::new(0.5) }; }
-    pub fn set(dark: bool, liquid: bool, accent: u32) {
-        let accent = accent & 0xffffff;
-        LOOK.with(|cell| {
-            if cell.get().is_none_or(|look| look.dark != dark || look.liquid != liquid
-                || look.glass.accent != accent)
-            {
-                cell.set(Some(Look { dark, liquid, glass: Glass::new(accent, TINT, BLUR) }));
-            }
-        });
+    thread_local! { static ACCENT: Cell<u32> = const { Cell::new(horizon_client::volt_world::VIOLET) }; }
+    pub fn set(accent: u32) {
+        ACCENT.with(|cell| cell.set(accent & 0xffffff));
     }
-    fn look() -> Look { LOOK.with(|cell| cell.get().unwrap_or_else(|| Look {
-        dark: true, liquid: true, glass: Glass::new(ACCENT, TINT, BLUR)
-    })) }
-    /// Liquid Black always reads as a dark look, whatever the appearance toggle says.
-    pub fn dark() -> bool { let l = look(); l.dark || l.liquid }
-    pub fn liquid() -> bool { look().liquid }
-    /// Live silver shimmer (0..1) published by the moonlight scene each
-    /// frame; the glass layers read it so panels subtly breathe with it.
-    pub fn set_ember(value: f32) { EMBER.with(|cell| cell.set(value.clamp(0.0, 1.0))); }
-    pub fn ember() -> f32 { EMBER.with(|cell| cell.get()) }
-    /// Liquid Glass is strictly monochrome: every accent collapses to
-    /// polished silver, whatever accent color Classic is set to.
-    fn accent() -> u32 { if liquid() { return hex(0xdfe4ec, 255); } hex(look().glass.accent, 255) }
-    fn choose(dark_value: u32, light_value: u32) -> u32 { if dark() { dark_value } else { light_value } }
-    pub fn BG() -> u32 { if liquid() { return hex(0x060709, 255); } choose(hex(0x0c0e13,255), hex(0xedf1f0,255)) }
-    pub fn BACKDROP() -> u32 { if liquid() { return hex(0x04060c, 225); } hex(0x070a1a, 215) }
-    pub fn RAIL() -> u32 { if liquid() { return hex(0x0c0e13, 172); } choose(hex(0x15181f,205), hex(0xfcfdfd,225)) }
-    pub fn CARD() -> u32 { if liquid() { return hex(0x11141b, 172); } choose(hex(0x1a1d25,215), hex(0xfcfdfd,230)) }
-    pub fn CARD_INNER() -> u32 { if liquid() { return hex(0x191d26, 188); } choose(hex(0x272c36,225), hex(0xe7ecea,245)) }
-    pub fn HOVER() -> u32 { if liquid() { return hex(0x272d3a, 212); } choose(hex(0x343a46,235), hex(0xd8e0dd,245)) }
+    fn accent() -> u32 { hex(ACCENT.with(|cell| cell.get()), 255) }
+    pub fn BG() -> u32 { hex(0x07040f, 255) }
+    pub fn BACKDROP() -> u32 { hex(0x07040f, 225) }
+    pub fn RAIL() -> u32 { hex(0x0b0716, 238) }
+    pub fn CARD() -> u32 { hex(0x120c22, 232) }
+    pub fn CARD_INNER() -> u32 { hex(0x1d1434, 238) }
+    pub fn HOVER() -> u32 { hex(0x32245a, 242) }
     pub fn HERO_BG() -> u32 { CARD() }
-    pub fn HERO_GLOW() -> u32 { lerp(CARD(), accent(), 0.22) }
-    pub fn HERO_GLOW_SOFT() -> u32 { lerp(CARD(), accent(), 0.12) }
-    pub fn BORDER() -> u32 { if liquid() { return hex(0xffffff, 34); } choose(hex(0xffffff,30), hex(0x3c4a44,34)) }
-    pub fn BORDER_CRIMSON() -> u32 { lerp(BORDER(), accent(), 0.32) }
+    pub fn HERO_GLOW() -> u32 { lerp(CARD(), accent(), 0.30) }
+    pub fn HERO_GLOW_SOFT() -> u32 { lerp(CARD(), accent(), 0.16) }
+    pub fn BORDER() -> u32 { hex(0x45327a, 255) }
+    pub fn BORDER_CRIMSON() -> u32 { lerp(BORDER(), accent(), 0.45) }
     pub fn CRIMSON() -> u32 { accent() }
-    pub fn CRIMSON_BRIGHT() -> u32 {
-        if liquid() { return hex(0xf1f4f9, 255); }
-        let glass = look().glass;
-        hex(if dark() { glass.accent_soft } else { glass.accent }, 255)
-    }
-    pub fn CRIMSON_SOFT() -> u32 { (accent() & 0x00ffffff) | (42u32 << 24) }
-    pub fn CRIMSON_BADGE() -> u32 { choose(hex(0xffffff,22), hex(0x101a14,22)) }
-    pub fn ON_CRIMSON() -> u32 {
-        // Ink on a silver fill must be near-black in Liquid Glass.
-        if liquid() { return hex(0x10141b, 255); }
-        let a = look().glass.accent;
-        let lum = 0.2126 * (a >> 16 & 255) as f32 + 0.7152 * (a >> 8 & 255) as f32
-            + 0.0722 * (a & 255) as f32;
-        if lum > 150.0 { hex(0x0c1a12, 255) } else { hex(look().glass.on_accent, 255) }
-    }
-    pub fn TEXT() -> u32 { choose(hex(0xf2f5f3,255), hex(0x151c18,255)) }
-    pub fn MUTED() -> u32 { choose(hex(0xc6ccc9,255), hex(0x4b5551,255)) }
-    pub fn DIM() -> u32 { choose(hex(0x8f969b,255), hex(0x68726d,255)) }
-    pub fn ONLINE() -> u32 { if liquid() { return hex(0xe6ebf3, 255); } choose(hex(0x4ade80,255), hex(0x15803d,255)) }
-    pub fn STATUS_BAD() -> u32 { choose(hex(0xf87171,255), hex(0xb91c1c,255)) }
-    pub fn GLASS() -> u32 {
-        if liquid() {
-            // Near-clear smoked crystal; a cool silver shimmer published by
-            // the moonlight scene rolls softly through every panel.
-            let e = ember();
-            return lerp(hex(0x0c0e13, 150), hex(0x1b1f28, 160), 0.5 * e);
-        }
-        if !dark() { return hex(0xffffff, 214); }
-        // Neutral smoked glass per the chosen reference, faintly tinted by
-        // the upstream accent-derived plate so accents still colour panels.
-        lerp(hex(0x16191f, 202), {
-            let glass = look().glass;
-            hex(glass.plate, 202)
-        }, 0.18)
-    }
-    pub fn GLASS_INNER() -> u32 { if liquid() { return hex(0xffffff, (13.0 + 9.0 * ember()) as u8); } choose(hex(0xffffff,14), hex(0x101a14,12)) }
-    pub fn GLASS_BORDER() -> u32 { if liquid() { let e = ember(); return lerp(hex(0xffffff, (44.0 + 30.0 * e) as u8), hex(0xdfe6f2, 96), 0.45 * e); } choose(hex(0xffffff,36), hex(0x3c4a44,30)) }
+    pub fn CRIMSON_BRIGHT() -> u32 { lerp(accent(), hex(0xffffff, 255), 0.45) }
+    pub fn CRIMSON_SOFT() -> u32 { (accent() & 0x00ffffff) | (72u32 << 24) }
+    pub fn CRIMSON_BADGE() -> u32 { (accent() & 0x00ffffff) | (56u32 << 24) }
+    pub fn ON_CRIMSON() -> u32 { hex(0xffffff, 255) }
+    pub fn TEXT() -> u32 { hex(0xf4efff, 255) }
+    pub fn MUTED() -> u32 { hex(0xbdb0dc, 255) }
+    pub fn DIM() -> u32 { hex(0x8d80ad, 255) }
+    pub fn ONLINE() -> u32 { hex(0x7cf2a0, 255) }
+    pub fn STATUS_BAD() -> u32 { hex(0xff8f9f, 255) }
+    pub fn GLASS() -> u32 { hex(0x120c22, 226) }
+    pub fn GLASS_INNER() -> u32 { hex(0x2a1d4a, 200) }
+    pub fn GLASS_BORDER() -> u32 { hex(0x45327a, 255) }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -216,10 +165,8 @@ pub(crate) enum Action {
     ExportPerformance,
     ExportDiagnostics,
     Account,
-    Discord,
     AboutWebsite,
     AboutOwner,
-    PresenceStatus,
     CheckUpdates,
     AccountProviderTab(crate::volt_accounts::AccountProvider),
     SelectVoltAccount(usize),
@@ -668,16 +615,6 @@ fn draw_page_icon(ui: &mut Ui, page: Page, cx: f32, cy: f32, col: u32) {
 }
 
 
-fn draw_discord_icon(ui: &mut Ui, cx: f32, cy: f32, col: u32, bg: u32) {
-    // Crisp recognizable Discord Clyde controller silhouette
-    ui.rounded(cx - 8.0, cy - 5.5, 16.0, 11.0, 4.5, col);
-    ui.rounded(cx - 5.5, cy - 7.0, 4.0, 2.5, 1.2, col);
-    ui.rounded(cx + 1.5, cy - 7.0, 4.0, 2.5, 1.2, col);
-    ui.rounded(cx - 4.5, cy - 1.8, 3.0, 3.2, 1.5, bg);
-    ui.rounded(cx + 1.5, cy - 1.8, 3.0, 3.2, 1.5, bg);
-    ui.rounded(cx - 2.5, cy + 4.0, 5.0, 2.0, 1.0, bg);
-}
-
 fn draw_github_icon(ui: &mut Ui, cx: f32, cy: f32, col: u32) {
     ui.border(cx - 7.5, cy - 7.5, 15.0, 15.0, 7.5, col);
     ui.rounded(cx - 4.5, cy - 3.0, 9.0, 5.5, 2.5, col);
@@ -726,279 +663,6 @@ fn wrap_lines(ui: &Ui, face: Face, size: f32, text: &str, max_w: f32, max_lines:
 /// A low-cost mobile approximation of Nightly's pixel-sunset backdrop.
 /// Its palette is taken from the pinned upstream scene; it is not the desktop renderer.
 /// Deterministic per-column terrain noise for the backdrop, 0..1.
-fn terra_noise(column: i32, seed: u32) -> f32 {
-    let mut x = (column as u32).wrapping_mul(0x9e37_79b9) ^ seed;
-    x ^= x >> 16;
-    x = x.wrapping_mul(0x85eb_ca6b);
-    x ^= x >> 13;
-    (x & 0xff) as f32 / 255.0
-}
-
-/// Continuously animated live-world backdrop: an original blocky voxel
-/// landscape at dusk — gradient sky, a pixel sun, drifting block clouds and
-/// three parallax block-stepped ridges — all plain rectangles, so it stays
-/// cheap on mobile GPUs. `phase` is seconds since launch.
-fn draw_launcher_scene(ui: &mut Ui, w: f32, h: f32, phase: f32) {
-    use horizon_client::ui_theme::color::{hex, lerp};
-    if theme::liquid() {
-        return draw_moonlight_scene(ui, w, h, phase);
-    }
-    let dark = theme::dark();
-    // Sky wash with a warm band near the horizon.
-    let stops: &[(f32, u32)] = if dark {
-        &[(0.0, 0x111533), (0.40, 0x272e55), (0.62, 0x4a3c63), (0.78, 0x87565c), (1.0, 0xb06a4a)]
-    } else {
-        &[(0.0, 0x82b4f1), (0.45, 0x9fc6f5), (0.75, 0xc6def9), (1.0, 0xeaf3fe)]
-    };
-    let rows = 36;
-    for row in 0..rows {
-        let t = row as f32 / (rows - 1) as f32;
-        let mut color = hex(stops[stops.len() - 1].1, 255);
-        for pair in stops.windows(2) {
-            let ((t0, c0), (t1, c1)) = (pair[0], pair[1]);
-            if t >= t0 && t <= t1 {
-                color = lerp(hex(c0, 255), hex(c1, 255), (t - t0) / (t1 - t0).max(0.001));
-                break;
-            }
-        }
-        ui.rounded(0.0, row as f32 * h / (rows - 1) as f32 - 1.0, w, h / (rows - 1) as f32 + 2.0, 0.0, color);
-    }
-    if dark {
-        for i in 0..44 {
-            let x = w * (((i * 73 + 19) % 101) as f32 / 101.0);
-            let y = h * 0.42 * (((i * 37 + 11) % 64) as f32 / 64.0);
-            let size = if i % 9 == 0 { 2.0 } else { 1.2 };
-            ui.rounded(x, y, size, size, 0.0, hex(0xdfe4ff, if i % 3 == 0 { 150 } else { 85 }));
-        }
-    }
-    // A blocky sun low over the ridge line, with a soft warm halo.
-    let sun_x = w * 0.58;
-    let sun_y = h * 0.55;
-    let radius = h * 0.075;
-    let grid = (radius / 3.0).max(2.0);
-    let (core, rim) = if dark { (0xffe9a8, 0xff8a4e) } else { (0xfff6c8, 0xffd27a) };
-    ui.rounded(sun_x - radius * 2.6, sun_y - radius * 1.6, radius * 5.2, radius * 3.2,
-        radius * 1.6, hex(rim, if dark { 30 } else { 44 }));
-    for band in 0..6 {
-        let yy = (band as f32 + 0.5) / 3.0 - 1.0;
-        let half = ((1.0 - yy * yy).max(0.0).sqrt() * radius / grid).round() * grid;
-        if half <= 0.0 { continue; }
-        let color = lerp(hex(core, 255), hex(rim, 255), (yy + 1.0) * 0.5);
-        ui.rounded(sun_x - half, sun_y + yy * radius, half * 2.0, radius / 3.0 + 1.0, 0.0, color);
-    }
-    // Blocky clouds drifting on three bands; each is a few stacked rectangles.
-    let cloud_body = if dark { hex(0x3c4368, 205) } else { hex(0xffffff, 235) };
-    let cloud_glow = if dark { hex(0x8a5f6b, 150) } else { hex(0xdbe9fb, 235) };
-    for k in 0..5u32 {
-        let speed = 3.0 + k as f32 * 1.4;
-        let span = w + 180.0;
-        let x = span - ((phase * speed + k as f32 * 263.0) % span);
-        let y = h * (0.10 + 0.085 * k as f32);
-        let s = 1.0 + (k % 3) as f32 * 0.35;
-        ui.rounded(x - 180.0 + 26.0 * s, y - 9.0 * s, 34.0 * s, 10.0 * s, 0.0, cloud_body);
-        ui.rounded(x - 180.0, y, 86.0 * s, 12.0 * s, 0.0, cloud_body);
-        ui.rounded(x - 180.0 + 10.0 * s, y + 12.0 * s, 62.0 * s, 5.0 * s, 0.0, cloud_glow);
-    }
-    // Three parallax ridges of discrete blocks; the front one keeps a grassy lip.
-    let bs = (w / 46.0).max(8.0);
-    let layers: [(f32, f32, f32, u32, Option<u32>); 3] = if dark {
-        [
-            (1.6, 0.56, 5.0, 0x2c3153, None),
-            (3.4, 0.68, 4.0, 0x20253f, None),
-            (6.5, 0.80, 3.0, 0x141828, Some(0x3c5137)),
-        ]
-    } else {
-        [
-            (1.6, 0.56, 5.0, 0x9ec49a, None),
-            (3.4, 0.68, 4.0, 0x7db077, None),
-            (6.5, 0.80, 3.0, 0x5d9c58, Some(0x6fb166)),
-        ]
-    };
-    for (li, &(speed, base, amp, color, lip)) in layers.iter().enumerate() {
-        let seed = 0x5eed_0001u32.wrapping_mul(li as u32 + 1);
-        let scroll = phase * speed;
-        let first = (scroll / bs).floor() as i32;
-        let frac = scroll - first as f32 * bs;
-        let columns = (w / bs) as i32 + 2;
-        for i in 0..columns {
-            let column = first + i;
-            let n = (terra_noise(column, seed) + terra_noise(column + 1, seed)) * 0.5;
-            let blocks = (n * amp).round();
-            let y_top = h * base - blocks * bs;
-            let x = i as f32 * bs - frac;
-            ui.rounded(x, y_top, bs + 0.5, (h - y_top).max(0.0), 0.0, hex(color, 255));
-            if let Some(lip_color) = lip {
-                ui.rounded(x, y_top, bs + 0.5, bs * 0.55, 0.0, hex(lip_color, 255));
-            }
-        }
-    }
-    // A quiet dim layer keeps the frosted panels readable over the scene.
-    ui.rounded(0.0, 0.0, w, h, 0.0, if dark { hex(0x090b12, 128) } else { hex(0xffffff, 56) });
-}
-
-
-/// Smoothstep for the scene loop choreography.
-fn sstep(e0: f32, e1: f32, x: f32) -> f32 {
-    let t = ((x - e0) / (e1 - e0).max(1e-4)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
-/// The Liquid Glass scene: a desaturated, moonlit voxel mountain night in
-/// pure monochrome — black depths, silver ridges, white stars. An ~18s loop:
-/// drifting cloud wisps, twinkling stars, a breathing moon halo and one
-/// shooting star per loop. Publishes a gentle silver shimmer through
-/// `theme::set_ember` so the glass panels above subtly breathe with it.
-fn draw_moonlight_scene(ui: &mut Ui, w: f32, h: f32, phase: f32) {
-    use horizon_client::ui_theme::color::{hex, lerp};
-    let lt = phase % 18.0;
-    let shimmer = (0.5
-        + 0.28 * (phase * 0.37).sin()
-        + 0.14 * (phase * 1.31 + 0.8).sin()
-        + 0.08 * (phase * 3.7).sin())
-    .clamp(0.0, 1.0);
-    theme::set_ember(shimmer);
-
-    // Night sky: pure black up high, the faintest blue-grey toward the
-    // ridge line — dark with depth, never flat.
-    let stops: [(f32, u32); 4] =
-        [(0.0, 0x020304), (0.5, 0x050608), (0.8, 0x090a0e), (1.0, 0x0c0d11)];
-    let rows = 20;
-    for row in 0..rows {
-        let ty = row as f32 / (rows - 1) as f32;
-        let mut color = hex(stops[3].1, 255);
-        for pair in stops.windows(2) {
-            let ((t0, c0), (t1, c1)) = (pair[0], pair[1]);
-            if ty >= t0 && ty <= t1 {
-                color = lerp(hex(c0, 255), hex(c1, 255), (ty - t0) / (t1 - t0).max(0.001));
-                break;
-            }
-        }
-        ui.rounded(0.0, row as f32 * h / (rows - 1) as f32 - 1.0, w,
-            h / (rows - 1) as f32 + 2.0, 0.0, color);
-    }
-    // Stars on individual twinkle clocks, cool white.
-    for i in 0..60u32 {
-        let x = w * (((i * 73 + 19) % 101) as f32 / 101.0);
-        let y = h * 0.56 * (((i * 37 + 11) % 64) as f32 / 64.0);
-        let tw = 0.55 + 0.45 * (phase * (0.5 + (i % 7) as f32 * 0.21) + i as f32 * 1.37).sin();
-        let alpha = (if i % 3 == 0 { 165.0 } else { 95.0 }) * tw;
-        let size = if i % 9 == 0 { 2.2 } else { 1.3 };
-        ui.rounded(x, y, size, size, 0.0, hex(0xe8ecf4, alpha.max(0.0) as u8));
-    }
-    // One shooting star per loop, streaking down-right at ~11s.
-    let shoot = sstep(11.0, 11.12, lt) * (1.0 - sstep(11.55, 11.85, lt));
-    if shoot > 0.01 {
-        let t01 = ((lt - 11.0) / 0.85).clamp(0.0, 1.0);
-        let (sx, sy) = (w * (0.12 + 0.30 * t01), h * (0.10 + 0.14 * t01));
-        for seg in 0..6 {
-            let back = seg as f32 * 0.035;
-            let (px, py) = (w * (0.12 + 0.30 * (t01 - back).max(0.0)),
-                h * (0.10 + 0.14 * (t01 - back).max(0.0)));
-            let a = (shoot * (150.0 - seg as f32 * 24.0)).max(0.0);
-            ui.rounded(px, py, 2.2, 2.2, 1.1, hex(0xf2f5fa, a as u8));
-        }
-        ui.rounded(sx, sy, 2.8, 2.8, 1.4, hex(0xffffff, (200.0 * shoot) as u8));
-    }
-    // Crescent moon with a halo that slowly breathes.
-    let (mx, my, mr) = (w * 0.70, h * 0.19, h * 0.048);
-    let halo = mr * (2.3 + 0.45 * (phase * 0.5).sin());
-    ui.rounded(mx - halo, my - halo, halo * 2.0, halo * 2.0, halo,
-        hex(0xaeb6c6, (10.0 + 12.0 * shimmer) as u8));
-    ui.rounded(mx - mr, my - mr, mr * 2.0, mr * 2.0, mr, hex(0xe9edf5, 225));
-    ui.rounded(mx - mr + mr * 0.60, my - mr - mr * 0.20, mr * 2.0, mr * 2.0, mr,
-        hex(0x040507, 255));
-    // Thin silver cloud wisps drifting on their own slow clocks.
-    for i in 0..4u32 {
-        let speed = 2.2 + i as f32 * 1.1;
-        let span = w + 360.0;
-        let x = ((phase * speed + i as f32 * 420.0) % span) - 180.0;
-        let y = h * (0.16 + 0.11 * i as f32) + (phase * 0.2 + i as f32).sin() * 3.0;
-        let cw = 170.0 + 50.0 * i as f32;
-        let ch = 9.0 + 2.5 * i as f32;
-        ui.rounded(x, y, cw, ch, ch * 0.5, hex(0x9ba4b6, (9 + i * 2) as u8));
-        ui.rounded(x + cw * 0.2, y - ch * 0.45, cw * 0.55, ch * 0.8, ch * 0.4,
-            hex(0xaab2c2, 7));
-    }
-    // Three parallax ranges of blocky mountains, each ridge top kissed by
-    // a thin line of moonlight that brightens with the shimmer.
-    let layers: [(f32, f32, u32, u32, u8); 3] = [
-        (1.4, 0.58, 0xb7c3_0003, 0x0d0f14, 70),
-        (2.6, 0.68, 0xb7c3_0017, 0x08090d, 48),
-        (4.2, 0.78, 0xb7c3_0031, 0x040406, 30),
-    ];
-    for (speed, base, seed, color, rim_a) in layers {
-        let bs = (w / 46.0).max(8.0);
-        let scroll = phase * speed;
-        let first = (scroll / bs).floor() as i32;
-        let frac = scroll - first as f32 * bs;
-        for i in 0..((w / bs) as i32 + 2) {
-            let column = first + i;
-            let n = (terra_noise(column, seed) + terra_noise(column + 1, seed)) * 0.5;
-            let y_top = h * base - (n * 4.0).round() * bs * 0.55;
-            let x = i as f32 * bs - frac;
-            ui.rounded(x, y_top, bs + 0.5, (h - y_top).max(0.0), 0.0, hex(color, 255));
-            // Moonlit ridge line.
-            let rim = (rim_a as f32 * (0.6 + 0.4 * shimmer)) as u8;
-            ui.rounded(x, y_top, bs + 0.5, 1.6, 0.0, hex(0x6f7a8e, rim));
-        }
-    }
-    // Deepen the foreground so the dock floats over true black.
-    ui.rounded(0.0, h * 0.82, w, h * 0.18, 0.0, hex(0x020203, 150));
-    // A final whisper of dim keeps text crisp over the brightest ridges.
-    ui.rounded(0.0, 0.0, w, h, 0.0, hex(0x020308, 64));
-}
-
-/// The big fully-rounded Play control with a triangle icon and press
-/// feedback; its target is inserted at the front so it always wins the tap.
-#[allow(dead_code)]
-fn draw_play_pill(
-    ui: &mut Ui,
-    targets: &mut Vec<([f32; 4], Action)>,
-    rect: [f32; 4],
-    label: &str,
-) {
-    let [x, y, w, h] = rect;
-    let press_t = ACTIVE_FEEDBACK.with(|fb| {
-        fb.borrow().and_then(|(act, ts)| {
-            let el = ts.elapsed().as_secs_f32();
-            (act == Action::Play && el < 0.22).then_some(el / 0.22)
-        })
-    });
-    let v_start = ui.batch_mut().vertices.len();
-    let mut bg = theme::CRIMSON();
-    if let Some(t) = press_t {
-        bg = horizon_client::ui_theme::color::lerp(bg, theme::CRIMSON_BRIGHT(), (1.0 - t).powi(2) * 0.30);
-    }
-    ui.rounded(x, y, w, h, h * 0.5, bg);
-    let font = if h >= 50.0 { 19.0 } else { 16.5 };
-    let text_w = ui.measure(Face::LauncherMedium, font, label);
-    let tri = font * 0.62;
-    let start_x = x + (w - text_w - tri - 9.0) * 0.5;
-    let cy = y + h * 0.5;
-    {
-        let white = ui.atlas_ref().white;
-        let uv = [(white.u0 + white.u1) * 0.5, (white.v0 + white.v1) * 0.5];
-        let color = theme::ON_CRIMSON();
-        let points = [
-            [ui.to_batch(start_x), ui.to_batch(cy - tri * 0.55)],
-            [ui.to_batch(start_x), ui.to_batch(cy + tri * 0.55)],
-            [ui.to_batch(start_x + tri), ui.to_batch(cy)],
-        ];
-        for pos in points {
-            ui.batch_mut().vertices.push(horizon_client::hud::HudVertex {
-                pos, uv, color, depth: 0.0, glint_uv: [0.0, 0.0],
-            });
-        }
-    }
-    ui.text(Face::LauncherMedium, font, start_x + tri + 9.0,
-        text_vcenter(y, h, font), theme::ON_CRIMSON(), label);
-    if let Some(t) = press_t {
-        let dip = (t * std::f32::consts::PI).sin() * (1.0 - t * 0.45);
-        ui.animate_vertices(v_start, 0.0, 0.0, 1.0 - 0.042 * dip, [x + w * 0.5, cy], 1.0);
-    }
-    targets.insert(0, (rect, Action::Play));
-}
-
 /// A small outlined status pill ("READY", "SELECTED"); returns its width.
 #[allow(dead_code)]
 fn draw_badge(ui: &mut Ui, x: f32, y: f32, label: &str, color: u32) -> f32 {
@@ -1008,76 +672,21 @@ fn draw_badge(ui: &mut Ui, x: f32, y: f32, label: &str, color: u32) -> f32 {
     w
 }
 
-/// Chunky "Minecraft slab" panel for the lobby home, per the chosen
-/// reference: a notched pixel silhouette with a dark outline, a soft drop
-/// shadow, a two-tone fill and a bright bevel along the top edge.
-fn pixel_panel(ui: &mut Ui, rect: [f32; 4], top: u32, bottom: u32) {
-    use horizon_client::ui_theme::color::{hex, lerp};
-    let [x, y, w, h] = rect;
-    let n = 5.0_f32.min(w * 0.12).min(h * 0.2); // corner notch size
-    let b = 2.5; // outline thickness
-    // Soft drop shadow (single pass so overlaps never double up).
-    ui.rounded(x + 2.0, y + 4.0, w - 2.0, h, 3.0, hex(0x04060a, 95));
-    // Notched outline silhouette: two overlapping rectangles.
-    let outline = hex(0x10131a, 240);
-    ui.rounded(x + n, y, w - 2.0 * n, h, 0.0, outline);
-    ui.rounded(x, y + n, w, h - 2.0 * n, 0.0, outline);
-    // Fill, inset by the outline, same notched union.
-    let (fx, fy, fw, fh) = (x + b, y + b, w - 2.0 * b, h - 2.0 * b);
-    ui.rounded(fx + n, fy, fw - 2.0 * n, fh, 0.0, bottom);
-    ui.rounded(fx, fy + n, fw, fh - 2.0 * n, 0.0, bottom);
-    // Brighter top half for the two-tone slab look.
-    let split = fh * 0.46;
-    ui.rounded(fx + n, fy, fw - 2.0 * n, split, 0.0, top);
-    if split > n {
-        ui.rounded(fx, fy + n, fw, split - n, 0.0, top);
-    }
-    // Bevel highlight along the top edge.
-    ui.rounded(fx + n, fy, fw - 2.0 * n, 2.5, 0.0, lerp(top, hex(0xffffff, 255), 0.32));
-}
-
-/// Tap feedback for lobby slabs: briefly dips the vertices drawn since
-/// `v_start` toward the slab centre, matching the pill/button behaviour.
-fn press_scale(ui: &mut Ui, v_start: usize, rect: [f32; 4], action: Action) {
-    let press_t = ACTIVE_FEEDBACK.with(|fb| {
-        fb.borrow().and_then(|(act, ts)| {
-            let el = ts.elapsed().as_secs_f32();
-            (act == action && el < 0.22).then_some(el / 0.22)
-        })
+/// Tap feedback for world-screen blocks: a short white flash over the block
+/// that was just pressed.
+fn flash_pressed(ui: &mut Ui, rect: [f32; 4], action: Action) {
+    let age = ACTIVE_FEEDBACK.with(|fb| {
+        fb.borrow()
+            .and_then(|(act, ts)| (act == action).then(|| ts.elapsed().as_secs_f32()))
     });
-    if let Some(t) = press_t {
-        let dip = (t * std::f32::consts::PI).sin() * (1.0 - t * 0.45);
-        ui.animate_vertices(v_start, 0.0, 0.0, 1.0 - 0.05 * dip,
-            [rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5], 1.0);
+    if let Some(age) = age.filter(|age| *age < 0.22) {
+        let alpha = (90.0 * (1.0 - age / 0.22)) as u8;
+        ui.rounded(rect[0], rect[1], rect[2], rect[3], 0.0,
+            horizon_client::ui_theme::color::hex(0xffffff, alpha));
     }
 }
 
-/// A small filled "play" triangle with its left edge at `x`, centred on `cy`.
-fn draw_play_triangle(ui: &mut Ui, x: f32, cy: f32, size: f32, color: u32) {
-    let white = ui.atlas_ref().white;
-    let uv = [(white.u0 + white.u1) * 0.5, (white.v0 + white.v1) * 0.5];
-    let points = [
-        [ui.to_batch(x), ui.to_batch(cy - size * 0.55)],
-        [ui.to_batch(x), ui.to_batch(cy + size * 0.55)],
-        [ui.to_batch(x + size), ui.to_batch(cy)],
-    ];
-    for pos in points {
-        ui.batch_mut().vertices.push(horizon_client::hud::HudVertex {
-            pos, uv, color, depth: 0.0, glint_uv: [0.0, 0.0],
-        });
-    }
-}
-
-/// Headset glyph for the lobby Help button.
-fn draw_headset_icon(ui: &mut Ui, cx: f32, cy: f32, col: u32) {
-    ui.border(cx - 7.5, cy - 7.5, 15.0, 14.5, 7.0, col);
-    ui.rounded(cx - 9.0, cy - 1.0, 4.5, 8.0, 2.0, col);
-    ui.rounded(cx + 4.5, cy - 1.0, 4.5, 8.0, 2.0, col);
-    ui.rounded(cx + 1.5, cy + 6.2, 6.0, 2.2, 1.1, col);
-}
-
-/// Minimal line icons for home tiles that are not launcher pages, built from
-/// the same primitives as the page icons.
+/// Small glyphs for the home tabs.
 fn draw_tile_icon(ui: &mut Ui, kind: u8, cx: f32, cy: f32, col: u32) {
     match kind {
         // Worlds: a globe ring with an equator.
@@ -1161,6 +770,32 @@ fn draw_account_chip(
         &label,
     );
     targets.push((rect, Action::Page(Page::Account)));
+}
+
+/// What each home and hotbar destination does.
+fn hot_action(hot: horizon_client::volt_world::Hot) -> Action {
+    use horizon_client::volt_world::Hot;
+    match hot {
+        Hot::Home => Action::Page(Page::Play),
+        Hot::Play => Action::Play,
+        Hot::Account | Hot::Wardrobe => Action::Page(Page::Account),
+        Hot::Instances => Action::Profile,
+        Hot::Mods => Action::Page(Page::Mods),
+        Hot::Packs => Action::Page(Page::Packs),
+        Hot::Shaders => Action::Page(Page::Shaders),
+        Hot::Controls => Action::Page(Page::Controls),
+        Hot::Mouse => Action::Page(Page::Mouse),
+        Hot::Files => Action::Page(Page::Installed),
+        Hot::Settings => Action::Page(Page::Settings),
+        Hot::Worlds => Action::HomeTab(HomeTab::Worlds),
+        Hot::Servers => Action::HomeTab(HomeTab::Multiplayer),
+        Hot::Replays => Action::HomeTab(HomeTab::Replays),
+        Hot::Shots => Action::HomeTab(HomeTab::Screenshots),
+        Hot::Logs => Action::HomeTab(HomeTab::Console),
+        Hot::Boost => Action::OpenVoltBoost,
+        Hot::VoltTools => Action::Page(Page::VoltSettings),
+        Hot::PatchNotes => Action::PatchNotes,
+    }
 }
 
 impl Launcher {
@@ -1248,257 +883,28 @@ struct DrawCtx<'a> {
 }
 
 impl DrawCtx<'_> {
-    /// Bottom shell per the chosen reference: account chip on the left, a
-    /// centred pill dock (Home · Instances · Browse · Settings) and round
-    /// Discord / Files buttons on the right. Targets are pushed before any
-    /// page content so the shell always wins its taps.
-    fn draw_shell(&mut self, ui: &mut Ui, w: f32, h: f32, account_status: &str) {
-        let bar_h = 62.0;
-        let by = h - bar_h - 12.0;
-        // Account chip, clamped so it can never run under the centred dock
-        // (eight items now: Mouse joined after Controls).
-        let dock_item = if w >= 1100.0 { 88.0 } else { 76.0 };
-        let dock_left = (w - (dock_item * 8.0 + 20.0)) * 0.5;
-        let chip_w = 200.0_f32.min(w * 0.26).min(dock_left - 26.0).max(120.0);
-        let chip = [6.0, by, chip_w, bar_h];
-        ui.rounded(chip[0], chip[1], chip[2], chip[3], bar_h * 0.5, theme::GLASS());
-        ui.border(chip[0], chip[1], chip[2], chip[3], bar_h * 0.5, theme::GLASS_BORDER());
-        ui.rounded(chip[0] + 8.0, chip[1] + 8.0, bar_h - 16.0, bar_h - 16.0,
-            (bar_h - 16.0) * 0.5, theme::CARD_INNER());
-        let (name, badge) = account_status.split_once(" • ")
-            .map(|(n, b)| (n.to_owned(), b.to_owned()))
-            .unwrap_or_else(|| (account_status.to_owned(), "Offline".to_owned()));
-        let initial = name.chars().next().map(|c| c.to_ascii_uppercase()).unwrap_or('V');
-        draw_centered_text(ui, Face::LauncherMedium, 17.0,
-            [chip[0] + 8.0, chip[1] + 8.0, bar_h - 16.0, bar_h - 16.0],
-            theme::CRIMSON_BRIGHT(), &initial.to_string());
-        let text_x = chip[0] + bar_h + 2.0;
-        let name = ui.fit_text(Face::LauncherMedium, 14.0, &name, chip_w - bar_h - 16.0);
-        ui.text(Face::LauncherMedium, 14.0, text_x, chip[1] + 12.0, theme::TEXT(), &name);
-        let badge = ui.fit_text(Face::LauncherRegular, 11.5, &badge, chip_w - bar_h - 16.0);
-        ui.text(Face::LauncherRegular, 11.5, text_x, chip[1] + 33.0, theme::CRIMSON_BRIGHT(), &badge);
-        self.targets.push((chip, Action::Page(Page::Account)));
-        // Centred dock, now with direct Packs and Shaders download pages.
-        let item_w = dock_item;
-        let dock_w = item_w * 8.0 + 20.0;
-        let dock = [(w - dock_w) * 0.5, by, dock_w, bar_h];
-        ui.rounded(dock[0], dock[1], dock[2], dock[3], bar_h * 0.5, theme::GLASS());
-        ui.border(dock[0], dock[1], dock[2], dock[3], bar_h * 0.5, theme::GLASS_BORDER());
-        let items: [(&str, Page, Action); 8] = [
-            ("Home", Page::Play, Action::Page(Page::Play)),
-            ("Instances", Page::Installed, Action::Profile),
-            ("Browse", Page::Mods, Action::Page(Page::Mods)),
-            ("Packs", Page::Packs, Action::Page(Page::Packs)),
-            ("Shaders", Page::Shaders, Action::Page(Page::Shaders)),
-            ("Controls", Page::Controls, Action::Page(Page::Controls)),
-            ("Mouse", Page::Mouse, Action::Page(Page::Mouse)),
-            ("Settings", Page::Settings, Action::Page(Page::Settings)),
-        ];
-        for (i, (label, icon, action)) in items.iter().enumerate() {
-            let rect = [dock[0] + 10.0 + i as f32 * item_w, dock[1] + 5.0, item_w - 4.0, bar_h - 10.0];
-            let active = match i {
-                0 => self.catalog.page == Page::Play,
-                1 => false,
-                2 => matches!(self.catalog.page, Page::Mods | Page::Installed),
-                3 => self.catalog.page == Page::Packs,
-                4 => self.catalog.page == Page::Shaders,
-                5 => self.catalog.page == Page::Controls,
-                6 => self.catalog.page == Page::Mouse,
-                _ => matches!(self.catalog.page, Page::Settings | Page::VoltSettings),
-            };
-            if active {
-                ui.rounded(rect[0], rect[1], rect[2], rect[3], (bar_h - 10.0) * 0.5, theme::CRIMSON_BADGE());
-            }
-            let col = if active { theme::CRIMSON_BRIGHT() } else { theme::MUTED() };
-            draw_page_icon(ui, *icon, rect[0] + rect[2] * 0.5, rect[1] + 17.0, col);
-            draw_centered_text(ui, Face::LauncherMedium, 10.5,
-                [rect[0], rect[1] + 28.0, rect[2], 18.0],
-                if active { theme::TEXT() } else { theme::MUTED() }, label);
-            self.targets.push((rect, *action));
+    /// The hotbar under every page on wide screens. Targets are pushed before
+    /// page content so navigation always wins its taps.
+    fn draw_shell(&mut self, ui: &mut Ui, w: f32, h: f32) {
+        use horizon_client::volt_world::{self as world, Hot};
+        let selected = match self.catalog.page {
+            Page::Play => Hot::Home,
+            Page::Mods => Hot::Mods,
+            Page::Installed => Hot::Files,
+            Page::Packs => Hot::Packs,
+            Page::Shaders => Hot::Shaders,
+            Page::Controls => Hot::Controls,
+            Page::Mouse => Hot::Mouse,
+            Page::Account => Hot::Account,
+            Page::Settings | Page::VoltSettings => Hot::Settings,
+        };
+        let mut targets = Vec::new();
+        world::hotbar(ui, w, h - world::HOTBAR_H - 8.0, selected,
+            self.catalog.config.launcher_accent, &mut targets);
+        for (rect, hot) in targets {
+            flash_pressed(ui, rect, hot_action(hot));
+            self.targets.push((rect, hot_action(hot)));
         }
-        // Round Discord and Files buttons.
-        let fab = bar_h - 6.0;
-        let discord = [w - 6.0 - fab * 2.0 - 10.0, by + 3.0, fab, fab];
-        // Liquid Glass stays strictly monochrome, so the Discord button is
-        // silver glass there instead of brand blue.
-        let discord_bg = if theme::liquid() { theme::GLASS() }
-            else { horizon_client::ui_theme::color::hex(0x5865f2, 255) };
-        ui.rounded(discord[0], discord[1], discord[2], discord[3], fab * 0.5, discord_bg);
-        if theme::liquid() {
-            ui.border(discord[0], discord[1], discord[2], discord[3], fab * 0.5,
-                theme::GLASS_BORDER());
-        }
-        draw_discord_icon(ui, discord[0] + fab * 0.5, discord[1] + fab * 0.5, theme::TEXT(), discord_bg);
-        self.targets.push((discord, Action::Discord));
-        let files = [w - 6.0 - fab, by + 3.0, fab, fab];
-        ui.rounded(files[0], files[1], files[2], files[3], fab * 0.5, theme::GLASS());
-        ui.border(files[0], files[1], files[2], files[3], fab * 0.5, theme::GLASS_BORDER());
-        let (fx, fy) = (files[0] + fab * 0.5, files[1] + fab * 0.5);
-        ui.rounded(fx - 1.6, fy - 9.0, 3.2, 12.0, 1.6, theme::MUTED());
-        {
-            let white = ui.atlas_ref().white;
-            let uv = [(white.u0 + white.u1) * 0.5, (white.v0 + white.v1) * 0.5];
-            let color = theme::MUTED();
-            let points = [
-                [ui.to_batch(fx - 6.0), ui.to_batch(fy + 1.0)],
-                [ui.to_batch(fx + 6.0), ui.to_batch(fy + 1.0)],
-                [ui.to_batch(fx), ui.to_batch(fy + 8.0)],
-            ];
-            for pos in points {
-                ui.batch_mut().vertices.push(horizon_client::hud::HudVertex {
-                    pos, uv, color, depth: 0.0, glint_uv: [0.0, 0.0],
-                });
-            }
-        }
-        self.targets.push((files, Action::Page(Page::Installed)));
-    }
-
-    #[allow(dead_code)]
-    fn draw_sidebar(&mut self, ui: &mut Ui, rx: f32, ry: f32, rw: f32, rh: f32) {
-        ui.rounded(rx, ry, rw, rh, 18.0, theme::GLASS());
-        ui.border(rx, ry, rw, rh, 18.0, theme::GLASS_BORDER());
-        ui.text(Face::LauncherMedium, 12.5, rx + 16.0, ry + 20.0, theme::MUTED(), "Instances");
-        let add = [rx + rw - 48.0, ry + 10.0, 38.0, 38.0];
-        ui.rounded(add[0], add[1], add[2], add[3], 11.0, theme::GLASS_INNER());
-        ui.border(add[0], add[1], add[2], add[3], 11.0, theme::GLASS_BORDER());
-        draw_centered_text(ui, Face::LauncherMedium, 22.0, add, theme::TEXT(), "+");
-        self.targets.push((add, Action::Profile)); // chooser includes Create profile
-
-        let mut ids = vec![0, self.catalog.config.profile];
-        ids.extend(std::fs::read_dir(self.home.join("profiles")).into_iter().flatten().flatten()
-            .filter(|entry| entry.path().is_dir())
-            .filter_map(|entry| entry.file_name().to_str()?.strip_prefix("profile-")?.parse::<u32>().ok()));
-        ids.sort_unstable();
-        ids.dedup();
-        let row_step = 62.0;
-        let max_rows = (((rh - 280.0).max(row_step) / row_step) as usize).clamp(1, 7);
-        if ids.len() > max_rows && !ids[..max_rows].contains(&self.catalog.config.profile) {
-            ids.truncate(max_rows.saturating_sub(1));
-            ids.push(self.catalog.config.profile);
-        } else {
-            ids.truncate(max_rows);
-        }
-        for (index, id) in ids.iter().enumerate() {
-            let row = [rx + 10.0, ry + 58.0 + index as f32 * row_step, rw - 20.0, 56.0];
-            // Every instance is a frosted card; the active one is brighter
-            // with an accent border, as in the chosen concept.
-            let selected = *id == self.catalog.config.profile;
-            ui.rounded(row[0], row[1], row[2], row[3], 14.0,
-                if selected { theme::CRIMSON_BADGE() } else { theme::GLASS_INNER() });
-            ui.border(row[0], row[1], row[2], row[3], 14.0,
-                if selected { theme::BORDER_CRIMSON() } else { theme::GLASS_BORDER() });
-            let chip = [row[0] + 8.0, row[1] + 8.0, 40.0, 40.0];
-            ui.rounded(chip[0], chip[1], chip[2], chip[3], 11.0,
-                horizon_client::ui_theme::color::hex(0xf2f3fb, 230));
-            ui.volt_logo(chip[0] + 4.0, chip[1] + 4.0, 32.0, 32.0);
-            let name = if *id == 0 { "Volt".to_owned() } else { format!("Profile {id}") };
-            let name = ui.fit_text(Face::LauncherMedium, 13.5, &name, rw - 96.0);
-            ui.text(Face::LauncherMedium, 13.5, row[0] + 58.0, row[1] + 9.0, theme::TEXT(), &name);
-            ui.rounded(row[0] + 58.0, row[1] + 37.0, 6.0, 6.0, 3.0, theme::ONLINE());
-            ui.text(Face::LauncherRegular, 11.0, row[0] + 68.0, row[1] + 31.0, theme::MUTED(), "Native build · 26.3");
-            self.targets.push((row, Action::ChooseProfile(*id)));
-        }
-
-        // All existing destinations stay accessible; Account contains the 3D preview.
-        let short = rh < 400.0;
-        let foot_y = ry + rh - if short { 172.0 } else { 254.0 };
-        let foot_step = if short { 30.0 } else { 40.0 };
-        let foot_height = if short { 27.0 } else { 36.0 };
-        for (i, (label, action)) in [("Account", Action::Page(Page::Account)),
-            ("Volt Settings", Action::Page(Page::VoltSettings))].iter().enumerate() {
-            styled_button(ui, self.targets, [rx + 12.0, foot_y + i as f32 * foot_step, rw - 24.0, foot_height],
-                label, *action, BtnStyle::Subtle, false);
-        }
-        let discord_h = if short { 32.0 } else { 42.0 };
-        let discord = [rx + 12.0, foot_y + 2.0 * foot_step + 4.0, rw - 24.0, discord_h];
-        let discord_bg = horizon_client::ui_theme::color::hex(0x5865f2, 255);
-        ui.rounded(discord[0], discord[1], discord[2], discord[3], discord[3] * 0.5, discord_bg);
-        draw_discord_icon(ui, discord[0] + 26.0, discord[1] + discord[3] * 0.5, theme::TEXT(), discord_bg);
-        draw_centered_text(ui, Face::LauncherMedium, 13.5,
-            [discord[0] + 26.0, discord[1], discord[2] - 26.0, discord[3]], theme::TEXT(), "Join the Discord");
-        self.targets.push((discord, Action::Discord));
-        let link_y = discord[1] + discord_h + if short { 6.0 } else { 10.0 };
-        let link_step = if short { 26.0 } else { 32.0 };
-        for (i, (label, action)) in [("Sponsor", Action::ReviewApp), ("Website", Action::Repository)]
-            .iter().enumerate() {
-            let row = [rx + 12.0, link_y + i as f32 * link_step, rw - 24.0, link_step - 2.0];
-            let cx = row[0] + 12.0;
-            let cy = row[1] + row[3] * 0.5;
-            if i == 0 {
-                // A simple heart from two circles over a square, drawn locally.
-                ui.rounded(cx - 6.0, cy - 5.0, 6.5, 6.5, 3.2, theme::MUTED());
-                ui.rounded(cx - 0.5, cy - 5.0, 6.5, 6.5, 3.2, theme::MUTED());
-                ui.rounded(cx - 4.4, cy - 2.4, 8.8, 6.6, 2.4, theme::MUTED());
-            } else {
-                // A simple globe: ring plus meridian and equator strokes.
-                ui.rounded(cx - 6.0, cy - 6.0, 12.0, 12.0, 6.0, theme::MUTED());
-                ui.rounded(cx - 4.6, cy - 4.6, 9.2, 9.2, 4.6, theme::GLASS());
-                ui.rounded(cx - 1.0, cy - 6.0, 2.0, 12.0, 1.0, theme::MUTED());
-                ui.rounded(cx - 6.0, cy - 1.0, 12.0, 2.0, 1.0, theme::MUTED());
-            }
-            ui.text(Face::LauncherMedium, 13.0, row[0] + 26.0, text_vcenter(row[1], row[3], 13.0),
-                theme::MUTED(), label);
-            self.targets.push((row, *action));
-        }
-        if !short {
-            // The short source commit identifies the exact installed build
-            // ("is the fix on this phone?") at a glance.
-            let commit = option_env!("HORIZON_ANDROID_BUILD_COMMIT").unwrap_or("unknown");
-            ui.text(Face::LauncherRegular, 11.0, rx + 16.0, ry + rh - 26.0, theme::DIM(),
-                &format!("Volt Launcher {} (build {})", crate::backend::VERSION,
-                    commit.get(..7).unwrap_or(commit)));
-        }
-    }
-
-    /// Reference-style top navigation. Every entry points at an existing Volt
-    /// destination: Wardrobe opens the Account wardrobe, Versions opens the
-    /// profile/version chooser, Patch notes opens the release history, and
-    /// Build log opens the Console tab.
-    #[allow(dead_code)]
-    fn draw_topbar(&mut self, ui: &mut Ui, area: [f32; 4], account_status: &str) {
-        let [x, y, w, h] = area;
-        // The whole navigation sits on one rounded frosted bar.
-        ui.rounded(x - 8.0, y - 7.0, w + 16.0, h + 14.0, 16.0, theme::GLASS());
-        ui.border(x - 8.0, y - 7.0, w + 16.0, h + 14.0, 16.0, theme::GLASS_BORDER());
-        let account_w = if w >= 760.0 { 158.0 } else { 112.0 };
-        let gear_w = h;
-        let tabs = [("Home", Action::Page(Page::Play)), ("Mods", Action::Page(Page::Mods)),
-            ("Servers", Action::HomeTab(HomeTab::Multiplayer)), ("Wardrobe", Action::Page(Page::Account)),
-            ("Versions", Action::Profile), ("Patch notes", Action::PatchNotes),
-            ("Build log", Action::HomeTab(HomeTab::Console))];
-        let available = (w - account_w - gear_w - 20.0).max(260.0);
-        let tab_w = (available / tabs.len() as f32).min(102.0);
-        for (i, (label, action)) in tabs.iter().enumerate() {
-            let rect = [x + i as f32 * tab_w, y, tab_w - 6.0, h];
-            let selected = match action {
-                Action::HomeTab(tab) => self.catalog.page == Page::Play && self.home_tab == *tab,
-                Action::Page(Page::Play) => self.catalog.page == Page::Play
-                    && !matches!(self.home_tab, HomeTab::Multiplayer | HomeTab::Console),
-                Action::Page(page) => self.catalog.page == *page,
-                _ => false,
-            };
-            if selected {
-                ui.rounded(rect[0], rect[1] + 2.0, rect[2], rect[3] - 4.0, (rect[3] - 4.0) * 0.5, theme::CRIMSON());
-            }
-            let label = ui.fit_text(Face::LauncherMedium, 13.0, label, rect[2] - 8.0);
-            draw_centered_text(ui, Face::LauncherMedium, 13.0, rect,
-                if selected { theme::ON_CRIMSON() } else { theme::MUTED() }, &label);
-            self.targets.push((rect, *action));
-        }
-        // A small gear keeps launcher Settings one tap away without crowding the bar.
-        let gear = [x + w - account_w - gear_w - 8.0, y, gear_w, h];
-        let (gx, gy) = (gear[0] + gear[2] * 0.5, gear[1] + gear[3] * 0.5);
-        let selected = self.catalog.page == Page::Settings;
-        if selected { ui.rounded(gear[0], gear[1], gear[2], gear[3], 12.0, theme::CRIMSON_BADGE()); }
-        for i in 0..8 {
-            let th = i as f32 * std::f32::consts::TAU / 8.0;
-            ui.rounded(gx + th.cos() * 7.6 - 1.9, gy + th.sin() * 7.6 - 1.9, 3.8, 3.8, 1.9, theme::MUTED());
-        }
-        ui.rounded(gx - 6.4, gy - 6.4, 12.8, 12.8, 6.4, theme::MUTED());
-        ui.rounded(gx - 3.0, gy - 3.0, 6.0, 6.0, 3.0, if selected { theme::CRIMSON_BADGE() } else { theme::GLASS() });
-        self.targets.push((gear, Action::Page(Page::Settings)));
-        draw_account_chip(ui, self.targets, [x + w - account_w, y, account_w, h],
-            account_status, self.login.signed_in);
     }
 
     fn draw_compact_header(&mut self, ui: &mut Ui, w: f32, account_status: &str) {
@@ -1512,7 +918,7 @@ impl DrawCtx<'_> {
             44.0,
             text_vcenter(10.0, 34.0, 12.5),
             theme::TEXT(),
-            "VOLT LAUNCHER",
+            "VOLT · BYPASS UI",
         );
         draw_account_chip(
             ui,
@@ -1592,308 +998,57 @@ impl DrawCtx<'_> {
             return;
         }
 
-        // ----- Home overview: the full-screen lobby, per the chosen reference -----
-        self.draw_lobby_home(ui, area, account_status);
+        self.draw_world_home(ui, area, account_status);
     }
 
-    /// The Liquid Glass home: moonlit vista behind, chrome VOLT brand
-    /// top-left, glass account chip and the Discord button top-right, a
-    /// destination rail down the left edge, a gallery rail (Worlds / Server /
-    /// Shots / Replay) down the right edge, the chrome-rimmed PLAY pill at
-    /// the middle-bottom, and a spaced chip row along the bottom-left.
-    /// Strictly monochrome.
-    fn draw_liquid_home(&mut self, ui: &mut Ui, area: [f32; 4], account_status: &str) {
+    /// The home screen: the player standing in the world, ready to PLAY.
+    fn draw_world_home(&mut self, ui: &mut Ui, area: [f32; 4], account_status: &str) {
         use horizon_client::official_install::InstallStage;
-        use horizon_client::ui_theme::color::hex;
-        let [ax, ay, w, h] = area;
-        let installed = horizon_client::official_install::ready(self.home);
-        let installing = self.worker.is_some();
-        let progress = *self.install.lock().unwrap();
-        let compact = w < 760.0;
-        let m = if compact { 12.0 } else { 18.0 };
-        let shimmer = theme::ember();
-
-        // ---- Brand, top-left: V logo + VOLT, playtime whispered under it ----
-        ui.volt_logo(ax + m, ay + m, 34.0, 34.0);
-        ui.text(Face::Display, 21.0, ax + m + 44.0, ay + m + 4.0, hex(0xf2f4f8, 255), "VOLT");
-        let secs = self.catalog.config.play_seconds;
-        let time = if secs == 0 { "0 h".to_owned() }
-            else if secs < 3600 { format!("{} min", (secs / 60).max(1)) }
-            else { format!("{} h", secs / 3600) };
-        ui.text(Face::LauncherRegular, 10.5, ax + m + 44.0, ay + m + 26.0, theme::DIM(),
-            &format!("26.3 · {time} played"));
-
-        // ---- Account chip, top-right ----
-        let (name, badge) = account_status.split_once(" • ")
-            .map(|(n, b)| (n.to_owned(), b.to_owned()))
-            .unwrap_or_else(|| (account_status.to_owned(), "Offline".to_owned()));
-        let chip_h = 44.0;
-        let chip_w = (ui.measure(Face::LauncherMedium, 13.5, &name) + chip_h + 26.0)
-            .min(w * 0.30)
-            .max(132.0);
-        let chip = [ax + w - m - chip_w, ay + m, chip_w, chip_h];
-        ui.rounded(chip[0], chip[1], chip[2], chip[3], chip_h * 0.5, theme::GLASS());
-        ui.border(chip[0], chip[1], chip[2], chip[3], chip_h * 0.5, theme::GLASS_BORDER());
-        ui.rounded(chip[0] + 6.0, chip[1] + 6.0, chip_h - 12.0, chip_h - 12.0,
-            (chip_h - 12.0) * 0.5, theme::GLASS_INNER());
-        let initial = name.chars().next().map(|c| c.to_ascii_uppercase()).unwrap_or('V');
-        draw_centered_text(ui, Face::LauncherMedium, 15.0,
-            [chip[0] + 6.0, chip[1] + 6.0, chip_h - 12.0, chip_h - 12.0],
-            hex(0xf2f4f8, 255), &initial.to_string());
-        let text_x = chip[0] + chip_h + 4.0;
-        let name_fit = ui.fit_text(Face::LauncherMedium, 13.5, &name, chip_w - chip_h - 16.0);
-        ui.text(Face::LauncherMedium, 13.5, text_x, chip[1] + 7.0, theme::TEXT(), &name_fit);
-        let badge_fit = ui.fit_text(Face::LauncherRegular, 10.5, &badge, chip_w - chip_h - 16.0);
-        ui.text(Face::LauncherRegular, 10.5, text_x, chip[1] + 25.0, theme::DIM(), &badge_fit);
-        self.targets.push((chip, Action::Page(Page::Account)));
-
-        // ---- Discord, moved up: a round glass button under the account chip ----
-        let fab = 44.0;
-        let help = [ax + w - m - fab, chip[1] + chip_h + 12.0, fab, fab];
-        {
-            let v_start = ui.batch_mut().vertices.len();
-            ui.rounded(help[0], help[1], help[2], help[3], fab * 0.5, theme::GLASS());
-            ui.border(help[0], help[1], help[2], help[3], fab * 0.5, theme::GLASS_BORDER());
-            draw_headset_icon(ui, help[0] + fab * 0.5, help[1] + fab * 0.5, hex(0xe8ecf4, 230));
-            press_scale(ui, v_start, help, Action::Discord);
-            self.targets.push((help, Action::Discord));
-        }
-
-        // ---- The hero: the chrome-rimmed glass PLAY pill, middle-bottom ----
-        let play_h = if compact { 64.0 } else { 76.0 };
-        let play_w = if compact { 236.0 } else { 300.0 };
-        let py0 = ay + h - m - play_h;
-        let px0 = ax + (w - play_w) * 0.5;
-
-        // ---- Left rail: the launcher's destinations, flush down the left edge ----
-        let rail_items: [(&str, Page, Action); 7] = [
-            ("Home", Page::Play, Action::Page(Page::Play)),
-            ("Instances", Page::Installed, Action::Profile),
-            ("Browse", Page::Mods, Action::Page(Page::Mods)),
-            ("Packs", Page::Packs, Action::Page(Page::Packs)),
-            ("Shaders", Page::Shaders, Action::Page(Page::Shaders)),
-            ("Controls", Page::Controls, Action::Page(Page::Controls)),
-            ("Settings", Page::Settings, Action::Page(Page::Settings)),
-        ];
-        let rail_top = ay + m + 54.0;
-        let rail_bottom = ay + h - m;
-        let rail_w = if compact { 50.0 } else { 64.0 };
-        let step = ((rail_bottom - rail_top - 14.0) / rail_items.len() as f32)
-            .min(64.0)
-            .max(34.0);
-        let labels = !compact && step >= 46.0;
-        let rail_h = (step * rail_items.len() as f32 + 14.0).min(rail_bottom - rail_top);
-        let rail = [ax + 10.0, rail_top, rail_w, rail_h];
-        ui.rounded(rail[0], rail[1], rail[2], rail[3], 18.0, theme::GLASS());
-        ui.border(rail[0], rail[1], rail[2], rail[3], 18.0, theme::GLASS_BORDER());
-        for (i, (label, page, action)) in rail_items.iter().enumerate() {
-            let rect = [rail[0] + 3.0, rail[1] + 7.0 + i as f32 * step, rail_w - 6.0, step];
-            if rect[1] + rect[3] > rail[1] + rail[3] {
-                break;
-            }
-            let active = i == 0;
-            let cx = rect[0] + rect[2] * 0.5;
-            let cy = rect[1] + if labels { step * 0.5 - 7.0 } else { step * 0.5 };
-            if active {
-                ui.rounded(rect[0] + 2.0, rect[1] + 2.0, rect[2] - 4.0, rect[3] - 4.0, 12.0,
-                    hex(0xffffff, (18.0 + 12.0 * shimmer) as u8));
-                ui.rounded(rail[0] - 1.0, cy - 9.0, 3.0, 18.0, 1.5, hex(0xf2f5fa, 235));
-            }
-            draw_page_icon(ui, *page, cx, cy,
-                if active { hex(0xffffff, 255) } else { hex(0xc9cfdb, 185) });
-            if labels {
-                draw_centered_text(ui, Face::LauncherMedium, 9.5,
-                    [rect[0], cy + 11.0, rect[2], 12.0],
-                    if active { hex(0xf2f5fa, 235) } else { hex(0xc9cfdb, 165) }, label);
-            }
-            self.targets.push((rect, *action));
-        }
-
-        // ---- Right rail: the play-space galleries, flush down the right edge ----
-        let gallery_items: [(&str, u8, Action); 4] = [
-            ("Worlds", 0, Action::HomeTab(HomeTab::Worlds)),
-            ("Server", 1, Action::HomeTab(HomeTab::Multiplayer)),
-            ("Shots", 2, Action::HomeTab(HomeTab::Screenshots)),
-            ("Replay", 5, Action::HomeTab(HomeTab::Replays)),
-        ];
-        let gal_top = help[1] + fab + 12.0;
-        let gal_bottom = ay + h - m;
-        let gal_step = ((gal_bottom - gal_top - 14.0) / gallery_items.len() as f32)
-            .min(68.0)
-            .max(34.0);
-        let gal_labels = !compact && gal_step >= 46.0;
-        let gal_h = (gal_step * gallery_items.len() as f32 + 14.0).min(gal_bottom - gal_top);
-        let gal = [ax + w - 10.0 - rail_w, gal_top, rail_w, gal_h];
-        ui.rounded(gal[0], gal[1], gal[2], gal[3], 18.0, theme::GLASS());
-        ui.border(gal[0], gal[1], gal[2], gal[3], 18.0, theme::GLASS_BORDER());
-        for (i, (label, glyph, action)) in gallery_items.iter().enumerate() {
-            let rect = [gal[0] + 3.0, gal[1] + 7.0 + i as f32 * gal_step, rail_w - 6.0, gal_step];
-            if rect[1] + rect[3] > gal[1] + gal[3] {
-                break;
-            }
-            let cx = rect[0] + rect[2] * 0.5;
-            let cy = rect[1] + if gal_labels { gal_step * 0.5 - 7.0 } else { gal_step * 0.5 };
-            let v_start = ui.batch_mut().vertices.len();
-            draw_tile_icon(ui, *glyph, cx, cy, hex(0xc9cfdb, 185));
-            if gal_labels {
-                draw_centered_text(ui, Face::LauncherMedium, 9.5,
-                    [rect[0], cy + 11.0, rect[2], 12.0], hex(0xc9cfdb, 165), label);
-            }
-            press_scale(ui, v_start, rect, *action);
-            self.targets.push((rect, *action));
-        }
-        let slab = [px0, py0, play_w, play_h];
-        if installing {
-            ui.rounded(slab[0], slab[1], slab[2], slab[3], play_h * 0.5, theme::GLASS());
-            ui.border(slab[0], slab[1], slab[2], slab[3], play_h * 0.5,
-                hex(0xffffff, 150));
+        use horizon_client::volt_world::{self as world, HomeView, PlayState};
+        let [_, _, w, h] = area;
+        let play = if self.worker.is_some() {
+            let progress = *self.install.lock().unwrap();
             let index = InstallStage::ALL.iter().position(|s| *s == progress.stage).unwrap_or(0);
-            let part = if progress.total > 0 { progress.done as f32 / progress.total as f32 } else { 0.0 };
-            let fraction = ((index as f32 + part.clamp(0.0, 1.0)) / InstallStage::ALL.len() as f32)
-                .clamp(0.0, 1.0);
-            draw_centered_text(ui, Face::LauncherMedium, 10.0,
-                [slab[0], py0 + 10.0, play_w, 12.0], theme::DIM(), "INSTALLING");
-            draw_centered_text(ui, Face::Display, 20.0,
-                [slab[0], py0 + 24.0, play_w, 24.0], theme::TEXT(),
-                &format!("{:.0}%", fraction * 100.0));
-            let bar = [slab[0] + 22.0, py0 + play_h - 18.0, play_w - 44.0, 4.0];
-            ui.rounded(bar[0], bar[1], bar[2], bar[3], 2.0, hex(0xffffff, 40));
-            ui.rounded(bar[0], bar[1], (bar[2] * fraction).max(4.0), bar[3], 2.0,
-                hex(0xf2f5fa, 255));
+            let part = if progress.total > 0 {
+                progress.done as f32 / progress.total as f32
+            } else {
+                0.0
+            };
+            PlayState::Installing(
+                (index as f32 + part.clamp(0.0, 1.0)) / InstallStage::ALL.len() as f32,
+            )
+        } else if horizon_client::official_install::ready(self.home) {
+            PlayState::Ready
+        } else if self.error.is_some() {
+            PlayState::Retry
         } else {
-            let v_start = ui.batch_mut().vertices.len();
-            // Soft white aura breathing with the moon shimmer.
-            let halo = 6.0 + 5.0 * shimmer;
-            ui.rounded(slab[0] - halo, slab[1] - halo, slab[2] + 2.0 * halo,
-                slab[3] + 2.0 * halo, (play_h + 2.0 * halo) * 0.5,
-                hex(0xdfe6f2, (14.0 + 14.0 * shimmer) as u8));
-            // Clear glass body.
-            ui.rounded(slab[0], slab[1], slab[2], slab[3], play_h * 0.5, theme::GLASS());
-            // Chrome rim: a bright outer ring and a quieter inner one.
-            ui.border(slab[0], slab[1], slab[2], slab[3], play_h * 0.5,
-                hex(0xffffff, (150.0 + 70.0 * shimmer) as u8));
-            ui.border(slab[0] + 2.5, slab[1] + 2.5, slab[2] - 5.0, slab[3] - 5.0,
-                (play_h - 5.0) * 0.5, hex(0xffffff, 46));
-            // Glossy highlight sweeping the top of the capsule.
-            ui.rounded(slab[0] + play_h * 0.28, slab[1] + 5.0,
-                slab[2] - play_h * 0.56, play_h * 0.34, play_h * 0.17,
-                hex(0xffffff, 34));
-            let label = if installed { "PLAY" }
-                else if self.error.is_some() { "RETRY" } else { "DOWNLOAD" };
-            let font = if compact { 24.0 } else { 28.0 };
-            draw_centered_text(ui, Face::Display, font, slab, hex(0xffffff, 255), label);
-            press_scale(ui, v_start, slab, Action::Play);
-            self.targets.insert(0, (slab, Action::Play));
-        }
-
-        // Error banner floating above the pill. A download failure writes a full
-        // sentence, and fitting that to one line shrank it to an ellipsis
-        // nobody could read - so wrap it onto a card.
-        if !installing && let Some(error) = self.error.as_deref() {
-            // One width drives both: wrap to the card's inner width so the
-            // centring below is exact rather than a few pixels off.
-            let pad = 9.0;
-            let box_w = (w - 2.0 * m - 24.0).max(120.0);
-            let lines = wrap_lines(ui, Face::LauncherRegular, 11.5, error, box_w - pad * 2.0, 6);
-            let line_h = 15.0;
-            let box_h = pad * 2.0 + lines.len() as f32 * line_h;
-            let box_x = ax + m;
-            let box_y = py0 - 14.0 - box_h;
-            ui.rounded(box_x, box_y, box_w, box_h, 10.0, theme::GLASS());
-            ui.border(box_x, box_y, box_w, box_h, 10.0, hex(0xffffff, 26));
-            for (i, line) in lines.iter().enumerate() {
-                let lw = ui.measure(Face::LauncherRegular, 11.5, line);
-                ui.text(
-                    Face::LauncherRegular,
-                    11.5,
-                    box_x + (box_w - lw) * 0.5,
-                    box_y + pad + i as f32 * line_h,
-                    theme::STATUS_BAD(),
-                    line,
-                );
-            }
-        }
-
-        // ---- Quiet utility chips: a spaced row along the bottom, between
-        // the left rail and the PLAY pill, never stacked or overlapping ----
-        let chips: [(&str, Action); 3] = [
-            ("Logs", Action::HomeTab(HomeTab::Console)),
-            ("Files", Action::Page(Page::Installed)),
-            ("Account", Action::Page(Page::Account)),
-        ];
-        let chip_small_h = 28.0;
-        let mut chip_x = rail[0] + rail_w + 14.0;
-        let chip_y = ay + h - m - chip_small_h;
-        for (label, action) in chips.iter() {
-            let cw = ui.measure(Face::LauncherMedium, 11.0, label) + 24.0;
-            if chip_x + cw > px0 - 12.0 {
-                break;
-            }
-            let rect = [chip_x, chip_y, cw, chip_small_h];
-            ui.rounded(rect[0], rect[1], rect[2], rect[3], chip_small_h * 0.5, theme::GLASS());
-            ui.border(rect[0], rect[1], rect[2], rect[3], chip_small_h * 0.5, hex(0xffffff, 26));
-            draw_centered_text(ui, Face::LauncherMedium, 11.0, rect, hex(0xc9cfdb, 200), label);
-            self.targets.push((rect, *action));
-            chip_x += cw + 10.0;
-        }
-    }
-
-    /// The lobby home: the player's 3D character takes centre stage over
-    /// the live world, chunky pixel-art destination slabs flush against the
-    /// left edge, the icon squares and their connected chip rail flush
-    /// against the right edge, and one big centred red Play slab (with
-    /// playtime). The dock shell is intentionally absent here.
-    fn draw_lobby_home(&mut self, ui: &mut Ui, area: [f32; 4], account_status: &str) {
-        if theme::liquid() {
-            return self.draw_liquid_home(ui, area, account_status);
-        }
-        use horizon_client::official_install::InstallStage;
-        use horizon_client::ui_theme::color::hex;
-        let [ax, ay, w, h] = area;
-        let installed = horizon_client::official_install::ready(self.home);
-        let installing = self.worker.is_some();
-        let progress = *self.install.lock().unwrap();
-        let compact = w < 760.0;
-        let m = if compact { 10.0 } else { 16.0 };
-
-
-        // ---- Brand, flush to the top-left corner ----
-        ui.volt_logo(ax + 2.0, ay + m, 32.0, 32.0);
-        ui.text(Face::Display, 19.0, ax + 42.0, ay + m + 1.0, theme::TEXT(), "VOLT");
-        ui.text(Face::LauncherRegular, 10.5, ax + 42.0, ay + m + 22.0, theme::MUTED(),
-            "Minecraft 26.3 · Native Rust");
-
-        // ---- Quiet icon squares, top-right ----
-        let sq = if compact { 38.0 } else { 42.0 };
-        let squares: [(Page, Action); 5] = [
-            (Page::Controls, Action::Page(Page::Controls)),
-            (Page::Installed, Action::Page(Page::Installed)),
-            (Page::VoltSettings, Action::Page(Page::VoltSettings)),
-            (Page::Account, Action::Page(Page::Account)),
-            (Page::Settings, Action::Page(Page::Settings)),
-        ];
-        for (i, (page, action)) in squares.iter().enumerate() {
-            // Flush to the screen's right edge, where the rail below joins.
-            let rect = [ax + w - (squares.len() - i) as f32 * (sq + 8.0) + 8.0, ay + m, sq, sq];
-            ui.rounded(rect[0], rect[1], rect[2], rect[3], 10.0, theme::GLASS());
-            ui.border(rect[0], rect[1], rect[2], rect[3], 10.0, theme::GLASS_BORDER());
-            draw_page_icon(ui, *page, rect[0] + sq * 0.5, rect[1] + sq * 0.5, theme::TEXT());
-            self.targets.push((rect, *action));
-        }
-
-        // ---- Bottom bar metrics (the character is sized around them) ----
-        let bar_h = if compact { 64.0 } else { 76.0 };
-        let bar_y = ay + h - m - bar_h;
-
-        // ---- The star of the show: the rotatable 3D character ----
-        let char_w = (w * 0.34).clamp(170.0, 360.0);
-        let char_top = ay + m + sq + 4.0;
-        let char_h = (bar_y - 10.0 - char_top).max(60.0);
-        let char_rect = [ax + (w - char_w) * 0.5, char_top, char_w, char_h];
+            PlayState::Download
+        };
+        let (name, kind) = account_status
+            .split_once(" \u{2022} ")
+            .unwrap_or((account_status, "Offline"));
+        let secs = self.catalog.config.play_seconds;
+        let played = if secs == 0 {
+            "0 h".to_owned()
+        } else if secs < 3600 {
+            format!("{} min", (secs / 60).max(1))
+        } else {
+            format!("{} h", secs / 3600)
+        };
+        let view = HomeView {
+            player: name,
+            account_kind: kind,
+            profile: self.catalog.config.profile,
+            played: &played,
+            play,
+            error: self.error.as_deref(),
+        };
+        let layout = world::home(ui, w, h, self.idle_phase,
+            self.catalog.config.launcher_accent, &view);
         let default_uuid = self.volt_accounts.active().map(|a| a.uuid_u128()).unwrap_or(0);
         crate::skin_preview::draw_player_3d(
             ui,
-            char_rect,
+            layout.avatar,
             self.preview_yaw,
             self.preview_pitch,
             self.idle_phase,
@@ -1904,176 +1059,16 @@ impl DrawCtx<'_> {
             self.volt_accounts.active_cape_preview(),
             default_uuid,
         );
-        *self.preview_rect = Some(char_rect);
-
-        // ---- Pixel-art destination slabs, left column ----
-        let card_w = (w * 0.24).clamp(164.0, 236.0);
-        let gap = 10.0;
-        let cards_top = ay + m + 50.0;
-        let region = (bar_y - 10.0 - cards_top).max(120.0);
-        let card_h = ((region - 2.0 * gap) / 3.0).clamp(44.0, 84.0);
-        let skin_sub = self
-            .volt_accounts
-            .active()
-            .map(|a| a.name.clone())
-            .unwrap_or_else(|| self.catalog.config.name.clone());
-        let cards: [(&str, String, Page, u32, u32, Action); 3] = [
-            ("MODS", "Built into Volt".to_owned(), Page::Mods,
-                hex(0xd8455f, 255), hex(0xa32a44, 255), Action::Page(Page::Mods)),
-            ("MY SKIN", skin_sub, Page::Account,
-                hex(0x3f7bea, 255), hex(0x2a54c0, 255), Action::Page(Page::Account)),
-            ("SHADERS", "Volt Visuals".to_owned(), Page::Shaders,
-                hex(0x58b956, 255), hex(0x398f3f, 255), Action::Page(Page::Shaders)),
-        ];
-        for (i, (title, sub, page, top, bottom, action)) in cards.iter().enumerate() {
-            // Flush to the screen's left edge.
-            let rect = [ax, cards_top + i as f32 * (card_h + gap), card_w, card_h];
-            if rect[1] + rect[3] > bar_y - 6.0 {
-                break;
-            }
-            let v_start = ui.batch_mut().vertices.len();
-            pixel_panel(ui, rect, *top, *bottom);
-            let cy = rect[1] + card_h * 0.5;
-            draw_page_icon(ui, *page, rect[0] + 26.0, cy, hex(0xffffff, 235));
-            if card_h >= 56.0 {
-                ui.text(Face::Display, 15.0, rect[0] + 46.0, cy - 17.0, hex(0xffffff, 255), title);
-                let sub = ui.fit_text(Face::LauncherRegular, 10.5, sub, card_w - 60.0);
-                ui.text(Face::LauncherRegular, 10.5, rect[0] + 46.0, cy + 2.0, hex(0xffffff, 190), &sub);
+        *self.preview_rect = Some(layout.avatar);
+        for (rect, hot) in layout.targets {
+            let target = (rect, hot_action(hot));
+            flash_pressed(ui, rect, target.1);
+            if hot == world::Hot::Play {
+                self.targets.insert(0, target);
             } else {
-                ui.text(Face::Display, 14.5, rect[0] + 46.0,
-                    text_vcenter(rect[1], card_h, 14.5), hex(0xffffff, 255), title);
+                self.targets.push(target);
             }
-            press_scale(ui, v_start, rect, *action);
-            self.targets.push((rect, *action));
         }
-
-        // ---- Right rail: the quieter destinations as small chips, on a
-        // glass rail that runs flush to the screen edge and joins the
-        // top icon row with no gap, so the two bars read as one piece.
-        let chips: [(&str, u8, Action); 8] = [
-            ("Worlds", 0, Action::HomeTab(HomeTab::Worlds)),
-            ("Controls", 6, Action::Page(Page::Controls)),
-            ("Servers", 1, Action::HomeTab(HomeTab::Multiplayer)),
-            ("Replays", 2, Action::HomeTab(HomeTab::Replays)),
-            ("Shots", 2, Action::HomeTab(HomeTab::Screenshots)),
-            ("Logs", 3, Action::HomeTab(HomeTab::Console)),
-            ("Packs", 5, Action::Page(Page::Packs)),
-            ("Boost", 4, Action::OpenVoltBoost),
-        ];
-        let chip_w = 96.0;
-        let chip_h = 27.0;
-        let rail_w = chip_w + 14.0;
-        let rail_x = ax + w - rail_w;
-        let chip_x = rail_x + 7.0;
-        let mut chip_y = ay + m + sq + 8.0;
-        let shown = chips
-            .iter()
-            .enumerate()
-            .take_while(|(i, _)| chip_y + (*i as f32) * (chip_h + 6.0) + chip_h <= bar_y - 6.0)
-            .count();
-        if shown > 0 {
-            // The rail starts at the top icon row's baseline, so the
-            // vertical bar connects straight into the horizontal one.
-            let rail_top = ay + m + sq;
-            let rail_h = (shown as f32) * (chip_h + 6.0) + 10.0;
-            ui.rounded(rail_x, rail_top, rail_w, rail_h, 14.0, theme::GLASS());
-            ui.border(rail_x, rail_top, rail_w, rail_h, 14.0, theme::GLASS_BORDER());
-        }
-        for (label, glyph, action) in chips.into_iter().take(shown) {
-            let rect = [chip_x, chip_y, chip_w, chip_h];
-            ui.rounded(rect[0], rect[1], rect[2], rect[3], chip_h * 0.5, theme::GLASS());
-            ui.border(rect[0], rect[1], rect[2], rect[3], chip_h * 0.5, theme::GLASS_BORDER());
-            if glyph == 5 {
-                draw_page_icon(ui, Page::Packs, rect[0] + 16.0, rect[1] + chip_h * 0.5, theme::MUTED());
-            } else if glyph == 6 {
-                draw_page_icon(ui, Page::Controls, rect[0] + 16.0, rect[1] + chip_h * 0.5, theme::MUTED());
-            } else {
-                draw_tile_icon(ui, glyph, rect[0] + 16.0, rect[1] + chip_h * 0.5, theme::MUTED());
-            }
-            ui.text(Face::LauncherMedium, 11.5, rect[0] + 29.0,
-                text_vcenter(rect[1], chip_h, 11.5), theme::TEXT(), label);
-            self.targets.push((rect, action));
-            chip_y += chip_h + 6.0;
-        }
-
-        // ---- Bottom centre: ONE big red Play slab, perfectly centred
-        // (the profile selector and Game Files slabs are gone by request;
-        // profiles stay reachable from Instances and the files page from
-        // the top-right squares).
-        let play_w = if compact { 210.0 } else { 260.0 };
-        let px0 = ax + (w - play_w) * 0.5;
-        if installing {
-            let slab = [px0, bar_y, play_w, bar_h];
-            pixel_panel(ui, slab, hex(0xd8455f, 255), hex(0xa32a44, 255));
-            let index = InstallStage::ALL.iter().position(|s| *s == progress.stage).unwrap_or(0);
-            let part = if progress.total > 0 { progress.done as f32 / progress.total as f32 } else { 0.0 };
-            let fraction = ((index as f32 + part.clamp(0.0, 1.0)) / InstallStage::ALL.len() as f32)
-                .clamp(0.0, 1.0);
-            draw_centered_text(ui, Face::LauncherMedium, 10.0,
-                [slab[0], bar_y + 8.0, play_w, 12.0], hex(0x3d0812, 220), "INSTALLING");
-            draw_centered_text(ui, Face::Display, 19.0,
-                [slab[0], bar_y + 20.0, play_w, 24.0], hex(0x3d0812, 255),
-                &format!("{:.0}%", fraction * 100.0));
-            let bar = [slab[0] + 16.0, bar_y + bar_h - 16.0, play_w - 32.0, 5.0];
-            ui.rounded(bar[0], bar[1], bar[2], bar[3], 2.5, hex(0x3d0812, 130));
-            ui.rounded(bar[0], bar[1], (bar[2] * fraction).max(5.0), bar[3], 2.5, hex(0xffe3e9, 255));
-        } else {
-            let slab = [px0, bar_y, play_w, bar_h];
-            let v_start = ui.batch_mut().vertices.len();
-            pixel_panel(ui, slab, hex(0xd8455f, 255), hex(0xa32a44, 255));
-            let label = if installed { "Play" } else if self.error.is_some() { "Retry" } else { "Download" };
-            let ink = hex(0xffffff, 255);
-            let font = 20.0;
-            let text_w = ui.measure(Face::Display, font, label);
-            let tri = font * 0.62;
-            let line_cy = bar_y + bar_h * 0.5 - 7.0;
-            let start_x = px0 + (play_w - text_w - tri - 9.0) * 0.5;
-            draw_play_triangle(ui, start_x, line_cy, tri, ink);
-            ui.text(Face::Display, font, start_x + tri + 9.0,
-                text_vcenter(line_cy - 20.0, 40.0, font), ink, label);
-            let secs = self.catalog.config.play_seconds;
-            let time = if secs == 0 { "0 h".to_owned() }
-                else if secs < 3600 { format!("{} min", (secs / 60).max(1)) }
-                else { format!("{} h", secs / 3600) };
-            draw_centered_text(ui, Face::LauncherMedium, 9.5,
-                [px0, bar_y + bar_h - 20.0, play_w, 12.0], hex(0xffd2da, 220), &time);
-            press_scale(ui, v_start, slab, Action::Play);
-            self.targets.insert(0, (slab, Action::Play));
-        }
-
-        // Error line floating above the bar.
-        if !installing && let Some(error) = self.error.as_deref() {
-            let e = ui.fit_text(Face::LauncherRegular, 11.5, error, w - 2.0 * m - 40.0);
-            let ew = ui.measure(Face::LauncherRegular, 11.5, &e);
-            ui.text(Face::LauncherRegular, 11.5, ax + (w - ew) * 0.5, bar_y - 22.0,
-                theme::CRIMSON_BRIGHT(), &e);
-        }
-
-        // ---- Bottom-left: account chip ----
-        let acc_max = (px0 - ax - 12.0).min(w * 0.3);
-        if acc_max >= 44.0 {
-            let acc_w = (ui.measure(Face::LauncherMedium, 12.0, account_status) + 48.0).min(acc_max);
-            // Flush to the screen's left edge.
-            let acc = [ax, ay + h - m - 40.0, acc_w, 40.0];
-            ui.rounded(acc[0], acc[1], acc[2], acc[3], 20.0, theme::GLASS());
-            ui.border(acc[0], acc[1], acc[2], acc[3], 20.0, theme::GLASS_BORDER());
-            draw_page_icon(ui, Page::Account, acc[0] + 20.0, acc[1] + 20.0, theme::MUTED());
-            if acc_w >= 72.0 {
-                let fit = ui.fit_text(Face::LauncherMedium, 12.0, account_status, acc_w - 48.0);
-                ui.text(Face::LauncherMedium, 12.0, acc[0] + 36.0,
-                    text_vcenter(acc[1], 40.0, 12.0), theme::TEXT(), &fit);
-            }
-            self.targets.push((acc, Action::Account));
-        }
-
-        // ---- Bottom-right: Help → the Volt Discord ----
-        let help = [ax + w - 96.0, ay + h - m - 40.0, 96.0, 40.0];
-        ui.rounded(help[0], help[1], help[2], help[3], 12.0, theme::GLASS());
-        ui.border(help[0], help[1], help[2], help[3], 12.0, theme::GLASS_BORDER());
-        draw_headset_icon(ui, help[0] + 22.0, help[1] + 20.0, theme::TEXT());
-        ui.text(Face::LauncherMedium, 12.5, help[0] + 38.0,
-            text_vcenter(help[1], 40.0, 12.5), theme::TEXT(), "Help");
-        self.targets.push((help, Action::Discord));
     }
 
     fn draw_home_tab(&mut self, ui: &mut Ui, area: [f32; 4], account_status: &str, installed: bool) {
@@ -4329,8 +3324,8 @@ impl DrawCtx<'_> {
         };
 
         let left_items: [(&str, String, Action, Option<bool>, bool); 14] = [
-            ("Theme", if c.launcher_liquid { "Liquid Glass" } else { "Classic" }.to_owned(), Action::ToggleLiquid, None, false),
-            ("Appearance", if c.launcher_dark { "Dark" } else { "Light" }.to_owned(), Action::ToggleAppearance, None, false),
+            ("Rift gate", if c.launcher_liquid { "Shown" } else { "Hidden" }.to_owned(), Action::ToggleLiquid, None, false),
+            ("World sky", if c.launcher_dark { "Night" } else { "Dusk" }.to_owned(), Action::ToggleAppearance, None, false),
             ("Accent color", format!("#{:06X}", c.launcher_accent), Action::CycleAccent, None, false),
             (
                 "Rendering",
@@ -4411,7 +3406,7 @@ impl DrawCtx<'_> {
             ),
         ];
 
-        let right_items: [(&str, String, Action, Option<bool>, bool); 14] = [
+        let right_items: [(&str, String, Action, Option<bool>, bool); 11] = [
             (
                 "Profile",
                 format!("Profile {}", c.profile),
@@ -4466,43 +3461,25 @@ impl DrawCtx<'_> {
                 None,
                 false,
             ),
-            (
-                "Discord webhook",
-                if c.discord_webhook.is_empty() {
-                    "Off".to_owned()
-                } else {
-                    "Configured".to_owned()
-                },
-                Action::Field("discord_webhook"),
-                None,
-                false,
-            ),
             // --- About ---
             (
                 "About · Website",
-                "volt-launcher".to_owned(),
+                "Volt project site".to_owned(),
                 Action::AboutWebsite,
                 None,
                 false,
             ),
             (
-                "About · Discord",
-                "Join the server".to_owned(),
-                Action::Discord,
+                "About · Source",
+                "Open on GitHub".to_owned(),
+                Action::Repository,
                 None,
                 false,
             ),
             (
-                "About · Owner",
+                "About · Original author",
                 "entitybrian".to_owned(),
                 Action::AboutOwner,
-                None,
-                false,
-            ),
-            (
-                "About · Rich Presence",
-                crate::discord_rpc::status_text().to_owned(),
-                Action::PresenceStatus,
                 None,
                 false,
             ),
@@ -6466,11 +5443,7 @@ impl Launcher {
 
     pub(super) fn draw_pages(&mut self) -> Result<()> {
         self.tick_animations();
-        theme::set(
-            self.catalog.config.launcher_dark,
-            self.catalog.config.launcher_liquid,
-            self.catalog.config.launcher_accent,
-        );
+        theme::set(self.catalog.config.launcher_accent);
         ACTIVE_FEEDBACK.with(|fb| *fb.borrow_mut() = self.feedback);
         let (Some(r), Some(gui)) = (&mut self.renderer, &self.gui) else {
             return Ok(());
@@ -6490,7 +5463,21 @@ impl Launcher {
         let full_h = ui.h;
         let scale = ui.density / ui.batch.scale;
         ui.batch.fill(&gui.atlas, 0.0, 0.0, full_w * scale, full_h * scale, theme::BG());
-        draw_launcher_scene(&mut ui, full_w, full_h, self.launch_start.elapsed().as_secs_f32());
+        let home_screen = self.catalog.page == Page::Play && self.home_tab == HomeTab::Overview;
+        horizon_client::volt_world::draw_scene(
+            &mut ui,
+            full_w,
+            full_h,
+            self.launch_start.elapsed().as_secs_f32(),
+            horizon_client::volt_world::Scene {
+                night: self.catalog.config.launcher_dark,
+                gate: self.catalog.config.launcher_liquid,
+                accent: self.catalog.config.launcher_accent,
+                shade: if home_screen { 0 } else { 150 },
+            },
+        );
+        // Every panel, button and toggle after the world is a block.
+        ui.blocky = true;
         let scene_end = ui.batch_mut().vertices.len();
         let mut offset = [0.0f32; 2];
         if let Some([left, top, right, bottom]) = crate::native_ime::launcher_visible_bounds() {
@@ -6555,7 +5542,7 @@ impl Launcher {
                 ctx.draw_compact_header(&mut ui, w, &account_status);
                 [6.0, 102.0, (w - 12.0).max(120.0), (h - 148.0).max(120.0)]
             } else {
-                ctx.draw_shell(&mut ui, w, h, &account_status);
+                ctx.draw_shell(&mut ui, w, h);
                 [6.0, 14.0, (w - 12.0).max(240.0), (h - 102.0).max(120.0)]
             };
 
@@ -6603,18 +5590,9 @@ impl Launcher {
         if compact && !lobby {
             let status = self.error.as_deref().unwrap_or(&self.catalog.status);
             if !status.is_empty() {
-                let sfit = ui.fit_text(Face::LauncherRegular, 12.0, status, (w - 196.0).max(40.0));
+                let sfit = ui.fit_text(Face::LauncherRegular, 12.0, status, (w - 110.0).max(40.0));
                 ui.text(Face::LauncherRegular, 12.0, 14.0, h - 32.0, theme::MUTED(), &sfit);
             }
-            styled_button(
-                &mut ui,
-                &mut self.targets,
-                [w - 178.0, h - 38.0, 78.0, 28.0],
-                "Discord",
-                Action::Discord,
-                BtnStyle::CrimsonOutline,
-                true,
-            );
             styled_button(
                 &mut ui,
                 &mut self.targets,
@@ -6725,7 +5703,6 @@ impl Launcher {
             let (value, font_sz, pad_x) = match name {
                 "name" => (self.catalog.config.name.clone(), 15.5, 14.0),
                 "server" => (self.catalog.config.server.clone(), 15.5, 12.0),
-                "discord_webhook" => (self.catalog.config.discord_webhook.clone(), 13.0, 12.0),
                 "render_scale" => (self.catalog.render_scale_text.clone(), 15.5, 12.0),
                 "offline_name" => (self.catalog.offline_name_input.clone(), 14.5, 12.0),
                 "ely_user" => (self.catalog.ely_user_input.clone(), 14.5, 12.0),
@@ -6906,7 +5883,8 @@ impl Launcher {
                 self.catalog.config.save(&self.home)?;
             }
             Some(Action::CycleAccent) => {
-                const COLORS: [u32; 8] = [0x79e59c, 0x5b67f2, 0x3b82f6, 0x0e9fbd, 0xe6ab32, 0xf26c5b, 0xd755ae, 0x8b5cf6];
+                // Violets first; the rest are there for players who want another glow.
+                const COLORS: [u32; 8] = [0x9b4dff, 0x7c3aed, 0xb026ff, 0x6d5cff, 0xd755ae, 0x3b82f6, 0x0e9fbd, 0x2fbf71];
                 let current = self.catalog.config.launcher_accent;
                 let index = COLORS.iter().position(|&c| c == current).map_or(0, |i| (i + 1) % COLORS.len());
                 self.catalog.config.launcher_accent = COLORS[index];
@@ -7230,7 +6208,7 @@ impl Launcher {
             }
             Some(Action::PatchNotes) => {
                 self.catalog.status = if crate::platform::open_url(
-                    "https://github.com/entitybrian69-bit/Volt-launcher/releases",
+                    "https://github.com/exeHorizon423/Volt-launcher/releases",
                 ) {
                     "Volt Launcher patch notes opened in browser."
                 } else {
@@ -7243,14 +6221,6 @@ impl Launcher {
                     "Volt Launcher GitHub opened in browser."
                 } else {
                     "No browser available to open GitHub."
-                }
-                .into();
-            }
-            Some(Action::Discord) => {
-                self.catalog.status = if crate::platform::open_discord() {
-                    "Volt Launcher Discord opened in browser."
-                } else {
-                    "No browser available to open Discord."
                 }
                 .into();
             }
@@ -7269,22 +6239,6 @@ impl Launcher {
                     "No browser available to open the owner page."
                 }
                 .into();
-            }
-            Some(Action::PresenceStatus) => {
-                let status = crate::discord_rpc::status_text();
-                self.catalog.status = match status.as_str() {
-                    s if s.starts_with("Connected") => {
-                        "Rich Presence is live through the Discord app on this phone.".into()
-                    }
-                    "Unavailable on this device" => {
-                        "This build has no Discord presence bridge.".into()
-                    }
-                    // The bridge diagnosed a concrete failure: show it verbatim.
-                    s if s.contains(" - ") => status.clone(),
-                    _ => {
-                        "Install or update the Discord app and stay signed in; presence retries every 15 seconds.".into()
-                    }
-                };
             }
             Some(Action::CheckUpdates) => {
                 if self.manual_check_rx.is_none() {
@@ -7655,7 +6609,6 @@ impl Launcher {
                 let initial = match name {
                     "name" => &self.catalog.config.name,
                     "server" => &self.catalog.config.server,
-                    "discord_webhook" => &self.catalog.config.discord_webhook,
                     "render_scale" => &self.catalog.render_scale_text,
                     "client_id" => &self.catalog.config.microsoft_client_id,
                     "offline_name" => &self.catalog.offline_name_input,
