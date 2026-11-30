@@ -74,3 +74,18 @@ This project is not affiliated with or endorsed by Mojang or Microsoft. Minecraf
 <p align="center">
   <i>Original interface with the 24-hour lock screen and Discord restriction.</i>
 </p>
+
+
+## 📸 Screenshots
+
+<p align="center">
+  <img src="volt-main-menu.jpg" width="100%" alt="VOLT Main Menu"/>
+</p>
+
+<p align="center">
+  <img src="volt-settings-menu.jpg" width="100%" alt="VOLT Settings Menu"/>
+</p>
+
+<p align="center">
+  <img src="volt-gameplay-preview.jpg" width="100%" alt="VOLT Gameplay Preview"/>
+</p>
