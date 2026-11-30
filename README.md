@@ -48,7 +48,7 @@ Run the **Android APK** workflow from the Actions tab with:
 |---|---|
 | `abis` | `arm64-v8a` |
 | `profile` | `fast` |
-| `publish` | On |
+| `publish` | `On` |
 
 ## License
 
