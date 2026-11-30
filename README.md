@@ -66,6 +66,12 @@ This project is not affiliated with or endorsed by Mojang or Microsoft. Minecraf
 
 
 
-## Old UI
+## 🖥️ Old UI — Original VOLT Launcher
 
-![Old UI](screenshots/Screenshot_20261130-083717652.jpg)
+<p align="center">
+  <img src="screenshots/old%20ui.jpg" width="900" alt="Old VOLT UI">
+</p>
+
+<p align="center">
+  <i>Original interface featuring the 24-hour lock screen and Discord redirection.</i>
+</p>
