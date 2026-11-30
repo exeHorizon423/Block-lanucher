@@ -65,7 +65,7 @@ This project is not affiliated with or endorsed by Mojang or Microsoft. Minecraf
 
 
 
-## 🖥️ Old UI — Original VOLT Launcher
+## 🖥️ Old UI — Original VOLT Launcher and Remove
 
 <p align="center">
   <img src="old%20ui.jpg" width="900" alt="Old VOLT Launcher UI">
