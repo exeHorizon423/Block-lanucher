@@ -1461,6 +1461,8 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload APK artifact (${{ matrix.abi }})
+        # Keep the packaged APK even if the emulator check above fails; the job still fails.
+        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: Volt-Launcher-${{ steps.stage.outputs.version }}-${{ matrix.abi }}

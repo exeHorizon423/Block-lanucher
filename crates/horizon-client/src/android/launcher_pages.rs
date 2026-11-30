@@ -3406,7 +3406,7 @@ impl DrawCtx<'_> {
             ),
         ];
 
-        let right_items: [(&str, String, Action, Option<bool>, bool); 11] = [
+        let right_items: [(&str, String, Action, Option<bool>, bool); 12] = [
             (
                 "Profile",
                 format!("Profile {}", c.profile),
