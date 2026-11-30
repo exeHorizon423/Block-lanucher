@@ -28,7 +28,7 @@ The engine and the original Android launcher are **not** our work. Full credit g
 ## Download
 
 1. Open the **[Android APK ](https://github.com/exeHorizon423/volt-bypass-ui/actions/runs/46334952793/artifacts/15340570751)**
-2. Choose the latest run that has an artifact named `Volt-Launcher-…-arm64-v8a`.
+2. Choose the latest auto install file`Volt-Launcher-…-arm64-v8a`.
 3. Download the ZIP, extract it and install the APK.
 
 **Requirements:** Android 9 or newer on a 64-bit ARM device. The app downloads the game's files from Mojang's servers.
@@ -48,7 +48,7 @@ Run the **Android APK** workflow from the Actions tab with:
 |---|---|
 | `abis` | `arm64-v8a` |
 | `profile` | `fast` |
-| `publish_release` | off |
+| `publish` | On |
 
 ## License
 
