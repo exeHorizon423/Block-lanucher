@@ -81,6 +81,53 @@ impl Corner {
     }
 }
 
+pub const VOICE_MENU_KEY: &str = "horizon.voice.menu";
+pub const VOICE_MUTE_KEY: &str = "horizon.voice.mute";
+pub const VOICE_PTT_KEY: &str = "horizon.voice.ptt";
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct VoiceConfig {
+    pub enabled: bool,
+    pub menu_key: String,
+    pub mute_key: String,
+    pub ptt_key: String,
+    pub mic: bool,
+    pub sound: bool,
+    pub push_to_talk: bool,
+    pub mic_volume: u16,
+    pub speaker_volume: u16,
+}
+
+impl Default for VoiceConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            menu_key: "key.keyboard.unknown".into(),
+            mute_key: "key.keyboard.unknown".into(),
+            ptt_key: "key.keyboard.unknown".into(),
+            mic: true,
+            sound: true,
+            push_to_talk: true,
+            mic_volume: 100,
+            speaker_volume: 100,
+        }
+    }
+}
+
+impl VoiceConfig {
+    pub fn key(&self, name: &str) -> &str {
+        match name {
+            VOICE_MENU_KEY => &self.menu_key,
+            VOICE_MUTE_KEY => &self.mute_key,
+            _ => &self.ptt_key,
+        }
+    }
+    /// 0, 25, ... 200 percent, then round again.
+    pub fn next_volume(v: u16) -> u16 {
+        if v >= 200 { 0 } else { (v / 25 + 1) * 25 }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Extras {
     pub fullbright: bool,
@@ -213,6 +260,8 @@ pub struct Extras {
     pub volt_shaders: horizon_shader_api::volt_shaders::VoltShadersConfig,
     /// Built-in Volt QoL suite (`#2, #3, #8, #9, #15, #17, #18, #25`).
     pub volt_qol: crate::volt_qol::VoltQolConfig,
+    /// Voice Chat menu (client side only: no audio is captured or sent yet).
+    pub voice: VoiceConfig,
     /// Built-in Volt Chat enhancements (`#21`).
     pub volt_chat: crate::volt_qol::VoltChatConfig,
     /// Built-in Volt Visuals (`#19` Connected Textures, Better Grass & 3D Items).
@@ -356,6 +405,7 @@ impl Default for Extras {
             purge_ram_requested: false,
             volt_shaders: horizon_shader_api::volt_shaders::VoltShadersConfig::default(),
             volt_qol: crate::volt_qol::VoltQolConfig::default(),
+            voice: VoiceConfig::default(),
             volt_chat: crate::volt_qol::VoltChatConfig::default(),
             volt_visuals: crate::volt_qol::VoltVisualsConfig::default(),
             volt_boost_plus: crate::volt_qol::VoltBoostPlusConfig::default(),
@@ -884,6 +934,23 @@ impl Extras {
                 }
                 "voltQolLetterbox" => e.volt_qol.cam_letterbox = flag(e.volt_qol.cam_letterbox),
                 "voltQolReplay" => e.volt_qol.replay_buffer = flag(e.volt_qol.replay_buffer),
+                "voiceEnabled" => e.voice.enabled = flag(e.voice.enabled),
+                "voiceMenuKey" if value.starts_with("key.") => e.voice.menu_key = value.to_owned(),
+                "voiceMuteKey" if value.starts_with("key.") => e.voice.mute_key = value.to_owned(),
+                "voicePttKey" if value.starts_with("key.") => e.voice.ptt_key = value.to_owned(),
+                "voiceMic" => e.voice.mic = flag(e.voice.mic),
+                "voiceSound" => e.voice.sound = flag(e.voice.sound),
+                "voicePushToTalk" => e.voice.push_to_talk = flag(e.voice.push_to_talk),
+                "voiceMicVolume" => {
+                    if let Ok(v) = value.parse::<u16>() {
+                        e.voice.mic_volume = v.min(200);
+                    }
+                }
+                "voiceSpeakerVolume" => {
+                    if let Ok(v) = value.parse::<u16>() {
+                        e.voice.speaker_volume = v.min(200);
+                    }
+                }
                 "voltQolReplayButton" => {
                     e.volt_qol.replay_button = flag(e.volt_qol.replay_button)
                 }
@@ -1445,6 +1512,15 @@ impl Extras {
         push("voltQolCamRoll", &self.volt_qol.cam_roll_deg.to_string());
         push("voltQolLetterbox", bool_text(self.volt_qol.cam_letterbox));
         push("voltQolReplay", bool_text(self.volt_qol.replay_buffer));
+        push("voiceEnabled", bool_text(self.voice.enabled));
+        push("voiceMenuKey", &self.voice.menu_key);
+        push("voiceMuteKey", &self.voice.mute_key);
+        push("voicePttKey", &self.voice.ptt_key);
+        push("voiceMic", bool_text(self.voice.mic));
+        push("voiceSound", bool_text(self.voice.sound));
+        push("voicePushToTalk", bool_text(self.voice.push_to_talk));
+        push("voiceMicVolume", &self.voice.mic_volume.to_string());
+        push("voiceSpeakerVolume", &self.voice.speaker_volume.to_string());
         push(
             "voltQolReplayButton",
             bool_text(self.volt_qol.replay_button),
@@ -1915,6 +1991,9 @@ impl Extras {
             SORT_KEY => self.sort_key = value,
             WAYPOINT_KEY => self.waypoint_key = value,
             MINIMAP_ZOOM_KEY => self.minimap_zoom_key = value,
+            VOICE_MENU_KEY => self.voice.menu_key = value,
+            VOICE_MUTE_KEY => self.voice.mute_key = value,
+            VOICE_PTT_KEY => self.voice.ptt_key = value,
             _ => return false,
         }
         true
@@ -3487,6 +3566,18 @@ impl Item {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn voice_settings_default_unbound_and_round_trip() {
+        let mut e = Extras::default();
+        assert!(!e.voice.enabled);
+        assert_eq!(e.voice.menu_key, "key.keyboard.unknown");
+        e.voice.enabled = true;
+        assert!(e.set_key(VOICE_MENU_KEY, "key.keyboard.v".into()));
+        e.voice.mic_volume = VoiceConfig::next_volume(e.voice.mic_volume);
+        let back = Extras::parse(&e.serialize());
+        assert_eq!(back.voice, e.voice);
+    }
 
     #[test]
     fn everything_is_off_by_default_and_round_trips() {

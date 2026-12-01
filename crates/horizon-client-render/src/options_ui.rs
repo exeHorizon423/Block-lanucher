@@ -1633,6 +1633,10 @@ pub enum Page {
     VoltQol,
     /// Volt Replay only: the session recorder's own small page.
     VoltReplay,
+    /// Voice Chat's Settings button: its key binds only.
+    VoiceSettings,
+    /// The Voice Chat menu the bound key opens in game.
+    VoiceMenu,
     VoltChat,
     VoltMods,
     /// Image 1 split-pane frosted-glass Volt Settings hub (`volt_settings_ui`).
@@ -1668,6 +1672,12 @@ enum Act {
     ResetPadKey(&'static str),
     ResetPadKeys,
     ToggleMod(usize),
+    ToggleVoice,
+    VoiceMic,
+    VoiceSound,
+    VoiceMode,
+    VoiceMicVolume,
+    VoiceSpeakerVolume,
     /// Turn one of the built-in Volt engine mods on or off
     /// (`settings.extras.mod_catalog`, the same state the in-game Mod Menu
     /// and the launcher's Mods tab switch).
@@ -2509,6 +2519,8 @@ impl OptionsUi {
             Page::VoltVisuals => "volt.visuals.title",
             Page::VoltQol => "volt.qol.title",
             Page::VoltReplay => "Volt Replay",
+            Page::VoiceSettings => "Voice Chat Key Binds",
+            Page::VoiceMenu => "Voice Chat",
             Page::VoltChat => "volt.chat.title",
             Page::VoltMods => "volt.mods.title",
             Page::VoltGlass => "horizon.pages.settings",
@@ -2700,6 +2712,61 @@ impl OptionsUi {
                     self.volt_custom_sections(s, crate::options_volt_pages::QOL_SECTIONS),
                 );
                 rows
+            }
+            Page::VoiceSettings => {
+                use crate::extras::{VOICE_MENU_KEY, VOICE_MUTE_KEY, VOICE_PTT_KEY};
+                [
+                    ("Open Voice Menu", VOICE_MENU_KEY),
+                    ("Mute Microphone", VOICE_MUTE_KEY),
+                    ("Push To Talk", VOICE_PTT_KEY),
+                ]
+                .into_iter()
+                .map(|(caption, name)| {
+                    let key = if self.selected_key == Some(name) {
+                        "> ... <".to_owned()
+                    } else {
+                        keybinds::display_name(s.extras.voice.key(name)).plain()
+                    };
+                    let label = Text::literal(format!("{caption}: {key}"));
+                    Row::Buttons(button(0.0, 0.0, 310.0, label, Act::Key(name)), None)
+                })
+                .collect()
+            }
+            Page::VoiceMenu => {
+                let v = &s.extras.voice;
+                let wide = |label: String, act: Act| {
+                    Row::Buttons(button(0.0, 0.0, 150.0, Text::literal(label), act), None)
+                };
+                let pair = |a: String, x: Act, b: String, y: Act| {
+                    Row::Buttons(
+                        button(0.0, 0.0, 150.0, Text::literal(a), x),
+                        Some(button(0.0, 0.0, 150.0, Text::literal(b), y)),
+                    )
+                };
+                let on = |b: bool| if b { "ON" } else { "OFF" };
+                vec![
+                    Row::Header("Not connected: no audio in this build yet"),
+                    pair(
+                        format!("Microphone: {}", on(v.mic)),
+                        Act::VoiceMic,
+                        format!("Sound: {}", on(v.sound)),
+                        Act::VoiceSound,
+                    ),
+                    wide(
+                        format!(
+                            "Mode: {}",
+                            if v.push_to_talk { "Push To Talk" } else { "Voice" }
+                        ),
+                        Act::VoiceMode,
+                    ),
+                    pair(
+                        format!("Mic Volume: {}%", v.mic_volume),
+                        Act::VoiceMicVolume,
+                        format!("Speaker: {}%", v.speaker_volume),
+                        Act::VoiceSpeakerVolume,
+                    ),
+                    Row::Header("Players list comes with the server plugin"),
+                ]
             }
             Page::VoltReplay => {
                 let mut rows = vec![
@@ -3217,6 +3284,18 @@ impl OptionsUi {
                         Act::Push(Page::VoltReplay),
                     )),
                 );
+                let voice_label = Text::literal("Voice Chat 0.1: ".to_owned())
+                    .append(on_off(s.extras.voice.enabled));
+                let voice = Row::Buttons(
+                    button(0.0, 0.0, 150.0, voice_label, Act::ToggleVoice),
+                    Some(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        tr("horizon.mods.settings"),
+                        Act::Push(Page::VoiceSettings),
+                    )),
+                );
                 // Every built-in Volt engine mod (the 51-mod catalog) is a
                 // row here too: they are compiled into this game, so the
                 // player switches them without installing anything. Ids the
@@ -3277,12 +3356,14 @@ impl OptionsUi {
                 if s.mods.installed.is_empty() {
                     // Still say there are no installed mods; the built-in Volt
                     // rows follow the note.
-                    return std::iter::once(replay)
+                    return std::iter::once(voice)
+                        .chain(std::iter::once(replay))
                         .chain(std::iter::once(Row::Header("horizon.mods.empty")))
                         .chain(volt_rows)
                         .collect();
                 }
-                std::iter::once(replay)
+                std::iter::once(voice)
+                    .chain(std::iter::once(replay))
                     .chain(s.mods
                     .installed
                     .iter()
@@ -4701,11 +4782,12 @@ impl OptionsUi {
         batch.text_styled(atlas, &Text::literal("Volt"), 19.0, 8.0, style::WHITE, true);
         batch.text_styled(atlas, &Text::literal("Mods"), 10.0, 18.0, style::MUTED, true);
         // Counter corner: enabled over installed (Volt Replay included).
-        let total = s.mods.installed.len() + 1;
+        let total = s.mods.installed.len() + 2;
         let on_total = (0..s.mods.installed.len())
             .filter(|&i| s.mods.is_on(i))
             .count()
-            + usize::from(s.extras.volt_qol.replay_buffer);
+            + usize::from(s.extras.volt_qol.replay_buffer)
+            + usize::from(s.extras.voice.enabled);
         let counter = Text::literal(format!("{on_total}/{total} on"));
         let cw = atlas.font.width_text(&counter);
         batch.text_styled(atlas, &counter, w - cw - 10.0, 8.0, style::MUTED, true);
@@ -4758,6 +4840,9 @@ impl OptionsUi {
                             .installed
                             .get(*i)
                             .map(|m| (m.title.clone(), s.mods.is_on(*i))),
+                        Act::ToggleVoice => {
+                            Some(("Voice Chat 0.1".to_owned(), s.extras.voice.enabled))
+                        }
                         Act::VoltCustom(crate::options_volt_pages::VoltAct::QolReplay) => Some((
                             "Volt Replay 1.0.0".to_owned(),
                             s.extras.volt_qol.replay_buffer,
@@ -5231,6 +5316,28 @@ impl OptionsUi {
                             self.push(p)
                         }
                         Act::Done => events.extend(self.back(s)),
+                        Act::ToggleVoice
+                        | Act::VoiceMic
+                        | Act::VoiceSound
+                        | Act::VoiceMode
+                        | Act::VoiceMicVolume
+                        | Act::VoiceSpeakerVolume => {
+                            use crate::extras::VoiceConfig;
+                            let v = &mut s.extras.voice;
+                            match act {
+                                Act::ToggleVoice => v.enabled = !v.enabled,
+                                Act::VoiceMic => v.mic = !v.mic,
+                                Act::VoiceSound => v.sound = !v.sound,
+                                Act::VoiceMode => v.push_to_talk = !v.push_to_talk,
+                                Act::VoiceMicVolume => {
+                                    v.mic_volume = VoiceConfig::next_volume(v.mic_volume);
+                                }
+                                _ => {
+                                    v.speaker_volume = VoiceConfig::next_volume(v.speaker_volume);
+                                }
+                            }
+                            events.push(Event::Changed);
+                        }
                         Act::Cycle(opt) => {
                             events.extend(self.cycle_option(s, opt, right, framebuffer));
                         }

@@ -417,6 +417,18 @@ impl Game<'_> {
         {
             return false;
         }
+        if self.settings.extras.voice.enabled && self.settings.extras.voice.menu_key == name {
+            self.capture(false);
+            self.open_options_at(false, horizon_client::options_ui::Page::VoiceMenu);
+            // Done goes straight back to the game, not the pause menu.
+            self.options_to_game = true;
+            return true;
+        }
+        if self.settings.extras.voice.enabled && self.settings.extras.voice.mute_key == name {
+            self.settings.extras.voice.mic = !self.settings.extras.voice.mic;
+            self.settings.save(&Self::options_path());
+            return true;
+        }
         if self.settings.extras.waypoints && self.settings.extras.waypoint_key == name {
             self.quick_add_waypoint_here();
             return true;
