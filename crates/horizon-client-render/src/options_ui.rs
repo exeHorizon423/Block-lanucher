@@ -1673,6 +1673,7 @@ enum Act {
     ResetPadKeys,
     ToggleMod(usize),
     ToggleVoice,
+    MicPermission,
     VoiceMic,
     VoiceSound,
     VoiceMode,
@@ -1781,6 +1782,8 @@ pub enum Event {
     /// Data Packs' Open Pack Folder: create the folder if needed and open it.
     OpenDataPackFolder(std::path::PathBuf),
     OpenModFolder,
+    /// Voice Chat wants the system's microphone permission dialog.
+    RequestMicrophone,
     /// The Shader Packs page opened: list `shaderpacks/` into `shader_packs`.
     ListShaderPacks,
     /// A shader pack was picked or turned off: save and apply it.
@@ -2765,7 +2768,7 @@ impl OptionsUi {
                         format!("Speaker: {}%", v.speaker_volume),
                         Act::VoiceSpeakerVolume,
                     ),
-                    Row::Header("Players list comes with the server plugin"),
+                    wide("Microphone Permission".to_owned(), Act::MicPermission),
                 ]
             }
             Page::VoltReplay => {
@@ -4329,6 +4332,10 @@ impl OptionsUi {
             self.mod_menu.draw(s, batch, atlas, cursor, self.in_world);
             return;
         }
+        if self.page() == Page::VoiceMenu {
+            self.draw_voice_menu(s, batch, atlas, cursor);
+            return;
+        }
         if self.page() == Page::Mods {
             self.draw_mods_glass(s, batch, atlas, cursor);
             return;
@@ -4749,6 +4756,77 @@ impl OptionsUi {
         }
         if let Some(lines) = tooltip {
             ui::tooltip(batch, atlas, &lines, cursor);
+        }
+    }
+    /// The Voice Chat menu: a compact card with switches and volume bars.
+    /// Click targets are the plain widgets `layout` made.
+    fn draw_voice_menu(
+        &mut self,
+        s: &Settings,
+        batch: &mut HudBatch,
+        atlas: &HudAtlas,
+        cursor: (f32, f32),
+    ) {
+        use crate::graphics_style as style;
+        let (w, h) = (batch.width, batch.height);
+        let (widgets, top, bottom, _) = self.layout(s, w, h);
+        let in_world = self.in_world;
+        ui::menu_background(batch, atlas, 0.0, 0.0, w, h, in_world);
+        style::fill(batch, atlas, [0.0, 0.0, w, h], style::VEIL);
+        let px = (w / 2.0 - 168.0).floor();
+        style::panel(batch, atlas, [px, 6.0, 336.0, (h - 36.0).max(0.0)]);
+        style::fill(batch, atlas, [px, 6.0, 336.0, 2.0], style::ACCENT);
+        let title = Text::literal("VOICE CHAT");
+        let tw = atlas.font.width_text(&title);
+        batch.text_styled(atlas, &title, (w - tw) / 2.0, 14.0, style::WHITE, true);
+        let v = &s.extras.voice;
+        for wd in &widgets {
+            if wd.list && (wd.y < top || wd.y + wd.h > bottom) {
+                continue;
+            }
+            match &wd.kind {
+                WKind::Button { label, active, act } => {
+                    let rect = [wd.x, wd.y, wd.w, wd.h];
+                    let hover = ui::hovered(cursor, wd.x, wd.y, wd.w, wd.h);
+                    if matches!(act, Act::Done) {
+                        style::button(batch, atlas, rect, label, (hover, *active, true));
+                        continue;
+                    }
+                    style::fill(batch, atlas, rect, if hover { style::HOVER } else { style::GROUP });
+                    style::ring(batch, atlas, rect, if hover { style::WHITE } else { style::EDGE });
+                    let ty = wd.y + ((wd.h - 8.0) / 2.0).floor();
+                    let switch = match act {
+                        Act::VoiceMic => Some(("Microphone", v.mic)),
+                        Act::VoiceSound => Some(("Sound", v.sound)),
+                        _ => None,
+                    };
+                    if let Some((name, on)) = switch {
+                        let name = Text::literal(name);
+                        batch.text_styled(atlas, &name, wd.x + 8.0, ty, style::WHITE, true);
+                        let pill = [wd.x + wd.w - 30.0, wd.y + 5.0, 24.0, 10.0];
+                        style::switch_pill(batch, atlas, pill, if on { 1.0 } else { 0.0 }, on);
+                        continue;
+                    }
+                    let level = match act {
+                        Act::VoiceMicVolume => Some(v.mic_volume),
+                        Act::VoiceSpeakerVolume => Some(v.speaker_volume),
+                        _ => None,
+                    };
+                    if let Some(level) = level {
+                        let bar = (wd.w - 4.0) * f32::from(level.min(200)) / 200.0;
+                        let track = [wd.x + 2.0, wd.y + wd.h - 4.0, bar, 2.0];
+                        style::fill(batch, atlas, track, style::ACCENT);
+                    }
+                    let lw = atlas.font.width_text(label);
+                    let lx = wd.x + ((wd.w - lw) / 2.0).floor();
+                    batch.text_styled(atlas, label, lx, ty, style::WHITE, true);
+                }
+                WKind::Text { text, .. } => {
+                    let tw = atlas.font.width_text(text);
+                    batch.text_styled(atlas, text, (w - tw) / 2.0, wd.y, style::MUTED, true);
+                }
+                _ => {}
+            }
         }
     }
     /// `Page::Mods`, reskinned to the Volt Settings frosted-glass look.
@@ -5316,6 +5394,7 @@ impl OptionsUi {
                             self.push(p)
                         }
                         Act::Done => events.extend(self.back(s)),
+                        Act::MicPermission => events.push(Event::RequestMicrophone),
                         Act::ToggleVoice
                         | Act::VoiceMic
                         | Act::VoiceSound
@@ -5335,6 +5414,9 @@ impl OptionsUi {
                                 _ => {
                                     v.speaker_volume = VoiceConfig::next_volume(v.speaker_volume);
                                 }
+                            }
+                            if matches!(act, Act::ToggleVoice) && s.extras.voice.enabled {
+                                events.push(Event::RequestMicrophone);
                             }
                             events.push(Event::Changed);
                         }

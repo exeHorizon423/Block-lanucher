@@ -474,6 +474,10 @@ impl Loading {
                 Event::SliderDrag => {
                     self.apply_menu_settings();
                 }
+                Event::RequestMicrophone => {
+                    #[cfg(target_os = "android")]
+                    crate::platform::request_microphone();
+                }
                 Event::Close if self.menu.options.resource_error.is_some() => {}
                 Event::Close => {
                     self.menu.options_open = false;

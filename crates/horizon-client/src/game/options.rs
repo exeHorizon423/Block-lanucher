@@ -379,6 +379,10 @@ impl Game<'_> {
                         self.dragging = false;
                     }
                 }
+                Event::RequestMicrophone => {
+                    #[cfg(target_os = "android")]
+                    crate::platform::request_microphone();
+                }
                 Event::Close if self.ui.options.resource_error.is_some() => {}
                 Event::Close => {
                     self.settings.save(&Self::options_path());
