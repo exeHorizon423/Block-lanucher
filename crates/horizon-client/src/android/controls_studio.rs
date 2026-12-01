@@ -40,6 +40,9 @@ pub(crate) enum StudioAction {
     /// The floating cogwheel: opens / closes the context menu.
     ToggleContextMenu,
     AddButton,
+    /// Controls tab "Add Custom Key Button": opens the editor with the key
+    /// keyboard already up.
+    OpenWithKeyboard,
     /// Context menu "Add custom button": opens the on-screen keyboard.
     OpenKeyboard,
     /// A key of that keyboard: adds a button bound to it.
@@ -968,6 +971,11 @@ impl ControlsStudio {
         match act {
             StudioAction::Open => {
                 self.open_for_profile(profile_home);
+                None
+            }
+            StudioAction::OpenWithKeyboard => {
+                self.open_for_profile(profile_home);
+                self.keyboard_open = true;
                 None
             }
             StudioAction::ApplyAndClose => {
