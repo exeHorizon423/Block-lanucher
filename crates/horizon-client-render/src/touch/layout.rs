@@ -336,7 +336,11 @@ impl Settings {
     /// Like `load_from`, but a profile with no saved controls starts from the
     /// Java Edition layout instead of the Pocket Edition style stock one.
     pub fn load_profile(path: &std::path::Path) -> Self {
-        if path.exists() { Self::load_from(path) } else { Self::java_default() }
+        if path.exists() {
+            Self::load_from(path)
+        } else {
+            Self::java_default()
+        }
     }
 
     pub fn load_from(path: &std::path::Path) -> Self {
@@ -506,7 +510,10 @@ mod tests {
         let missing = std::path::Path::new("/nonexistent/horizon-touch.json");
         let s = Settings::load_profile(missing);
         assert_eq!(s.custom_buttons.len(), 16);
-        assert_eq!(s.imported_from.as_ref().unwrap().name, "Java Edition Default");
+        assert_eq!(
+            s.imported_from.as_ref().unwrap().name,
+            "Java Edition Default"
+        );
     }
 
     #[test]

@@ -628,10 +628,10 @@ impl Game<'_> {
         } else {
             "-"
         };
-        let battery = self
-            .settings
-            .horizon
-            .battery_limit(limit, self.title.is_none(), self.focused);
+        let battery =
+            self.settings
+                .horizon
+                .battery_limit(limit, self.title.is_none(), self.focused);
         if battery < limit {
             reason = "BATTERY";
         }

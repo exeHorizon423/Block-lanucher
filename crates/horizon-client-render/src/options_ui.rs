@@ -396,9 +396,7 @@ impl Opt {
             Opt::TouchPointerScale => unit(s.touch.pointer_scale, 0.5, 2.5),
             Opt::TouchPointerOpacity => unit(s.touch.pointer_opacity, 0.15, 1.0),
             Opt::TouchPointerAccuracy => unit(s.touch.pointer_accuracy, 0.2, 1.0),
-            Opt::TouchPointerStyle => {
-                Kind::Slider(f32::from(s.touch.pointer_style.min(3)) / 3.0)
-            }
+            Opt::TouchPointerStyle => Kind::Slider(f32::from(s.touch.pointer_style.min(3)) / 3.0),
             Opt::TouchButtonScale => unit(s.touch.button_scale, 0.5, 2.0),
             Opt::Fov => unit(s.fov, 30.0, 110.0),
             Opt::RenderDistance => unit(
@@ -445,45 +443,71 @@ impl Opt {
             Opt::PadMoveDeadzone => unit(s.controller.move_deadzone, 0.0, 0.5),
             Opt::PadLookDeadzone => unit(s.controller.look_deadzone, 0.0, 0.5),
             Opt::SprintWindow => unit(s.sprint_window as f32, 0.0, 10.0),
-            Opt::VoltResolutionScale => {
-                unit(s.horizon.resolution_scale.clamp(25, 200) as f32, 25.0, 200.0)
-            }
-            Opt::VoltShaderWindSpeed => {
-                unit(s.extras.volt_shaders.wind_speed.clamp(25, 200) as f32, 25.0, 200.0)
-            }
-            Opt::VoltShaderWindStrength => {
-                unit(s.extras.volt_shaders.wind_strength.clamp(25, 200) as f32, 25.0, 200.0)
-            }
-            Opt::VoltShaderShadowRichness => {
-                unit(s.extras.volt_shaders.shadow_richness.clamp(0, 100) as f32, 0.0, 100.0)
-            }
-            Opt::VoltShaderTorchIntensity => {
-                unit(s.extras.volt_shaders.torch_intensity.clamp(50, 200) as f32, 50.0, 200.0)
-            }
-            Opt::VoltShaderEmissiveGlow => {
-                unit(s.extras.volt_shaders.emissive_glow.clamp(0, 200) as f32, 0.0, 200.0)
-            }
-            Opt::VoltShaderWaterReflection => {
-                unit(s.extras.volt_shaders.water_reflection.clamp(0, 150) as f32, 0.0, 150.0)
-            }
-            Opt::VoltShaderSunsetGlow => {
-                unit(s.extras.volt_shaders.sunset_glow.clamp(0, 200) as f32, 0.0, 200.0)
-            }
-            Opt::VoltShaderVibrance => {
-                unit(s.extras.volt_shaders.vibrance.clamp(50, 180) as f32, 50.0, 180.0)
-            }
-            Opt::VoltShaderSaturation => {
-                unit(s.extras.volt_shaders.saturation.clamp(50, 180) as f32, 50.0, 180.0)
-            }
-            Opt::VoltShaderContrast => {
-                unit(s.extras.volt_shaders.contrast.clamp(70, 150) as f32, 70.0, 150.0)
-            }
-            Opt::VoltShaderExposure => {
-                unit(s.extras.volt_shaders.exposure.clamp(70, 150) as f32, 70.0, 150.0)
-            }
-            Opt::VoltShaderWarmth => {
-                unit(s.extras.volt_shaders.warmth.clamp(-50, 50) as f32, -50.0, 50.0)
-            }
+            Opt::VoltResolutionScale => unit(
+                s.horizon.resolution_scale.clamp(25, 200) as f32,
+                25.0,
+                200.0,
+            ),
+            Opt::VoltShaderWindSpeed => unit(
+                s.extras.volt_shaders.wind_speed.clamp(25, 200) as f32,
+                25.0,
+                200.0,
+            ),
+            Opt::VoltShaderWindStrength => unit(
+                s.extras.volt_shaders.wind_strength.clamp(25, 200) as f32,
+                25.0,
+                200.0,
+            ),
+            Opt::VoltShaderShadowRichness => unit(
+                s.extras.volt_shaders.shadow_richness.clamp(0, 100) as f32,
+                0.0,
+                100.0,
+            ),
+            Opt::VoltShaderTorchIntensity => unit(
+                s.extras.volt_shaders.torch_intensity.clamp(50, 200) as f32,
+                50.0,
+                200.0,
+            ),
+            Opt::VoltShaderEmissiveGlow => unit(
+                s.extras.volt_shaders.emissive_glow.clamp(0, 200) as f32,
+                0.0,
+                200.0,
+            ),
+            Opt::VoltShaderWaterReflection => unit(
+                s.extras.volt_shaders.water_reflection.clamp(0, 150) as f32,
+                0.0,
+                150.0,
+            ),
+            Opt::VoltShaderSunsetGlow => unit(
+                s.extras.volt_shaders.sunset_glow.clamp(0, 200) as f32,
+                0.0,
+                200.0,
+            ),
+            Opt::VoltShaderVibrance => unit(
+                s.extras.volt_shaders.vibrance.clamp(50, 180) as f32,
+                50.0,
+                180.0,
+            ),
+            Opt::VoltShaderSaturation => unit(
+                s.extras.volt_shaders.saturation.clamp(50, 180) as f32,
+                50.0,
+                180.0,
+            ),
+            Opt::VoltShaderContrast => unit(
+                s.extras.volt_shaders.contrast.clamp(70, 150) as f32,
+                70.0,
+                150.0,
+            ),
+            Opt::VoltShaderExposure => unit(
+                s.extras.volt_shaders.exposure.clamp(70, 150) as f32,
+                70.0,
+                150.0,
+            ),
+            Opt::VoltShaderWarmth => unit(
+                s.extras.volt_shaders.warmth.clamp(-50, 50) as f32,
+                -50.0,
+                50.0,
+            ),
             _ => Kind::Cycle,
         }
     }
@@ -583,9 +607,7 @@ impl Opt {
             }
             Opt::TouchPointerScale => Some(format!("{:.0}%", s.touch.pointer_scale * 100.0)),
             Opt::TouchPointerOpacity => Some(format!("{:.0}%", s.touch.pointer_opacity * 100.0)),
-            Opt::TouchPointerAccuracy => {
-                Some(format!("{:.0}%", s.touch.pointer_accuracy * 100.0))
-            }
+            Opt::TouchPointerAccuracy => Some(format!("{:.0}%", s.touch.pointer_accuracy * 100.0)),
             Opt::TouchPointerStyle => Some(
                 match s.touch.pointer_style {
                     0 => "Ring",
@@ -994,10 +1016,9 @@ impl Opt {
                 gamepad::TextKeyboard::Horizon => "horizon.options.keyboard.horizon",
                 gamepad::TextKeyboard::Steam => "horizon.options.keyboard.steam",
             }),
-            Opt::VoltResolutionScale => Text::literal(format!(
-                "{}%",
-                s.horizon.resolution_scale.clamp(25, 200)
-            )),
+            Opt::VoltResolutionScale => {
+                Text::literal(format!("{}%", s.horizon.resolution_scale.clamp(25, 200)))
+            }
             Opt::TouchPreset => {
                 let name = if let Some(p) = crate::touch::BuiltInPreset::detect(&s.touch) {
                     p.label().to_owned()
@@ -1008,9 +1029,10 @@ impl Opt {
                 };
                 Text::literal(name)
             }
-            Opt::VoltShaderWindSpeed => {
-                Text::literal(format!("{}%", s.extras.volt_shaders.wind_speed.clamp(25, 200)))
-            }
+            Opt::VoltShaderWindSpeed => Text::literal(format!(
+                "{}%",
+                s.extras.volt_shaders.wind_speed.clamp(25, 200)
+            )),
             Opt::VoltShaderWindStrength => Text::literal(format!(
                 "{}%",
                 s.extras.volt_shaders.wind_strength.clamp(25, 200)
@@ -1035,19 +1057,22 @@ impl Opt {
                 "{}%",
                 s.extras.volt_shaders.sunset_glow.clamp(0, 200)
             )),
-            Opt::VoltShaderVibrance => {
-                Text::literal(format!("{}%", s.extras.volt_shaders.vibrance.clamp(50, 180)))
-            }
+            Opt::VoltShaderVibrance => Text::literal(format!(
+                "{}%",
+                s.extras.volt_shaders.vibrance.clamp(50, 180)
+            )),
             Opt::VoltShaderSaturation => Text::literal(format!(
                 "{}%",
                 s.extras.volt_shaders.saturation.clamp(50, 180)
             )),
-            Opt::VoltShaderContrast => {
-                Text::literal(format!("{}%", s.extras.volt_shaders.contrast.clamp(70, 150)))
-            }
-            Opt::VoltShaderExposure => {
-                Text::literal(format!("{}%", s.extras.volt_shaders.exposure.clamp(70, 150)))
-            }
+            Opt::VoltShaderContrast => Text::literal(format!(
+                "{}%",
+                s.extras.volt_shaders.contrast.clamp(70, 150)
+            )),
+            Opt::VoltShaderExposure => Text::literal(format!(
+                "{}%",
+                s.extras.volt_shaders.exposure.clamp(70, 150)
+            )),
             Opt::VoltShaderWarmth => {
                 let w = s.extras.volt_shaders.warmth.clamp(-50, 50);
                 Text::literal(if w == 0 {
@@ -1637,6 +1662,10 @@ pub enum Page {
     VoiceSettings,
     /// The Voice Chat menu the bound key opens in game.
     VoiceMenu,
+    /// Voice Chat > Settings: volumes, mode, permission, HUD badge.
+    VoiceOptions,
+    /// Voice Chat > Group.
+    VoiceGroup,
     VoltChat,
     VoltMods,
     /// Image 1 split-pane frosted-glass Volt Settings hub (`volt_settings_ui`).
@@ -1679,6 +1708,8 @@ enum Act {
     VoiceMode,
     VoiceMicVolume,
     VoiceSpeakerVolume,
+    VoiceHudIcon,
+    VoiceHudCorner,
     /// Turn one of the built-in Volt engine mods on or off
     /// (`settings.extras.mod_catalog`, the same state the in-game Mod Menu
     /// and the launcher's Mods tab switch).
@@ -2524,6 +2555,8 @@ impl OptionsUi {
             Page::VoltReplay => "Volt Replay",
             Page::VoiceSettings => "Voice Chat Key Binds",
             Page::VoiceMenu => "Voice Chat",
+            Page::VoiceOptions => "Voice Chat Settings",
+            Page::VoiceGroup => "Voice Chat Groups",
             Page::VoltChat => "volt.chat.title",
             Page::VoltMods => "volt.mods.title",
             Page::VoltGlass => "horizon.pages.settings",
@@ -2711,9 +2744,7 @@ impl OptionsUi {
                     ),
                     None,
                 )];
-                rows.extend(
-                    self.volt_custom_sections(s, crate::options_volt_pages::QOL_SECTIONS),
-                );
+                rows.extend(self.volt_custom_sections(s, crate::options_volt_pages::QOL_SECTIONS));
                 rows
             }
             Page::VoiceSettings => {
@@ -2737,6 +2768,52 @@ impl OptionsUi {
             }
             Page::VoiceMenu => {
                 let v = &s.extras.voice;
+                let tiny = |act: Act| button(0.0, 0.0, 24.0, Text::literal(""), act);
+                vec![
+                    Row::Header(if v.enabled {
+                        "Voice chat is on"
+                    } else {
+                        "Voice chat is off (turn it on in Mods)"
+                    }),
+                    Row::Buttons(
+                        button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::literal("Settings"),
+                            Act::Push(Page::VoiceOptions),
+                        ),
+                        Some(button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::literal("Group"),
+                            Act::Push(Page::VoiceGroup),
+                        )),
+                    ),
+                    Row::Four(
+                        tiny(Act::VoiceMic),
+                        tiny(Act::VoiceSound),
+                        tiny(Act::VoiceHudIcon),
+                        button(
+                            0.0,
+                            0.0,
+                            110.0,
+                            Text::literal(format!("Icon: {}", v.hud_corner.label())),
+                            Act::VoiceHudCorner,
+                        ),
+                    ),
+                ]
+            }
+            Page::VoiceGroup => {
+                vec![
+                    Row::Header("Groups"),
+                    Row::Note("Create a group, or join one with its password.".to_owned()),
+                    Row::Note("Connects to the voice plugin on the server.".to_owned()),
+                ]
+            }
+            Page::VoiceOptions => {
+                let v = &s.extras.voice;
                 let wide = |label: String, act: Act| {
                     Row::Buttons(button(0.0, 0.0, 150.0, Text::literal(label), act), None)
                 };
@@ -2748,7 +2825,6 @@ impl OptionsUi {
                 };
                 let on = |b: bool| if b { "ON" } else { "OFF" };
                 vec![
-                    Row::Header("Not connected: no audio in this build yet"),
                     pair(
                         format!("Microphone: {}", on(v.mic)),
                         Act::VoiceMic,
@@ -2758,7 +2834,11 @@ impl OptionsUi {
                     wide(
                         format!(
                             "Mode: {}",
-                            if v.push_to_talk { "Push To Talk" } else { "Voice" }
+                            if v.push_to_talk {
+                                "Push To Talk"
+                            } else {
+                                "Voice"
+                            }
                         ),
                         Act::VoiceMode,
                     ),
@@ -2768,6 +2848,12 @@ impl OptionsUi {
                         format!("Speaker: {}%", v.speaker_volume),
                         Act::VoiceSpeakerVolume,
                     ),
+                    pair(
+                        format!("Screen Icon: {}", on(v.hud_icon)),
+                        Act::VoiceHudIcon,
+                        format!("Corner: {}", v.hud_corner.label()),
+                        Act::VoiceHudCorner,
+                    ),
                     wide("Microphone Permission".to_owned(), Act::MicPermission),
                 ]
             }
@@ -2775,10 +2861,7 @@ impl OptionsUi {
                 let mut rows = vec![
                     Row::Header("Volt Replay \u{2014} Session Recorder"),
                     Row::Buttons(
-                        self.volt_custom_button(
-                            s,
-                            crate::options_volt_pages::VoltAct::QolReplay,
-                        ),
+                        self.volt_custom_button(s, crate::options_volt_pages::VoltAct::QolReplay),
                         Some(self.volt_custom_button(
                             s,
                             crate::options_volt_pages::VoltAct::QolReplayButton,
@@ -2826,18 +2909,10 @@ impl OptionsUi {
             }
             Page::VoltChat => {
                 let mut rows = vec![Row::Buttons(
-                    button(
-                        0.0,
-                        0.0,
-                        310.0,
-                        tr("options.chat"),
-                        Act::Push(Page::Chat),
-                    ),
+                    button(0.0, 0.0, 310.0, tr("options.chat"), Act::Push(Page::Chat)),
                     None,
                 )];
-                rows.extend(
-                    self.volt_custom_sections(s, crate::options_volt_pages::CHAT_SECTIONS),
-                );
+                rows.extend(self.volt_custom_sections(s, crate::options_volt_pages::CHAT_SECTIONS));
                 rows
             }
             Page::VoltMods => {
@@ -2851,9 +2926,7 @@ impl OptionsUi {
                     ),
                     None,
                 )];
-                rows.extend(
-                    self.volt_custom_sections(s, crate::options_volt_pages::MODS_SECTIONS),
-                );
+                rows.extend(self.volt_custom_sections(s, crate::options_volt_pages::MODS_SECTIONS));
                 rows
             }
             Page::Waypoints => {
@@ -3306,8 +3379,7 @@ impl OptionsUi {
                 // those rows carry their own settings page.
                 let volt_rows: Vec<Row> = {
                     let query = self.settings_search.value.trim().to_lowercase();
-                    let have: Vec<&str> =
-                        s.mods.installed.iter().map(|m| m.id.as_str()).collect();
+                    let have: Vec<&str> = s.mods.installed.iter().map(|m| m.id.as_str()).collect();
                     let mut rows = Vec::new();
                     for id in crate::volt_mods::VoltModId::ALL {
                         let meta = id.meta();
@@ -3367,11 +3439,7 @@ impl OptionsUi {
                 }
                 std::iter::once(voice)
                     .chain(std::iter::once(replay))
-                    .chain(s.mods
-                    .installed
-                    .iter()
-                    .enumerate()
-                    .map(|(i, installed)| {
+                    .chain(s.mods.installed.iter().enumerate().map(|(i, installed)| {
                         let mut label = Text::literal(format!("{}: ", installed.title))
                             .append(on_off(s.mods.is_on(i)));
                         if installed.problem.as_deref() == Some(crate::mod_list::NOT_BUILT) {
@@ -4142,8 +4210,7 @@ impl OptionsUi {
             // Drawn by `pack_screen`.
             Page::Packs => {}
             _ => {
-                let header_input = self.has_settings_search(s)
-                    && page != Page::KeyBinds
+                let header_input = self.has_settings_search(s) && page != Page::KeyBinds
                     || page == Page::Waypoints;
                 if header_input {
                     top = 38.0;
@@ -4332,7 +4399,10 @@ impl OptionsUi {
             self.mod_menu.draw(s, batch, atlas, cursor, self.in_world);
             return;
         }
-        if self.page() == Page::VoiceMenu {
+        if matches!(
+            self.page(),
+            Page::VoiceMenu | Page::VoiceOptions | Page::VoiceGroup
+        ) {
             self.draw_voice_menu(s, batch, atlas, cursor);
             return;
         }
@@ -4362,9 +4432,10 @@ impl OptionsUi {
                 .filter(|wp| {
                     s.extras.waypoints
                         && wp.enabled
-                        && self.waypoint_context.as_ref().is_some_and(|(sc, dm, _)| {
-                            wp.scope == *sc && wp.dimension == *dm
-                        })
+                        && self
+                            .waypoint_context
+                            .as_ref()
+                            .is_some_and(|(sc, dm, _)| wp.scope == *sc && wp.dimension == *dm)
                 })
                 .map(|wp| {
                     (
@@ -4768,6 +4839,7 @@ impl OptionsUi {
         cursor: (f32, f32),
     ) {
         use crate::graphics_style as style;
+        use crate::voice_icons::{self, VoiceIcon};
         let (w, h) = (batch.width, batch.height);
         let (widgets, top, bottom, _) = self.layout(s, w, h);
         let in_world = self.in_world;
@@ -4776,7 +4848,11 @@ impl OptionsUi {
         let px = (w / 2.0 - 168.0).floor();
         style::panel(batch, atlas, [px, 6.0, 336.0, (h - 36.0).max(0.0)]);
         style::fill(batch, atlas, [px, 6.0, 336.0, 2.0], style::ACCENT);
-        let title = Text::literal("VOICE CHAT");
+        let title = Text::literal(match self.page() {
+            Page::VoiceOptions => "VOICE CHAT SETTINGS",
+            Page::VoiceGroup => "VOICE CHAT GROUPS",
+            _ => "VOICE CHAT",
+        });
         let tw = atlas.font.width_text(&title);
         batch.text_styled(atlas, &title, (w - tw) / 2.0, 14.0, style::WHITE, true);
         let v = &s.extras.voice;
@@ -4792,9 +4868,44 @@ impl OptionsUi {
                         style::button(batch, atlas, rect, label, (hover, *active, true));
                         continue;
                     }
-                    style::fill(batch, atlas, rect, if hover { style::HOVER } else { style::GROUP });
-                    style::ring(batch, atlas, rect, if hover { style::WHITE } else { style::EDGE });
+                    style::fill(
+                        batch,
+                        atlas,
+                        rect,
+                        if hover { style::HOVER } else { style::GROUP },
+                    );
+                    style::ring(
+                        batch,
+                        atlas,
+                        rect,
+                        if hover { style::WHITE } else { style::EDGE },
+                    );
                     let ty = wd.y + ((wd.h - 8.0) / 2.0).floor();
+                    // The compact icon buttons of the main menu.
+                    let icon = match act {
+                        Act::VoiceMic => Some((VoiceIcon::Mic, v.mic, true)),
+                        Act::VoiceSound => Some((VoiceIcon::Speaker, v.sound, true)),
+                        Act::VoiceHudIcon => Some((VoiceIcon::Eye, v.hud_icon, true)),
+                        _ => None,
+                    };
+                    if let (Some((glyph, on, _)), true) = (icon, wd.w < 40.0) {
+                        let col = if on {
+                            crate::voice_icons::LIGHT
+                        } else {
+                            style::MUTED
+                        };
+                        voice_icons::draw(
+                            batch,
+                            atlas,
+                            glyph,
+                            wd.x + (wd.w - 16.0) / 2.0,
+                            wd.y + 2.0,
+                            1.0,
+                            col,
+                            !on && glyph != VoiceIcon::Eye,
+                        );
+                        continue;
+                    }
                     let switch = match act {
                         Act::VoiceMic => Some(("Microphone", v.mic)),
                         Act::VoiceSound => Some(("Sound", v.sound)),
@@ -4858,7 +4969,14 @@ impl OptionsUi {
         // Brand corner, as on Volt Settings.
         style::fill(batch, atlas, [10.0, 9.0, 6.0, 6.0], style::ACCENT);
         batch.text_styled(atlas, &Text::literal("Volt"), 19.0, 8.0, style::WHITE, true);
-        batch.text_styled(atlas, &Text::literal("Mods"), 10.0, 18.0, style::MUTED, true);
+        batch.text_styled(
+            atlas,
+            &Text::literal("Mods"),
+            10.0,
+            18.0,
+            style::MUTED,
+            true,
+        );
         // Counter corner: enabled over installed (Volt Replay included).
         let total = s.mods.installed.len() + 2;
         let on_total = (0..s.mods.installed.len())
@@ -4991,14 +5109,14 @@ impl OptionsUi {
                         && let Some(m) = s.mods.installed.get(*i)
                     {
                         let description = m.problem.as_deref().unwrap_or(&m.description);
-                        tooltip = Some(atlas.font.split(
-                            &Text::literal(format!("{}\n{description}", m.title)),
-                            170.0,
-                        ));
+                        tooltip =
+                            Some(atlas.font.split(
+                                &Text::literal(format!("{}\n{description}", m.title)),
+                                170.0,
+                            ));
                     }
                     if hover && let Act::VoltCustom(vact) = act {
-                        tooltip =
-                            Some(atlas.font.split(&Text::literal(vact.description()), 170.0));
+                        tooltip = Some(atlas.font.split(&Text::literal(vact.description()), 170.0));
                     }
                 }
                 WKind::Text { text, centered, .. } => {
@@ -5400,7 +5518,9 @@ impl OptionsUi {
                         | Act::VoiceSound
                         | Act::VoiceMode
                         | Act::VoiceMicVolume
-                        | Act::VoiceSpeakerVolume => {
+                        | Act::VoiceSpeakerVolume
+                        | Act::VoiceHudIcon
+                        | Act::VoiceHudCorner => {
                             use crate::extras::VoiceConfig;
                             let v = &mut s.extras.voice;
                             match act {
@@ -5408,6 +5528,8 @@ impl OptionsUi {
                                 Act::VoiceMic => v.mic = !v.mic,
                                 Act::VoiceSound => v.sound = !v.sound,
                                 Act::VoiceMode => v.push_to_talk = !v.push_to_talk,
+                                Act::VoiceHudIcon => v.hud_icon = !v.hud_icon,
+                                Act::VoiceHudCorner => v.hud_corner = v.hud_corner.cycle(right),
                                 Act::VoiceMicVolume => {
                                     v.mic_volume = VoiceConfig::next_volume(v.mic_volume);
                                 }
@@ -5450,7 +5572,7 @@ impl OptionsUi {
                             vact.trigger(&mut s.extras, right);
                             events.push(Event::Changed);
                         }
-                    Act::Key(name) => self.arm_binding(name),
+                        Act::Key(name) => self.arm_binding(name),
                         Act::KeyboardProfile => {
                             s.keypad.enabled = !s.keypad.enabled;
                             self.scroll = 0.0;
@@ -5988,7 +6110,10 @@ impl OptionsUi {
     /// The on-screen key list's rectangles: `(key name, x, y, w, h)`, plus the
     /// pager below the grid. Laid out over the middle of the screen so it is
     /// reachable with one thumb.
-    fn key_picker_rects(&self, size: (f32, f32)) -> (Vec<(&'static str, f32, f32, f32, f32)>, [f32; 4], [f32; 4]) {
+    fn key_picker_rects(
+        &self,
+        size: (f32, f32),
+    ) -> (Vec<(&'static str, f32, f32, f32, f32)>, [f32; 4], [f32; 4]) {
         let all = keybinds::available_keys();
         let page = self.key_picker.map_or(0, |p| p.page);
         let start = (page * KEY_PICKER_PAGE).min(all.len().saturating_sub(1).max(0));
@@ -6028,15 +6153,31 @@ impl OptionsUi {
             ui::button(batch, atlas, *x, *y, *w, *h, &label, true, hover);
         }
         for (rect, label) in [
-            (prev, if self.key_picker.map_or(0, |p| p.page) > 0 { "< Prev" } else { "" }),
+            (
+                prev,
+                if self.key_picker.map_or(0, |p| p.page) > 0 {
+                    "< Prev"
+                } else {
+                    ""
+                },
+            ),
             (next, "Next >"),
         ] {
             if label.is_empty() {
                 continue;
             }
             let hover = ui::hovered(cursor, rect[0], rect[1], rect[2], rect[3]);
-            ui::button(batch, atlas, rect[0], rect[1], rect[2], rect[3],
-                &Text::literal(label), true, hover);
+            ui::button(
+                batch,
+                atlas,
+                rect[0],
+                rect[1],
+                rect[2],
+                rect[3],
+                &Text::literal(label),
+                true,
+                hover,
+            );
         }
         let hint = Text::literal("Tap a key to bind it").with_color(text::YELLOW);
         let hint_w = atlas.font.width_text(&hint);
@@ -6068,7 +6209,13 @@ impl OptionsUi {
         }
         self.bind_key(s, name.to_string())
     }
-    fn click_key_picker(&mut self, s: &mut Settings, x: f32, y: f32, size: (f32, f32)) -> Option<Vec<Event>> {
+    fn click_key_picker(
+        &mut self,
+        s: &mut Settings,
+        x: f32,
+        y: f32,
+        size: (f32, f32),
+    ) -> Option<Vec<Event>> {
         self.key_picker?;
         let (rects, prev, next) = self.key_picker_rects(size);
         for &(name, rx, ry, rw, rh) in &rects {
@@ -6077,7 +6224,10 @@ impl OptionsUi {
             }
         }
         let mut page = self.key_picker.map_or(0, |p| p.page);
-        let pages = keybinds::available_keys().len().div_ceil(KEY_PICKER_PAGE).max(1);
+        let pages = keybinds::available_keys()
+            .len()
+            .div_ceil(KEY_PICKER_PAGE)
+            .max(1);
         if ui::hovered((x, y), prev[0], prev[1], prev[2], prev[3]) && page > 0 {
             page -= 1;
         } else if ui::hovered((x, y), next[0], next[1], next[2], next[3]) && page + 1 < pages {
@@ -7876,7 +8026,16 @@ mod tests {
         let (rects, _, _) = ui.key_picker_rects(size);
         let (name, x, y, w, h) = rects[0];
         assert_eq!(
-            ui.click(&mut s, &atlas, x + w / 2.0, y + h / 2.0, size, [960, 480], false, false),
+            ui.click(
+                &mut s,
+                &atlas,
+                x + w / 2.0,
+                y + h / 2.0,
+                size,
+                [960, 480],
+                false,
+                false
+            ),
             vec![Event::Changed]
         );
         assert_eq!(s.keys.get("key.jump"), name);

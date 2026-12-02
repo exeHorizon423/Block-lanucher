@@ -18,9 +18,9 @@ use horizon_client::{
     text::{self, Text},
     title::Mode,
     volt_features::{
-        MinimapEntities, MinimapTerrainMode, RadarKind, classify_mob_id,
-        effective_waypoint_coords, format_coords, format_heading_and_biome, format_world_clock,
-        project_waypoint, world_to_minimap_offset,
+        MinimapEntities, MinimapTerrainMode, RadarKind, classify_mob_id, effective_waypoint_coords,
+        format_coords, format_heading_and_biome, format_world_clock, project_waypoint,
+        world_to_minimap_offset,
     },
 };
 use std::time::Duration;
@@ -152,8 +152,10 @@ impl Game<'_> {
             let rss = horizon_threads::resident_ram_mib().unwrap_or(0);
             self.extras.cached_rss_mib = (now, rss);
             self.titles.set_overlay(
-                Text::literal(format!("Volt Boost: Purged unused RAM ({rss} MiB resident)"))
-                    .with_color(text::GREEN),
+                Text::literal(format!(
+                    "Volt Boost: Purged unused RAM ({rss} MiB resident)"
+                ))
+                .with_color(text::GREEN),
                 false,
             );
         }
@@ -322,7 +324,10 @@ impl Game<'_> {
             return;
         };
         let color = self.settings.extras.waypoint_new_color;
-        let id = self.settings.volt_waypoints.add(&scope, "", &dim, pos, color);
+        let id = self
+            .settings
+            .volt_waypoints
+            .add(&scope, "", &dim, pos, color);
         let name = self
             .settings
             .volt_waypoints
@@ -560,13 +565,9 @@ impl Game<'_> {
         let mut dots = Vec::new();
         if filter == MinimapEntities::All {
             for item in self.dropped.iter().take(64) {
-                if let Some((dx, dy, _)) = world_to_minimap_offset(
-                    item.position.x,
-                    item.position.z,
-                    view,
-                    map_size,
-                    false,
-                ) {
+                if let Some((dx, dy, _)) =
+                    world_to_minimap_offset(item.position.x, item.position.z, view, map_size, false)
+                {
                     dots.push(RadarDot {
                         dx,
                         dy,
@@ -723,13 +724,7 @@ impl Game<'_> {
                 continue;
             };
             let projected = project_waypoint(
-                cam_pos,
-                cam_yaw,
-                cam_pitch,
-                cam_fov,
-                screen_w,
-                screen_h,
-                coords,
+                cam_pos, cam_yaw, cam_pitch, cam_fov, screen_w, screen_h, coords,
             );
             if max_dist > 0.0 && projected.distance > max_dist {
                 continue;
@@ -833,10 +828,9 @@ impl Game<'_> {
             let reading = self.extras.fps.reading();
             let base_pct = self.settings.horizon.resolution_scale as f32;
             let scale_pct = (base_pct * self.extras.effective_drs_scale()).round() as u32;
-            let total_ent = (self.mobs.len()
-                + self.dropped.len()
-                + self.armor_stands.len()
-                + self.orbs.len()) as u32;
+            let total_ent =
+                (self.mobs.len() + self.dropped.len() + self.armor_stands.len() + self.orbs.len())
+                    as u32;
             let (cap, mut cap_reason) = self.framerate_limit_reasoned();
             // VSync caps at the panel's refresh outside this chain entirely:
             // name it whenever it is the strictest limiter in sight.
@@ -867,6 +861,22 @@ impl Game<'_> {
                 idle_s: self.last_input.elapsed().as_secs() as u32,
             };
             extras_hud::draw_volt_perf_hud(batch, &self.gui.atlas, &mut corners, &perf_data);
+        }
+        {
+            let voice = &self.settings.extras.voice;
+            if voice.enabled && voice.hud_icon && self.title.is_none() && visible(voice.hud_corner)
+            {
+                let badge = horizon_client::voice_icons::BADGE;
+                let (x, y) = corners.place(voice.hud_corner, badge, badge);
+                horizon_client::voice_icons::draw_badge(
+                    batch,
+                    &self.gui.atlas,
+                    x,
+                    y,
+                    !voice.mic,
+                    false,
+                );
+            }
         }
         if let Some((map_corner, map_size, view)) = map
             && visible(map_corner)
