@@ -379,6 +379,7 @@ impl Game<'_> {
                         self.dragging = false;
                     }
                 }
+                Event::Voice(cmd) => self.voice.command(&cmd),
                 Event::RequestMicrophone => {
                     #[cfg(target_os = "android")]
                     crate::platform::request_microphone();

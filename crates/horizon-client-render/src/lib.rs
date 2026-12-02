@@ -102,6 +102,7 @@ pub mod touch;
 pub mod trims;
 pub mod ui;
 pub mod vault;
+pub mod voice;
 pub mod voice_icons;
 pub mod volt_features;
 pub mod volt_feel_mods;

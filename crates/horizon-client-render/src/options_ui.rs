@@ -1705,11 +1705,18 @@ enum Act {
     MicPermission,
     VoiceMic,
     VoiceSound,
-    VoiceMode,
     VoiceMicVolume,
     VoiceSpeakerVolume,
     VoiceHudIcon,
     VoiceHudCorner,
+    /// Group page: edit the name (false) or the password (true).
+    VoiceField(bool),
+    VoiceCreate,
+    VoiceJoin,
+    VoiceLeave,
+    VoiceRefresh,
+    /// Group page: copy the n-th listed group's name into the field.
+    VoiceFill(usize),
     /// Turn one of the built-in Volt engine mods on or off
     /// (`settings.extras.mod_catalog`, the same state the in-game Mod Menu
     /// and the launcher's Mods tab switch).
@@ -1815,6 +1822,8 @@ pub enum Event {
     OpenModFolder,
     /// Voice Chat wants the system's microphone permission dialog.
     RequestMicrophone,
+    /// A group command for the voice chat server.
+    Voice(crate::voice::VoiceCmd),
     /// The Shader Packs page opened: list `shaderpacks/` into `shader_packs`.
     ListShaderPacks,
     /// A shader pack was picked or turned off: save and apply it.
@@ -1908,6 +1917,11 @@ pub struct OptionsUi {
     language_search: ui::EditBox,
     pub(crate) settings_search: ui::EditBox,
     pub waypoint_name: ui::EditBox,
+    /// What the Voice Chat group page shows; the game refreshes it.
+    pub voice_view: crate::voice::VoiceView,
+    voice_group_name: String,
+    voice_group_pw: String,
+    voice_editing_pw: bool,
     /// Active world context `(scope, dimension, [x, y, z])` for the Waypoints page.
     pub waypoint_context: Option<(String, String, [i32; 3])>,
     /// Packs: the packs found and the selection the screen opens with.
@@ -1971,6 +1985,10 @@ impl Default for OptionsUi {
             language_search: search,
             settings_search,
             waypoint_name,
+            voice_view: Default::default(),
+            voice_group_name: String::new(),
+            voice_group_pw: String::new(),
+            voice_editing_pw: false,
             waypoint_context: None,
             pack_infos: Vec::new(),
             pack_selection: Vec::new(),
@@ -2277,7 +2295,7 @@ impl OptionsUi {
             )
     }
     fn waypoint_name_active(&self) -> bool {
-        self.waypoint_name.focused && self.page() == Page::Waypoints
+        self.waypoint_name.focused && matches!(self.page(), Page::Waypoints | Page::VoiceGroup)
     }
     pub fn typing(&self) -> bool {
         if Self::graphics_level(self.page()).is_some() {
@@ -2287,7 +2305,7 @@ impl OptionsUi {
             Page::VoltGlass => self.volt_glass.typing(),
             Page::ModMenu => self.mod_menu.typing(),
             Page::Language => self.language_search.focused,
-            Page::Waypoints => self.waypoint_name.focused,
+            Page::Waypoints | Page::VoiceGroup => self.waypoint_name.focused,
             _ => self.settings_search_active(),
         }
     }
@@ -2374,7 +2392,7 @@ impl OptionsUi {
             &mut self.mod_menu.search
         } else if self.page() == Page::Language {
             &mut self.language_search
-        } else if self.page() == Page::Waypoints {
+        } else if matches!(self.page(), Page::Waypoints | Page::VoiceGroup) {
             &mut self.waypoint_name
         } else {
             &mut self.settings_search
@@ -2484,6 +2502,13 @@ impl OptionsUi {
         }
         if page == Page::Waypoints {
             self.waypoint_name.focused = false;
+        }
+        if page == Page::VoiceGroup {
+            self.waypoint_name.focused = false;
+            self.voice_editing_pw = false;
+            self.waypoint_name.max_length = 32;
+            let name = self.voice_group_name.clone();
+            self.waypoint_name.set_value(&name);
         }
         if page == Page::Language {
             self.language_choice = None;
@@ -2748,18 +2773,22 @@ impl OptionsUi {
                 rows
             }
             Page::VoiceSettings => {
-                use crate::extras::{VOICE_MENU_KEY, VOICE_MUTE_KEY, VOICE_PTT_KEY};
+                use crate::extras::{VOICE_MENU_KEY, VOICE_PTT_KEY};
                 [
-                    ("Open Voice Menu", VOICE_MENU_KEY),
-                    ("Mute Microphone", VOICE_MUTE_KEY),
-                    ("Push To Talk", VOICE_PTT_KEY),
+                    ("Main Menu", VOICE_MENU_KEY),
+                    ("Mic Start Shortcut", VOICE_PTT_KEY),
                 ]
                 .into_iter()
                 .map(|(caption, name)| {
                     let key = if self.selected_key == Some(name) {
                         "> ... <".to_owned()
                     } else {
-                        keybinds::display_name(s.extras.voice.key(name)).plain()
+                        let bound = s.extras.voice.key(name);
+                        if bound == "key.keyboard.unknown" {
+                            "Not bound".to_owned()
+                        } else {
+                            keybinds::display_name(bound).plain()
+                        }
                     };
                     let label = Text::literal(format!("{caption}: {key}"));
                     Row::Buttons(button(0.0, 0.0, 310.0, label, Act::Key(name)), None)
@@ -2770,10 +2799,10 @@ impl OptionsUi {
                 let v = &s.extras.voice;
                 let tiny = |act: Act| button(0.0, 0.0, 24.0, Text::literal(""), act);
                 vec![
-                    Row::Header(if v.enabled {
-                        "Voice chat is on"
+                    Row::Note(if v.enabled {
+                        format!("Voice chat: {}", self.voice_view.status)
                     } else {
-                        "Voice chat is off (turn it on in Mods)"
+                        "Voice chat is off (turn it on in Mods)".to_owned()
                     }),
                     Row::Buttons(
                         button(
@@ -2806,11 +2835,110 @@ impl OptionsUi {
                 ]
             }
             Page::VoiceGroup => {
-                vec![
-                    Row::Header("Groups"),
-                    Row::Note("Create a group, or join one with its password.".to_owned()),
-                    Row::Note("Connects to the voice plugin on the server.".to_owned()),
-                ]
+                let view = &self.voice_view;
+                let (name_now, pw_now) = if self.voice_editing_pw {
+                    (
+                        self.voice_group_name.clone(),
+                        self.waypoint_name.value.clone(),
+                    )
+                } else {
+                    (
+                        self.waypoint_name.value.clone(),
+                        self.voice_group_pw.clone(),
+                    )
+                };
+                let shown = |s: &str, fallback: &str| {
+                    if s.is_empty() {
+                        fallback.to_owned()
+                    } else {
+                        s.to_owned()
+                    }
+                };
+                let masked = "*".repeat(pw_now.chars().count());
+                let mut rows = vec![
+                    Row::Buttons(
+                        button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::literal(format!("Name: {}", shown(&name_now, "(type above)"))),
+                            Act::VoiceField(false),
+                        ),
+                        Some(button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::literal(format!("Password: {}", shown(&masked, "none"))),
+                            Act::VoiceField(true),
+                        )),
+                    ),
+                    Row::Buttons(
+                        button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::literal("Create Group"),
+                            Act::VoiceCreate,
+                        ),
+                        Some(button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::literal("Join Group"),
+                            Act::VoiceJoin,
+                        )),
+                    ),
+                ];
+                if let Some(g) = &view.group {
+                    rows.push(Row::Note(format!(
+                        "In group: {} ({} players)",
+                        g.name,
+                        g.members.len()
+                    )));
+                    for (_, member) in g.members.iter().take(12) {
+                        rows.push(Row::Note(member.clone()));
+                    }
+                    rows.push(Row::Buttons(
+                        button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::literal("Leave Group"),
+                            Act::VoiceLeave,
+                        ),
+                        Some(button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::literal("Refresh"),
+                            Act::VoiceRefresh,
+                        )),
+                    ));
+                } else {
+                    rows.push(Row::Note("Groups on this server (tap to pick):".to_owned()));
+                    for (i, g) in view.groups.iter().enumerate().take(8) {
+                        let lock = if g.has_password { " [password]" } else { "" };
+                        rows.push(Row::Buttons(
+                            button(
+                                0.0,
+                                0.0,
+                                310.0,
+                                Text::literal(format!("{}{lock} ({})", g.name, g.members)),
+                                Act::VoiceFill(i),
+                            ),
+                            None,
+                        ));
+                    }
+                    rows.push(Row::Buttons(
+                        button(0.0, 0.0, 150.0, Text::literal("Refresh"), Act::VoiceRefresh),
+                        None,
+                    ));
+                }
+                if !view.toast.is_empty() {
+                    rows.push(Row::Note(view.toast.clone()));
+                }
+                rows.push(Row::Note(view.status.clone()));
+                rows
             }
             Page::VoiceOptions => {
                 let v = &s.extras.voice;
@@ -2831,17 +2959,6 @@ impl OptionsUi {
                         format!("Sound: {}", on(v.sound)),
                         Act::VoiceSound,
                     ),
-                    wide(
-                        format!(
-                            "Mode: {}",
-                            if v.push_to_talk {
-                                "Push To Talk"
-                            } else {
-                                "Voice"
-                            }
-                        ),
-                        Act::VoiceMode,
-                    ),
                     pair(
                         format!("Mic Volume: {}%", v.mic_volume),
                         Act::VoiceMicVolume,
@@ -2849,7 +2966,7 @@ impl OptionsUi {
                         Act::VoiceSpeakerVolume,
                     ),
                     pair(
-                        format!("Screen Icon: {}", on(v.hud_icon)),
+                        format!("Screen Icon: {}", v.hud_icon_label()),
                         Act::VoiceHudIcon,
                         format!("Corner: {}", v.hud_corner.label()),
                         Act::VoiceHudCorner,
@@ -3704,7 +3821,7 @@ impl OptionsUi {
             self.settings_search.x = cx - 100.0;
             self.settings_search.y = 17.0;
         }
-        if page == Page::Waypoints {
+        if matches!(page, Page::Waypoints | Page::VoiceGroup) {
             self.waypoint_name.x = cx - 100.0;
             self.waypoint_name.y = 17.0;
         }
@@ -4808,15 +4925,23 @@ impl OptionsUi {
         if self.page() == Page::KeyBinds && self.key_picker.is_some() {
             self.draw_key_picker(batch, atlas, (w, h), cursor);
         }
-        if self.page() == Page::Waypoints {
+        if matches!(self.page(), Page::Waypoints | Page::VoiceGroup) {
             let mut name_box = self.waypoint_name.clone();
             name_box.draw(batch, atlas, None);
             if name_box.value.is_empty() && !name_box.focused {
                 batch.text_styled(
                     atlas,
-                    &Text::literal("Waypoint name (optional)...")
-                        .with_color(text::GRAY)
-                        .italic(),
+                    &Text::literal(if self.page() == Page::VoiceGroup {
+                        if self.voice_editing_pw {
+                            "Password (optional)..."
+                        } else {
+                            "Group name..."
+                        }
+                    } else {
+                        "Waypoint name (optional)..."
+                    })
+                    .with_color(text::GRAY)
+                    .italic(),
                     name_box.text_x(),
                     name_box.text_y(),
                     u32::MAX,
@@ -5037,7 +5162,7 @@ impl OptionsUi {
                             .get(*i)
                             .map(|m| (m.title.clone(), s.mods.is_on(*i))),
                         Act::ToggleVoice => {
-                            Some(("Voice Chat 0.1".to_owned(), s.extras.voice.enabled))
+                            Some(("Voice Chat 1.0".to_owned(), s.extras.voice.enabled))
                         }
                         Act::VoltCustom(crate::options_volt_pages::VoltAct::QolReplay) => Some((
                             "Volt Replay 1.0.0".to_owned(),
@@ -5380,7 +5505,7 @@ impl OptionsUi {
                 return events;
             }
         }
-        if !drag && self.page() == Page::Waypoints {
+        if !drag && matches!(self.page(), Page::Waypoints | Page::VoiceGroup) {
             let nb = &mut self.waypoint_name;
             nb.focused = ui::hovered((x, y), nb.x, nb.y, nb.width, nb.height);
             if nb.focused {
@@ -5513,10 +5638,53 @@ impl OptionsUi {
                         }
                         Act::Done => events.extend(self.back(s)),
                         Act::MicPermission => events.push(Event::RequestMicrophone),
+                        Act::VoiceField(pw) => {
+                            if self.voice_editing_pw {
+                                self.voice_group_pw = self.waypoint_name.value.clone();
+                            } else {
+                                self.voice_group_name = self.waypoint_name.value.clone();
+                            }
+                            self.voice_editing_pw = pw;
+                            let next = if pw {
+                                self.voice_group_pw.clone()
+                            } else {
+                                self.voice_group_name.clone()
+                            };
+                            self.waypoint_name.set_value(&next);
+                            self.waypoint_name.focused = true;
+                        }
+                        Act::VoiceFill(i) => {
+                            if let Some(g) = self.voice_view.groups.get(i) {
+                                self.voice_group_name = g.name.clone();
+                                if !self.voice_editing_pw {
+                                    let n = self.voice_group_name.clone();
+                                    self.waypoint_name.set_value(&n);
+                                }
+                            }
+                        }
+                        Act::VoiceCreate | Act::VoiceJoin => {
+                            if self.voice_editing_pw {
+                                self.voice_group_pw = self.waypoint_name.value.clone();
+                            } else {
+                                self.voice_group_name = self.waypoint_name.value.clone();
+                            }
+                            let name = self.voice_group_name.trim().to_owned();
+                            if !name.is_empty() {
+                                let password = self.voice_group_pw.clone();
+                                events.push(Event::Voice(if matches!(act, Act::VoiceCreate) {
+                                    crate::voice::VoiceCmd::Create { name, password }
+                                } else {
+                                    crate::voice::VoiceCmd::Join { name, password }
+                                }));
+                            }
+                        }
+                        Act::VoiceLeave => events.push(Event::Voice(crate::voice::VoiceCmd::Leave)),
+                        Act::VoiceRefresh => {
+                            events.push(Event::Voice(crate::voice::VoiceCmd::Refresh))
+                        }
                         Act::ToggleVoice
                         | Act::VoiceMic
                         | Act::VoiceSound
-                        | Act::VoiceMode
                         | Act::VoiceMicVolume
                         | Act::VoiceSpeakerVolume
                         | Act::VoiceHudIcon
@@ -5527,8 +5695,7 @@ impl OptionsUi {
                                 Act::ToggleVoice => v.enabled = !v.enabled,
                                 Act::VoiceMic => v.mic = !v.mic,
                                 Act::VoiceSound => v.sound = !v.sound,
-                                Act::VoiceMode => v.push_to_talk = !v.push_to_talk,
-                                Act::VoiceHudIcon => v.hud_icon = !v.hud_icon,
+                                Act::VoiceHudIcon => v.cycle_hud_icon(),
                                 Act::VoiceHudCorner => v.hud_corner = v.hud_corner.cycle(right),
                                 Act::VoiceMicVolume => {
                                     v.mic_volume = VoiceConfig::next_volume(v.mic_volume);

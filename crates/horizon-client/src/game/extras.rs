@@ -429,7 +429,10 @@ impl Game<'_> {
             self.options_to_game = true;
             return true;
         }
-        if self.settings.extras.voice.enabled && self.settings.extras.voice.mute_key == name {
+        if self.settings.extras.voice.enabled
+            && (self.settings.extras.voice.mute_key == name
+                || self.settings.extras.voice.ptt_key == name)
+        {
             self.settings.extras.voice.mic = !self.settings.extras.voice.mic;
             self.settings.save(&Self::options_path());
             return true;
@@ -816,6 +819,8 @@ impl Game<'_> {
             extras_hud::draw_waypoint_hud_button(batch, &self.gui.atlas, rect);
         }
 
+        self.draw_voice_player_icons(batch);
+
         // 3. Minimap & corner panels:
         let mod_panels = self.mods.has_panels();
         let map = self.minimap_shown();
@@ -864,7 +869,12 @@ impl Game<'_> {
         }
         {
             let voice = &self.settings.extras.voice;
-            if voice.enabled && voice.hud_icon && self.title.is_none() && visible(voice.hud_corner)
+            let talking = self.voice.self_talking();
+            if voice.enabled
+                && voice.hud_icon
+                && (!voice.hud_talking_only || talking || !voice.mic)
+                && self.title.is_none()
+                && visible(voice.hud_corner)
             {
                 let badge = horizon_client::voice_icons::BADGE;
                 let (x, y) = corners.place(voice.hud_corner, badge, badge);
@@ -874,7 +884,7 @@ impl Game<'_> {
                     x,
                     y,
                     !voice.mic,
-                    false,
+                    talking,
                 );
             }
         }

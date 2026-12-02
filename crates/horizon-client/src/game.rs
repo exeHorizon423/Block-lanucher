@@ -300,6 +300,7 @@ mod ui_control;
 mod vault;
 mod video_export;
 mod villagers;
+mod voice_chat;
 mod volt_builtins;
 mod volt_gameplay;
 mod volt_hub;
@@ -2338,6 +2339,8 @@ struct Game<'a> {
     waypoints: horizon_client::locator_bar::ClientWaypoints,
     /// The camera the last frame drew from (position, yaw, pitch, fov), for the locator bar.
     locator_camera: Option<([f64; 3], f32, f32, f32)>,
+    /// Voice chat: the plugin connection, audio and other players' mic state.
+    voice: horizon_client::voice::VoiceClient,
     /// Volt Recorder: the live recording, when one is running.
     recorder: Option<recorder::Recording>,
     /// Volt Recorder: the player's settings (loaded once, saved on change).
@@ -17610,6 +17613,7 @@ impl<'a> Game<'a> {
             waypoint_styles: prepared.waypoint_styles,
             waypoints: Default::default(),
             locator_camera: None,
+            voice: Default::default(),
             recorder: None,
             // The game runs chdir'ed into its data dir (like `screenshots`
             // and `replays`): recorder paths are relative to it too.

@@ -474,6 +474,7 @@ impl Loading {
                 Event::SliderDrag => {
                     self.apply_menu_settings();
                 }
+                Event::Voice(_) => {}
                 Event::RequestMicrophone => {
                     #[cfg(target_os = "android")]
                     crate::platform::request_microphone();

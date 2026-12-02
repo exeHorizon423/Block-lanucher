@@ -981,6 +981,7 @@ impl Game<'_> {
 
     /// Disconnect and return to the multiplayer screen (DisconnectedScreen).
     pub(super) fn leave_server(&mut self, reason: Option<String>) -> Result<()> {
+        self.voice.disconnect();
         if reason.is_none() && self.integrated.as_ref().is_some_and(|s| !s.stopped()) {
             return self.begin_closing_save(false);
         }
@@ -2847,6 +2848,10 @@ impl Game<'_> {
             // A native mod's server half to its client half.
             C::CustomPayload(p) if p.channel == horizon_protocol::mod_net::CHANNEL => {
                 self.remote_native_net(&p.data);
+            }
+            C::CustomPayload(p) if p.channel == horizon_client::voice::CHANNEL => {
+                let host = self.voice_server_host();
+                self.voice.on_control(&p.data, &host);
             }
             C::CustomPayload(p) if p.channel == horizon_client::skins::VOLT_SKIN_CHANNEL => {
                 if let Some((uuid, skin, cape)) =
@@ -5625,6 +5630,7 @@ impl Game<'_> {
         self.tick_remote_level()?;
         // Client mods tick on any server, single player's own included.
         self.tick_mods();
+        self.tick_voice();
         self.native_net.to_server = 0;
         self.native_tick();
         // Minecraft.tick sends this even when the player cannot tick yet,

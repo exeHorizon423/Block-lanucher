@@ -94,6 +94,8 @@ pub struct VoiceConfig {
     pub speaker_volume: u16,
     /// The small microphone badge on the game screen (red when muted).
     pub hud_icon: bool,
+    /// With the badge on: show it only while the player is talking.
+    pub hud_talking_only: bool,
     pub hud_corner: Corner,
 }
 
@@ -110,12 +112,32 @@ impl Default for VoiceConfig {
             mic_volume: 100,
             speaker_volume: 100,
             hud_icon: true,
+            hud_talking_only: false,
             hud_corner: Corner::TopLeft,
         }
     }
 }
 
 impl VoiceConfig {
+    /// "Always", "Only when talking" or "Hidden": the on-screen badge.
+    pub fn hud_icon_label(&self) -> &'static str {
+        match (self.hud_icon, self.hud_talking_only) {
+            (false, _) => "Hidden",
+            (true, true) => "When talking",
+            (true, false) => "Always",
+        }
+    }
+    /// Always, then when talking, then hidden, then always again.
+    pub fn cycle_hud_icon(&mut self) {
+        match (self.hud_icon, self.hud_talking_only) {
+            (true, false) => self.hud_talking_only = true,
+            (true, true) => self.hud_icon = false,
+            (false, _) => {
+                self.hud_icon = true;
+                self.hud_talking_only = false;
+            }
+        }
+    }
     pub fn key(&self, name: &str) -> &str {
         match name {
             VOICE_MENU_KEY => &self.menu_key,
@@ -938,6 +960,7 @@ impl Extras {
                     }
                 }
                 "voiceHudIcon" => e.voice.hud_icon = flag(e.voice.hud_icon),
+                "voiceHudTalkingOnly" => e.voice.hud_talking_only = flag(e.voice.hud_talking_only),
                 "voiceHudCorner" => e.voice.hud_corner = Corner::parse(value, e.voice.hud_corner),
                 "voiceSpeakerVolume" => {
                     if let Ok(v) = value.parse::<u16>() {
@@ -1517,6 +1540,10 @@ impl Extras {
         push("voiceSpeakerVolume", &self.voice.speaker_volume.to_string());
         push("voiceHudIcon", bool_text(self.voice.hud_icon));
         push("voiceHudCorner", self.voice.hud_corner.name());
+        push(
+            "voiceHudTalkingOnly",
+            bool_text(self.voice.hud_talking_only),
+        );
         push(
             "voltQolReplayButton",
             bool_text(self.volt_qol.replay_button),
