@@ -845,7 +845,7 @@ impl Game<'_> {
                 let path = std::env::current_dir()
                     .unwrap_or_else(|_| crate::backend::game_home())
                     .join("horizon-touch.json");
-                self.settings.touch = horizon_client::touch::Settings::load_from(&path);
+                self.settings.touch = horizon_client::touch::Settings::load_profile(&path);
                 self.pad.touch.clear();
                 self.pad.touch.settings = self.settings.touch.clone();
             } else if notice.changed {

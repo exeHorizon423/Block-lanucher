@@ -305,7 +305,7 @@ impl Default for ControlsStudio {
 
 impl ControlsStudio {
     pub fn open_for_profile(&mut self, profile_home: &Path) {
-        self.settings = Settings::load_from(&profile_home.join("horizon-touch.json"));
+        self.settings = Settings::load_profile(&profile_home.join("horizon-touch.json"));
         self.profile_home = profile_home.to_path_buf();
         self.open = true;
         self.close_overlays();
@@ -358,7 +358,6 @@ impl ControlsStudio {
             return true;
         }
         // Exit saves, like Pojav's "save and quit" choice: nothing is lost.
-        self.hide_stock_when_custom();
         self.settings.sanitize();
         let _ = apply_to_profile(&self.profile_home.clone(), &self.settings);
         self.open = false;
@@ -392,28 +391,6 @@ impl ControlsStudio {
             has_joystick: self.joystick_visible(),
             distinct: 0,
         });
-    }
-
-    /// Applying a layout with custom buttons makes the stock MCPE touch
-    /// controls vanish (visibility 2), exactly like an imported layout. The
-    /// pause button stays when no button binds Escape / menu, so the game
-    /// can always be paused.
-    fn hide_stock_when_custom(&mut self) {
-        if self.settings.custom_buttons.is_empty() {
-            return;
-        }
-        let move_idx = Control::Move as usize;
-        let move_vis = self.settings.button_visibility[move_idx];
-        self.settings.button_visibility = [2; 15];
-        self.settings.button_visibility[move_idx] = move_vis;
-        let has_menu = self.settings.custom_buttons.iter().any(|b| {
-            std::iter::once(&b.key)
-                .chain(b.extra_keys.iter())
-                .any(|tok| matches!(tok.as_str(), "key.keyboard.escape" | "special:menu"))
-        });
-        if !has_menu {
-            self.settings.button_visibility[Control::Pause as usize] = 1;
-        }
     }
 
     fn drawer_count(&self) -> usize {
@@ -979,7 +956,6 @@ impl ControlsStudio {
                 None
             }
             StudioAction::ApplyAndClose => {
-                self.hide_stock_when_custom();
                 self.settings.sanitize();
                 match apply_to_profile(profile_home, &self.settings) {
                     Ok(()) => {
@@ -1553,7 +1529,6 @@ impl ControlsStudio {
                 None
             }
             StudioAction::SavePreset => {
-                self.hide_stock_when_custom();
                 self.settings.sanitize();
                 let base = self
                     .settings

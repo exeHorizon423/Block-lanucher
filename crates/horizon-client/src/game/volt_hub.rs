@@ -786,7 +786,7 @@ impl Game<'_> {
     /// launcher-import live-reload path in `android_poll_keyboard`.
     fn volt_apply_live_controls(&mut self) {
         let path = volt_controls_game_home().join("horizon-touch.json");
-        self.settings.touch = horizon_client::touch::Settings::load_from(&path);
+        self.settings.touch = horizon_client::touch::Settings::load_profile(&path);
         // The live touch overlay only exists on Android builds.
         #[cfg(target_os = "android")]
         {

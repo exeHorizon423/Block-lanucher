@@ -3023,7 +3023,7 @@ impl DrawCtx<'_> {
         // Load once per frame; every edit is written straight back.
         let profile_home = self.catalog.config.game_home(&self.home);
         let path = profile_home.join("horizon-touch.json");
-        let mut settings = horizon_client::touch::layout::Settings::load_from(&path);
+        let mut settings = horizon_client::touch::layout::Settings::load_profile(&path);
 
         ui.rounded(cx, cy, cw, 78.0, 12.0, theme::CARD());
         ui.border(cx, cy, cw, 78.0, 12.0, theme::BORDER());
@@ -6138,7 +6138,7 @@ impl Launcher {
                 self.chooser = None;
                 let profile_home = self.catalog.config.game_home(&self.home);
                 let path = profile_home.join("horizon-touch.json");
-                let mut s = horizon_client::touch::layout::Settings::load_from(&path);
+                let mut s = horizon_client::touch::layout::Settings::load_profile(&path);
                 let d = f32::from(dir);
                 match field {
                     MouseField::Scale => {
