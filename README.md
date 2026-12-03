@@ -262,3 +262,54 @@ The Bypass UI Edition changes are licensed under the [Apache License 2.0](LICENS
 The Horizon engine and the original Volt Launcher code remain under the MIT License, Copyright (c) 2026 Ludovic Marie and the Horizon contributors; that notice is kept in [NOTICE](NOTICE). Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 This project is not affiliated with or endorsed by Mojang or Microsoft. Minecraft is a trademark of Mojang. Play with a copy of the game you own.
+
+---
+
+## ✅ Real output from a real host
+
+The server plugin was started on a real Paper host. This is the exact console line it printed:
+
+```
+[04:18:54 INFO]: VoltVoice: 0 sessions (0 connected), 0 groups. UDP 0.0.0.0:10410 (public port 10410).
+```
+
+The plugin started correctly and is listening on UDP port `10410`. Nobody had joined with the voice client at that moment, so it shows `0 sessions`.
+
+Check it yourself any time with `voltvoice status` in the console (or `/voltvoice status` as an OP).
+
+> ⚠️ The server plugin is tested on a real host. The client (phone) side is still being tested.
+
+### 🧩 The config used on that host
+
+The host gave us a normal TCP port for Minecraft and one extra port for voice, so `config.yml` was set up like this:
+
+```yaml
+server:
+  id: "my-server"
+  host: "play.example.com"   # your public IP or domain; empty = the address players joined with
+  port: 10282                # the normal Minecraft (TCP) port from the host panel
+
+udp:
+  port: 10410                # the extra port from the host panel, used only for voice (UDP)
+  bind-address: "0.0.0.0"
+  local-port: 0              # 0 = same as udp.port
+
+voice:
+  range: 48
+  group-also-proximity: false
+  max-packet-rate: 100
+
+groups:
+  enabled: true
+  max-groups: 50
+  max-group-size: 32
+  max-name-length: 32
+```
+
+### 🔥 UDP port and firewall
+
+Voice chat does **not** use the normal Minecraft port. It needs its own **UDP** port.
+
+- **Hosting panel:** add or use an extra port, make sure it is UDP, and put that number in `udp.port`.
+- **Your own PC or VPS:** open the same port for **UDP**, not only TCP (Linux: `sudo ufw allow 10410/udp`; Windows: an inbound UDP rule; router: forward the UDP port).
+- **Not working?** Run `voltvoice status`. A player who is online but shows `(0 connected)` almost always means the UDP port is blocked.
