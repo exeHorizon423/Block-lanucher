@@ -5,10 +5,10 @@
 <p align="center"><b>A violet block-world launcher for Minecraft Java on Android, with built-in voice chat.</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Android-ARM64-7c3aed?style=for-the-badge&logo=android&logoColor=white" alt="Android ARM64">
-  <img src="https://img.shields.io/badge/Minecraft%20Java-26.3-5b21b6?style=for-the-badge" alt="Minecraft Java 26.3">
-  <img src="https://img.shields.io/badge/Launcher-Public-16a34a?style=for-the-badge" alt="Launcher public">
-  <img src="https://img.shields.io/badge/Voice%20Chat-Experimental-f59e0b?style=for-the-badge" alt="Voice chat experimental">
+  <img src="https://img.shields.io/badge/Android-ARM64-7c3aed?style=for-the-badge&labelColor=0d0d12&logo=android&logoColor=white" alt="Android ARM64">
+  <img src="https://img.shields.io/badge/Minecraft%20Java-26.3-5b21b6?style=for-the-badge&labelColor=0d0d12" alt="Minecraft Java 26.3">
+  <img src="https://img.shields.io/badge/Launcher-Public-16a34a?style=for-the-badge&labelColor=0d0d12" alt="Launcher public">
+  <img src="https://img.shields.io/badge/Voice%20Chat-Experimental-f59e0b?style=for-the-badge&labelColor=0d0d12" alt="Voice chat experimental">
 </p>
 
 <p align="center">
@@ -105,18 +105,38 @@
 
 Get the launcher from the **[Releases page](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/releases)**. Releases hold the launcher ZIP (with the APK inside) and the `VoltVoice` server plugin.
 
+<a id="-credits"></a>
 ## 🙌 Credits
 
-The engine and the original Android launcher are **not** our work. Full credit goes to:
+<div align="center">
 
-| Work | Real developer |
-|---|---|
-| Horizon engine (Minecraft Java rewritten in Rust) | [Ludovic Marie](https://github.com/ludovic111) and the Horizon contributors |
-| Original Volt Launcher (Android app and APK) | [entitybrian](https://github.com/entitybrian69-bit) · [original repository](https://github.com/entitybrian69-bit/Volt-launcher) |
+### 👑 MAIN DEVELOPER
 
-### 👨‍💻 Main developer of the Bypass UI Edition
+# ⚡ exeHorizon423 ⚡
 
-**[exeHorizon423](https://github.com/exeHorizon423)**: the new interface, Discord removal and this edition.
+**Creator and lead developer of the VOLT UI Bypass Edition**
+
+The new interface · the Discord requirement removal · built-in voice chat and the VoltVoice plugin · the signed Android build · this edition as a whole
+
+[**github.com/exeHorizon423**](https://github.com/exeHorizon423)
+
+</div>
+
+---
+
+<sub>**Built on the work of others.** The engine, the original launcher and the touch-controls system are not our work. Full credit and thanks:</sub>
+
+<sub>
+
+| Work | Developer | License |
+|---|---|---|
+| Horizon engine (Minecraft Java rewritten in Rust) | [Ludovic Marie](https://github.com/ludovic111) and the Horizon contributors | MIT |
+| Original Volt Launcher (Android app and APK) | [entitybrian](https://github.com/entitybrian69-bit) · [original repository](https://github.com/entitybrian69-bit/Volt-launcher) | see the original repository |
+| Touch controls: control layouts follow the PojavLauncher format, and layout files from PojavLauncher, Amethyst, MojoLauncher and Zalith can be imported | [PojavLauncher Team](https://github.com/PojavLauncherTeam/PojavLauncher) and the developers of those launchers | LGPL-3.0 (PojavLauncher) |
+
+</sub>
+
+<sub>Each project remains the property of its authors and keeps its own license. Their copyright and license notices are kept in [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). This edition is not affiliated with or endorsed by the PojavLauncher Team, Mojang or Microsoft.</sub>
 
 ## 💬 About "Discord bypass"
 
