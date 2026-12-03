@@ -124,19 +124,17 @@ The new interface · the Discord requirement removal · built-in voice chat and 
 
 ---
 
-<sub>**Built on the work of others.** The engine, the original launcher and the touch-controls system are not our work. Full credit and thanks:</sub>
+### 🤝 Built on the work of others
 
-<sub>
+The engine, the original launcher and the touch controls are **not** our work. Full credit and thanks to:
 
-| Work | Developer | License |
+| Developer | What they made | License |
 |---|---|---|
-| Horizon engine (Minecraft Java rewritten in Rust) | [Ludovic Marie](https://github.com/ludovic111) and the Horizon contributors | MIT |
-| Original Volt Launcher (Android app and APK) | [entitybrian](https://github.com/entitybrian69-bit) · [original repository](https://github.com/entitybrian69-bit/Volt-launcher) | see the original repository |
-| Touch controls: control layouts follow the PojavLauncher format, and layout files from PojavLauncher, Amethyst, MojoLauncher and Zalith can be imported | [PojavLauncher Team](https://github.com/PojavLauncherTeam/PojavLauncher) and the developers of those launchers | LGPL-3.0 (PojavLauncher) |
+| [Ludovic Marie](https://github.com/ludovic111) and the Horizon contributors | Horizon engine (Minecraft Java rewritten in Rust) | MIT |
+| [entitybrian](https://github.com/entitybrian69-bit) | Original Volt Launcher (Android app and APK), [original repository](https://github.com/entitybrian69-bit/Volt-launcher) | see the original repository |
+| [PojavLauncher Team](https://github.com/PojavLauncherTeam/PojavLauncher) | Touch controls: our control layouts follow the PojavLauncher format, and layout files from PojavLauncher, Amethyst, MojoLauncher and Zalith can be imported | LGPL-3.0 (PojavLauncher) |
 
-</sub>
-
-<sub>Each project remains the property of its authors and keeps its own license. Their copyright and license notices are kept in [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). This edition is not affiliated with or endorsed by the PojavLauncher Team, Mojang or Microsoft.</sub>
+Each project remains the property of its authors and keeps its own license. Their copyright and license notices are kept in [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). This edition is not affiliated with or endorsed by the PojavLauncher Team, Mojang or Microsoft.
 
 ## 💬 About "Discord bypass"
 
@@ -151,4 +149,3 @@ The Horizon engine and the original Volt Launcher code remain under the MIT Lice
 This project is not affiliated with or endorsed by Mojang or Microsoft. Minecraft is a trademark of Mojang. Play with a copy of the game you own.
 
 ---
-
