@@ -262,3 +262,68 @@ The Bypass UI Edition changes are licensed under the [Apache License 2.0](LICENS
 The Horizon engine and the original Volt Launcher code remain under the MIT License, Copyright (c) 2026 Ludovic Marie and the Horizon contributors; that notice is kept in [NOTICE](NOTICE). Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 This project is not affiliated with or endorsed by Mojang or Microsoft. Minecraft is a trademark of Mojang. Play with a copy of the game you own.
+
+
+
+## ✅ Check that voice chat is working
+
+You can check the plugin at any time from the **server console**, or in-game as an **OP**:
+
+```
+voltvoice status
+```
+
+(in-game: `/voltvoice status`, needs the permission `voltvoice.admin`)
+
+The plugin answers with one line:
+
+```
+VoltVoice: <sessions> sessions (<connected> connected), <groups> groups. UDP <address>:<port> (public port <port>).
+```
+
+| Part | Meaning |
+|---|---|
+| `sessions` | Players who joined with the voice client and got a voice session |
+| `connected` | Players whose voice link over **UDP** is really working |
+| `groups` | Voice groups that exist right now |
+| `UDP …` | The address and port the plugin listens on |
+
+### What you will see
+
+**1. Server just started, nobody is using voice chat**
+
+```
+VoltVoice: 0 sessions (0 connected), 0 groups. UDP 0.0.0.0:24454 (public port 24454).
+```
+
+The plugin is running and the UDP port is open on the plugin side. Nobody has joined yet.
+
+**2. One player joined with the VOLT client**
+
+```
+VoltVoice: 1 sessions (1 connected), 0 groups. UDP 0.0.0.0:24454 (public port 24454).
+```
+
+**3. Two players joined, both can hear each other**
+
+```
+VoltVoice: 2 sessions (2 connected), 0 groups. UDP 0.0.0.0:24454 (public port 24454).
+```
+
+**4. Two players joined and one of them created a group**
+
+```
+VoltVoice: 2 sessions (2 connected), 1 groups. UDP 0.0.0.0:24454 (public port 24454).
+```
+
+**5. A player joined but voice does not work**
+
+```
+VoltVoice: 1 sessions (0 connected), 0 groups. UDP 0.0.0.0:24454 (public port 24454).
+```
+
+`connected` stays at `0` even though the player is online. This almost always means the **UDP port is blocked**. Open it in your hosting panel or firewall (see *Server setup*), and make sure the `udp.port` in `config.yml` is the port your host gave you.
+
+> Players without the VOLT client (PC / vanilla) can still join your server. They simply never appear in this count, and nothing breaks for them.
+
+> ℹ️ The numbers above are examples. The plugin has been verified to start and print this line on a real host. The client side is still being tested, so we will update this section with real two-player output once that is confirmed.
