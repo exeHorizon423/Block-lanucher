@@ -202,6 +202,25 @@ voice:
 🛠️ Commands: `/voltvoice status` and `/voltvoice reload` (permission `voltvoice.admin`, default operators).
 📚 More: [full guide (PDF)](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/blob/arena/voice-chat-menu/docs/VOLT-Voice-Chat-Guide.pdf) · [plugin README](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/tree/arena/voice-chat-menu/voice-plugin) · [protocol](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/blob/arena/voice-chat-menu/docs/voice-protocol.md).
 
+### 📸 Voice chat on a real phone
+
+Screenshots taken on an Android phone while connected to a server with the plugin. The menu shows **Connected**, the groups page opens, and the on-screen microphone icon follows the mute state.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/arena/voice-chat-menu/docs/screenshots/voice-menu-main.jpg" width="100%" alt="Voice Chat main menu"/><br><sub><b>Main menu</b>: Settings, Group, quick mic / sound / icon buttons</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/arena/voice-chat-menu/docs/screenshots/voice-menu-settings.jpg" width="100%" alt="Voice Chat settings"/><br><sub><b>Settings</b>: microphone, sound, volumes, icon mode and corner, microphone permission</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/arena/voice-chat-menu/docs/screenshots/voice-menu-groups.jpg" width="100%" alt="Voice Chat groups"/><br><sub><b>Groups</b>: Create Group, Join Group and the list of groups on the server</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/arena/voice-chat-menu/docs/screenshots/voice-ingame-mic-on.jpg" width="100%" alt="Microphone on"/><br><sub><b>In game</b>: green microphone icon = microphone on</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/arena/voice-chat-menu/docs/screenshots/voice-ingame-mic-muted.jpg" width="100%" alt="Microphone muted"/><br><sub><b>In game</b>: red crossed microphone icon = microphone muted</sub></td>
+    <td></td>
+  </tr>
+</table>
+
 ### 🧪 Honest status
 
 The encryption and the connection were tested on a computer against a simulated server, and the plugin has 41 automated tests. It has **not yet been verified with a real phone microphone or a real Paper server**, so expect the first real use to turn up problems.
