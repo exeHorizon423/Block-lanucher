@@ -1711,6 +1711,8 @@ enum Act {
     VoiceHudCorner,
     /// Group page: edit the name (false) or the password (true).
     VoiceField(bool),
+    /// Group page: 0 = back to the chooser, 1 = open Create, 2 = open Join.
+    VoiceOpen(u8),
     VoiceCreate,
     VoiceJoin,
     VoiceLeave,
@@ -1922,6 +1924,9 @@ pub struct OptionsUi {
     voice_group_name: String,
     voice_group_pw: String,
     voice_editing_pw: bool,
+    /// Group page: 0 = the chooser, 1 = Create form, 2 = Join form.
+    voice_form: u8,
+    voice_hint: String,
     /// Active world context `(scope, dimension, [x, y, z])` for the Waypoints page.
     pub waypoint_context: Option<(String, String, [i32; 3])>,
     /// Packs: the packs found and the selection the screen opens with.
@@ -1989,6 +1994,8 @@ impl Default for OptionsUi {
             voice_group_name: String::new(),
             voice_group_pw: String::new(),
             voice_editing_pw: false,
+            voice_form: 0,
+            voice_hint: String::new(),
             waypoint_context: None,
             pack_infos: Vec::new(),
             pack_selection: Vec::new(),
@@ -2504,6 +2511,8 @@ impl OptionsUi {
             self.waypoint_name.focused = false;
         }
         if page == Page::VoiceGroup {
+            self.voice_form = 0;
+            self.voice_hint.clear();
             self.waypoint_name.focused = false;
             self.voice_editing_pw = false;
             self.waypoint_name.max_length = 32;
@@ -2836,59 +2845,9 @@ impl OptionsUi {
             }
             Page::VoiceGroup => {
                 let view = &self.voice_view;
-                let (name_now, pw_now) = if self.voice_editing_pw {
-                    (
-                        self.voice_group_name.clone(),
-                        self.waypoint_name.value.clone(),
-                    )
-                } else {
-                    (
-                        self.waypoint_name.value.clone(),
-                        self.voice_group_pw.clone(),
-                    )
-                };
-                let shown = |s: &str, fallback: &str| {
-                    if s.is_empty() {
-                        fallback.to_owned()
-                    } else {
-                        s.to_owned()
-                    }
-                };
-                let masked = "*".repeat(pw_now.chars().count());
-                let mut rows = vec![
-                    Row::Buttons(
-                        button(
-                            0.0,
-                            0.0,
-                            150.0,
-                            Text::literal(format!("Name: {}", shown(&name_now, "(type above)"))),
-                            Act::VoiceField(false),
-                        ),
-                        Some(button(
-                            0.0,
-                            0.0,
-                            150.0,
-                            Text::literal(format!("Password: {}", shown(&masked, "none"))),
-                            Act::VoiceField(true),
-                        )),
-                    ),
-                    Row::Buttons(
-                        button(
-                            0.0,
-                            0.0,
-                            150.0,
-                            Text::literal("Create Group"),
-                            Act::VoiceCreate,
-                        ),
-                        Some(button(
-                            0.0,
-                            0.0,
-                            150.0,
-                            Text::literal("Join Group"),
-                            Act::VoiceJoin,
-                        )),
-                    ),
-                ];
+                let btn =
+                    |label: &str, act: Act| button(0.0, 0.0, 150.0, Text::literal(label), act);
+                let mut rows = Vec::new();
                 if let Some(g) = &view.group {
                     rows.push(Row::Note(format!(
                         "In group: {} ({} players)",
@@ -2899,23 +2858,63 @@ impl OptionsUi {
                         rows.push(Row::Note(member.clone()));
                     }
                     rows.push(Row::Buttons(
+                        btn("Leave Group", Act::VoiceLeave),
+                        Some(btn("Refresh", Act::VoiceRefresh)),
+                    ));
+                } else if self.voice_form != 0 {
+                    let create = self.voice_form == 1;
+                    let (name_now, pw_now) = if self.voice_editing_pw {
+                        (
+                            self.voice_group_name.clone(),
+                            self.waypoint_name.value.clone(),
+                        )
+                    } else {
+                        (
+                            self.waypoint_name.value.clone(),
+                            self.voice_group_pw.clone(),
+                        )
+                    };
+                    let masked = "*".repeat(pw_now.chars().count());
+                    rows.push(Row::Note(
+                        if create {
+                            "Create a group: name it, add a password if you like"
+                        } else {
+                            "Join a group: type its name and password"
+                        }
+                        .to_owned(),
+                    ));
+                    let field = |label: &str, value: &str, pw: bool| {
+                        let shown = if value.is_empty() { "" } else { value };
                         button(
                             0.0,
                             0.0,
-                            150.0,
-                            Text::literal("Leave Group"),
-                            Act::VoiceLeave,
+                            310.0,
+                            Text::literal(format!("{label}: {shown}")),
+                            Act::VoiceField(pw),
+                        )
+                    };
+                    rows.push(Row::Buttons(field("Name", &name_now, false), None));
+                    rows.push(Row::Buttons(field("Password", &masked, true), None));
+                    rows.push(Row::Buttons(
+                        btn(
+                            if create { "Create" } else { "Join" },
+                            if create {
+                                Act::VoiceCreate
+                            } else {
+                                Act::VoiceJoin
+                            },
                         ),
-                        Some(button(
-                            0.0,
-                            0.0,
-                            150.0,
-                            Text::literal("Refresh"),
-                            Act::VoiceRefresh,
-                        )),
+                        Some(btn("Back", Act::VoiceOpen(0))),
                     ));
+                    if !self.voice_hint.is_empty() {
+                        rows.push(Row::Note(self.voice_hint.clone()));
+                    }
                 } else {
-                    rows.push(Row::Note("Groups on this server (tap to pick):".to_owned()));
+                    rows.push(Row::Buttons(
+                        btn("Create Group", Act::VoiceOpen(1)),
+                        Some(btn("Join Group", Act::VoiceOpen(2))),
+                    ));
+                    rows.push(Row::Note("Groups on this server (tap to join):".to_owned()));
                     for (i, g) in view.groups.iter().enumerate().take(8) {
                         let lock = if g.has_password { " [password]" } else { "" };
                         rows.push(Row::Buttons(
@@ -2929,10 +2928,7 @@ impl OptionsUi {
                             None,
                         ));
                     }
-                    rows.push(Row::Buttons(
-                        button(0.0, 0.0, 150.0, Text::literal("Refresh"), Act::VoiceRefresh),
-                        None,
-                    ));
+                    rows.push(Row::Buttons(btn("Refresh", Act::VoiceRefresh), None));
                 }
                 if !view.toast.is_empty() {
                     rows.push(Row::Note(view.toast.clone()));
@@ -3821,7 +3817,7 @@ impl OptionsUi {
             self.settings_search.x = cx - 100.0;
             self.settings_search.y = 17.0;
         }
-        if matches!(page, Page::Waypoints | Page::VoiceGroup) {
+        if page == Page::Waypoints {
             self.waypoint_name.x = cx - 100.0;
             self.waypoint_name.y = 17.0;
         }
@@ -4442,6 +4438,18 @@ impl OptionsUi {
                 }
             }
         }
+        if page == Page::VoiceGroup && self.voice_form != 0 {
+            let want = Act::VoiceField(self.voice_editing_pw);
+            if let Some(wd) = out
+                .iter()
+                .find(|wd| matches!(&wd.kind, WKind::Button { act, .. } if *act == want))
+            {
+                self.waypoint_name.x = wd.x + 70.0;
+                self.waypoint_name.y = wd.y + 2.0;
+                self.waypoint_name.width = wd.w - 74.0;
+                self.waypoint_name.height = 16.0;
+            }
+        }
         // Layout may change the offset (language centering), or the list may
         // shrink after a resize/search. Correct the rows in this same frame.
         let previous_scroll = self.scroll;
@@ -4968,10 +4976,24 @@ impl OptionsUi {
         let (w, h) = (batch.width, batch.height);
         let (widgets, top, bottom, _) = self.layout(s, w, h);
         let in_world = self.in_world;
-        ui::menu_background(batch, atlas, 0.0, 0.0, w, h, in_world);
-        style::fill(batch, atlas, [0.0, 0.0, w, h], style::VEIL);
+        // A plain, opaque black look: no see-through panels, so the text
+        // stays easy to read over any world.
+        let black = crate::hud::rgba(0, 0, 0, 255);
+        let card = crate::hud::rgba(14, 14, 18, 255);
+        let btn_fill = crate::hud::rgba(30, 30, 36, 255);
+        let btn_hover = crate::hud::rgba(52, 52, 62, 255);
+        let btn_edge = crate::hud::rgba(70, 70, 82, 255);
+        let note_col = crate::hud::rgba(200, 200, 210, 255);
+        let _ = in_world;
+        style::fill(batch, atlas, [0.0, 0.0, w, h], black);
         let px = (w / 2.0 - 168.0).floor();
-        style::panel(batch, atlas, [px, 6.0, 336.0, (h - 36.0).max(0.0)]);
+        style::fill(batch, atlas, [px, 6.0, 336.0, (h - 36.0).max(0.0)], card);
+        style::ring(
+            batch,
+            atlas,
+            [px, 6.0, 336.0, (h - 36.0).max(0.0)],
+            btn_edge,
+        );
         style::fill(batch, atlas, [px, 6.0, 336.0, 2.0], style::ACCENT);
         let title = Text::literal(match self.page() {
             Page::VoiceOptions => "VOICE CHAT SETTINGS",
@@ -4993,17 +5015,59 @@ impl OptionsUi {
                         style::button(batch, atlas, rect, label, (hover, *active, true));
                         continue;
                     }
-                    style::fill(
-                        batch,
-                        atlas,
-                        rect,
-                        if hover { style::HOVER } else { style::GROUP },
-                    );
+                    if let Act::VoiceField(pw) = act {
+                        // A form field: a label on the left, the typed text
+                        // (or the live edit box for the field being edited).
+                        let editing = *pw == self.voice_editing_pw;
+                        style::fill(batch, atlas, rect, black);
+                        style::ring(
+                            batch,
+                            atlas,
+                            rect,
+                            if editing { style::ACCENT } else { btn_edge },
+                        );
+                        let name = Text::literal(if *pw { "Password" } else { "Name" });
+                        let fy = wd.y + ((wd.h - 8.0) / 2.0).floor();
+                        batch.text_styled(atlas, &name, wd.x + 6.0, fy, note_col, true);
+                        if !editing {
+                            let mut shown = label.plain();
+                            if let Some(i) = shown.find(": ") {
+                                shown = shown[i + 2..].to_owned();
+                            }
+                            batch.text_styled(
+                                atlas,
+                                &Text::literal(shown),
+                                wd.x + 76.0,
+                                fy,
+                                style::WHITE,
+                                true,
+                            );
+                        } else {
+                            let mut edit = self.waypoint_name.clone();
+                            edit.bordered = false;
+                            edit.draw(batch, atlas, None);
+                            if edit.value.is_empty() && !edit.focused {
+                                batch.text_styled(
+                                    atlas,
+                                    &Text::literal(if *pw { "optional" } else { "group name" })
+                                        .with_color(style::MUTED)
+                                        .italic(),
+                                    edit.text_x(),
+                                    edit.text_y(),
+                                    u32::MAX,
+                                    true,
+                                );
+                            }
+                            self.waypoint_name = edit;
+                        }
+                        continue;
+                    }
+                    style::fill(batch, atlas, rect, if hover { btn_hover } else { btn_fill });
                     style::ring(
                         batch,
                         atlas,
                         rect,
-                        if hover { style::WHITE } else { style::EDGE },
+                        if hover { style::WHITE } else { btn_edge },
                     );
                     let ty = wd.y + ((wd.h - 8.0) / 2.0).floor();
                     // The compact icon buttons of the main menu.
@@ -5059,7 +5123,7 @@ impl OptionsUi {
                 }
                 WKind::Text { text, .. } => {
                     let tw = atlas.font.width_text(text);
-                    batch.text_styled(atlas, text, (w - tw) / 2.0, wd.y, style::MUTED, true);
+                    batch.text_styled(atlas, text, (w - tw) / 2.0, wd.y, note_col, true);
                 }
                 _ => {}
             }
@@ -5653,13 +5717,29 @@ impl OptionsUi {
                             self.waypoint_name.set_value(&next);
                             self.waypoint_name.focused = true;
                         }
+                        Act::VoiceOpen(mode) => {
+                            let mode = mode;
+                            if self.voice_editing_pw {
+                                self.voice_group_pw = self.waypoint_name.value.clone();
+                            } else {
+                                self.voice_group_name = self.waypoint_name.value.clone();
+                            }
+                            self.voice_form = mode;
+                            self.voice_hint.clear();
+                            self.voice_editing_pw = false;
+                            let name = self.voice_group_name.clone();
+                            self.waypoint_name.set_value(&name);
+                            self.waypoint_name.focused = mode != 0;
+                        }
                         Act::VoiceFill(i) => {
                             if let Some(g) = self.voice_view.groups.get(i) {
                                 self.voice_group_name = g.name.clone();
-                                if !self.voice_editing_pw {
-                                    let n = self.voice_group_name.clone();
-                                    self.waypoint_name.set_value(&n);
-                                }
+                                self.voice_form = 2;
+                                self.voice_hint.clear();
+                                self.voice_editing_pw = false;
+                                let n = self.voice_group_name.clone();
+                                self.waypoint_name.set_value(&n);
+                                self.waypoint_name.focused = true;
                             }
                         }
                         Act::VoiceCreate | Act::VoiceJoin => {
@@ -5669,7 +5749,10 @@ impl OptionsUi {
                                 self.voice_group_name = self.waypoint_name.value.clone();
                             }
                             let name = self.voice_group_name.trim().to_owned();
-                            if !name.is_empty() {
+                            if name.is_empty() {
+                                self.voice_hint = "Type a group name first.".to_owned();
+                            } else {
+                                self.voice_hint.clear();
                                 let password = self.voice_group_pw.clone();
                                 events.push(Event::Voice(if matches!(act, Act::VoiceCreate) {
                                     crate::voice::VoiceCmd::Create { name, password }
@@ -5678,7 +5761,10 @@ impl OptionsUi {
                                 }));
                             }
                         }
-                        Act::VoiceLeave => events.push(Event::Voice(crate::voice::VoiceCmd::Leave)),
+                        Act::VoiceLeave => {
+                            self.voice_form = 0;
+                            events.push(Event::Voice(crate::voice::VoiceCmd::Leave))
+                        }
                         Act::VoiceRefresh => {
                             events.push(Event::Voice(crate::voice::VoiceCmd::Refresh))
                         }
@@ -6633,6 +6719,43 @@ mod tests {
         let chat_only = s.text_background(0.0);
         Opt::TextBackground.cycle(&mut s, false, [854, 480]);
         assert_ne!(s.text_background(0.0), chat_only);
+    }
+
+    #[test]
+    fn voice_group_page_has_separate_create_and_join_forms() {
+        let s = Settings::default();
+        let mut ui = OptionsUi::default();
+        ui.show(Page::VoiceGroup);
+        let acts = |ui: &mut OptionsUi| -> Vec<Act> {
+            ui.layout(&s, 480.0, 320.0)
+                .0
+                .into_iter()
+                .filter_map(|w| match w.kind {
+                    WKind::Button { act, .. } => Some(act),
+                    _ => None,
+                })
+                .collect()
+        };
+        // The chooser: two big buttons and no text fields yet.
+        let chooser = acts(&mut ui);
+        assert!(chooser.contains(&Act::VoiceOpen(1)));
+        assert!(chooser.contains(&Act::VoiceOpen(2)));
+        assert!(!chooser.contains(&Act::VoiceField(false)));
+        // The Create form: name and password fields, a Create button, Back.
+        ui.voice_form = 1;
+        let form = acts(&mut ui);
+        assert!(form.contains(&Act::VoiceField(false)));
+        assert!(form.contains(&Act::VoiceField(true)));
+        assert!(form.contains(&Act::VoiceCreate));
+        assert!(!form.contains(&Act::VoiceJoin));
+        assert!(form.contains(&Act::VoiceOpen(0)));
+        // The live edit box sits on the active field.
+        assert!(ui.waypoint_name.width > 100.0 && ui.waypoint_name.y > 20.0);
+        // The Join form swaps the action button.
+        ui.voice_form = 2;
+        let join = acts(&mut ui);
+        assert!(join.contains(&Act::VoiceJoin));
+        assert!(!join.contains(&Act::VoiceCreate));
     }
 
     #[test]
