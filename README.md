@@ -246,10 +246,13 @@ The engine and the original Android launcher are **not** our work. Full credit g
 |---|---|
 | Horizon engine (Minecraft Java rewritten in Rust) | [Ludovic Marie](https://github.com/ludovic111) and the Horizon contributors |
 | Original Volt Launcher (Android app and APK) | [entitybrian](https://github.com/entitybrian69-bit) · [original repository](https://github.com/entitybrian69-bit/Volt-launcher) |
+| Work | New developer |
+|---|---|
+| Main developer of (the Bypass UI Edition) |
+[exeHorizon423](https://github.com/exeHorizon423)
+New Developer|
 
-### 👨‍💻 Main developer of the Bypass UI Edition
-
-**[exeHorizon423](https://github.com/exeHorizon423)**: the new interface, Discord removal and this edition.
+the new interface, Discord removal and this edition.
 
 ## 💬 About "Discord bypass"
 
