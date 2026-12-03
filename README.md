@@ -2,7 +2,7 @@
 
 <h1 align="center">⚡ VOLT UI Bypass Edition 2.0</h1>
 
-<p align="center"><b>A violet block-world launcher for Minecraft Java on Android, with built-in voice chat.</b></p>
+<p align="center"><b>A violet block-world launcher for Minecraft rust on Android, with built-in voice chat.</b></p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Android-ARM64-7c3aed?style=for-the-badge&labelColor=0d0d12&logo=android&logoColor=white" alt="Android ARM64">
