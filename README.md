@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/screenshots/launcher-01-home-screen.jpg" width="95%" alt="VOLT home screen"/>
+  <img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/launcher-01-home-screen.jpg" width="95%" alt="VOLT home screen"/>
 </p>
 
 > [!IMPORTANT]
@@ -53,19 +53,19 @@
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/screenshots/launcher-01-home-screen.jpg" width="100%" alt="Home screen"/><br><sub><b>🏠 Home</b>: profile, Mod Forge, Wardrobe, Shader Skies and the page bar</sub></td>
-    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/screenshots/launcher-02-main-menu.jpg" width="100%" alt="Main menu"/><br><sub><b>🎮 Main menu</b>: Singleplayer, Multiplayer and Volt Settings</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/launcher-01-home-screen.jpg" width="100%" alt="Home screen"/><br><sub><b>🏠 Home</b>: profile, Mod Forge, Wardrobe, Shader Skies and the page bar</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/launcher-02-main-menu.jpg" width="100%" alt="Main menu"/><br><sub><b>🎮 Main menu</b>: Singleplayer, Multiplayer and Volt Settings</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/screenshots/launcher-03-options-menu.jpg" width="100%" alt="Options"/><br><sub><b>⚙️ Options</b>: video, controls, mods and Volt settings</sub></td>
-    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/screenshots/launcher-04-gameplay-touch-controls.jpg" width="100%" alt="Gameplay"/><br><sub><b>🕹️ Gameplay</b> with touch controls</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/launcher-03-options-menu.jpg" width="100%" alt="Options"/><br><sub><b>⚙️ Options</b>: video, controls, mods and Volt settings</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/launcher-04-gameplay-touch-controls.jpg" width="100%" alt="Gameplay"/><br><sub><b>🕹️ Gameplay</b> with touch controls</sub></td>
   </tr>
 </table>
 
 <details>
 <summary><b>🕰️ The old interface (before this edition)</b></summary>
 <br>
-<p align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/screenshots/launcher-05-old-interface.jpg" width="900" alt="Old VOLT Launcher UI"/></p>
+<p align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/launcher-05-old-interface.jpg" width="900" alt="Old VOLT Launcher UI"/></p>
 <p align="center"><i>Original interface with the 24-hour lock screen and Discord restriction.</i></p>
 </details>
 
@@ -73,15 +73,15 @@
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/screenshots/voice-chat-01-main-menu.jpg" width="100%" alt="Voice Chat main menu"/><br><sub><b>Main menu</b>: Settings, Group and quick buttons (captured before joining a server, so it says Not connected)</sub></td>
-    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/screenshots/voice-chat-02-settings.jpg" width="100%" alt="Voice Chat settings"/><br><sub><b>Settings</b>: microphone, sound, volumes, icon mode, corner and microphone permission</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/voice-chat-01-main-menu.jpg" width="100%" alt="Voice Chat main menu"/><br><sub><b>Main menu</b>: Settings, Group and quick buttons (captured before joining a server, so it says Not connected)</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/voice-chat-02-settings.jpg" width="100%" alt="Voice Chat settings"/><br><sub><b>Settings</b>: microphone, sound, volumes, icon mode, corner and microphone permission</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/screenshots/voice-chat-03-groups.jpg" width="100%" alt="Voice Chat groups"/><br><sub><b>Groups</b>: Create Group, Join Group and the list of groups on the server</sub></td>
-    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/screenshots/voice-chat-04-in-game-microphone-on.jpg" width="100%" alt="Microphone on"/><br><sub><b>In game</b>: green microphone icon = microphone on</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/voice-chat-03-groups.jpg" width="100%" alt="Voice Chat groups"/><br><sub><b>Groups</b>: Create Group, Join Group and the list of groups on the server</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/voice-chat-04-in-game-microphone-on.jpg" width="100%" alt="Microphone on"/><br><sub><b>In game</b>: green microphone icon = microphone on</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/screenshots/voice-chat-05-in-game-microphone-muted.jpg" width="100%" alt="Microphone muted"/><br><sub><b>In game</b>: red crossed microphone icon = microphone muted</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/voice-chat-05-in-game-microphone-muted.jpg" width="100%" alt="Microphone muted"/><br><sub><b>In game</b>: red crossed microphone icon = microphone muted</sub></td>
     <td></td>
   </tr>
 </table>
