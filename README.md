@@ -155,14 +155,6 @@ This project is not affiliated with or endorsed by Mojang or Microsoft. Minecraf
   <img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/volt-gameplay-preview.jpg" width="100%" alt="VOLT Gameplay Preview"/>
 </p>
 
+## About "Discord bypass"
 
-✅ FINAL NOTICE — TESTING COMPLETE
-
-21/21 TESTS PASSED — Fully tested and working launcher.
-
-- New UI successfully implemented
-- Discord bypass completed
-- Discord removed — no Discord joining required
-- All 21 tests passed successfully
-
-Status: TESTED • PASSED • WORKING
+"Discord bypass" does **not** mean that any Discord server, service or account system was bypassed or attacked. The original launcher required players to join a Discord server before they could continue. This edition **removes that requirement from the launcher** (the Discord buttons, the forced popups, Rich Presence and the webhook settings), so the app works without joining Discord.
