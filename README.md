@@ -19,6 +19,15 @@ Android ARM64 (<code>arm64-v8a</code>) · Minecraft Java 26.3 (Rust engine)</p>
 > [!IMPORTANT]
 > **Version 2.0 adds in-game voice chat, and it is experimental.** The voice client and the Paper server plugin are written and automatically tested on a computer, but they have **not been verified yet on a real phone or a real Paper server**. If voice does not work for you, see [If voice chat does not work](#if-voice-chat-does-not-work) first. Everything else in this edition is the stable launcher.
 
+## Status
+
+| Part | Public | What it means |
+|---|:---:|---|
+| **VOLT Launcher** | **Yes** | Ready to use. Play in the launcher and join other servers. Microsoft, Ely.by and Offline accounts are supported. |
+| **Voice Chat mod** (and the VoltVoice plugin) | **No** | Built and tested on a computer, but **not yet proven** to work on a phone or on a real server. When it is confirmed, this cell changes to **Yes**. |
+
+**Downloads** (see the [Releases page](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/releases)): the launcher APK and the VoltVoice plugin file.
+
 ## What is new in 2.0
 
 - **In-game voice chat** with proximity voice, password groups, a voice menu, a microphone badge on screen and mute icons over other players. Needs the VoltVoice plugin on the server ([details below](#voice-chat-experimental)).
@@ -80,7 +89,7 @@ If it still fails, open an issue with the status line shown in the voice menu.
 
 ### Server setup (Paper 26.3)
 
-1. Download the plugin from the [Voice Plugin workflow](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/actions/workflows/voice-plugin.yml) (artifact `VoltVoice-plugin`) and put `VoltVoice-1.0.0.jar` in `plugins/`.
+1. Download `VoltVoice-1.0.0.jar` from the [Releases page](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/releases) (or from the [Voice Plugin workflow](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/actions/workflows/voice-plugin.yml), artifact `VoltVoice-plugin`) and put it in `plugins/`.
 2. Start the server once, then edit `plugins/VoltVoice/config.yml`.
 3. Open the **UDP** port from `udp.port` (default `24454`) in your hosting panel or firewall. The normal Minecraft TCP port is not enough.
 4. Restart. The console prints `Voice listening on UDP ...`. In the launcher, enable **Voice Chat** under Mods and open the Voice Chat menu. "Connected" means it works.
@@ -132,9 +141,9 @@ More: [full guide (PDF)](https://github.com/exeHorizon423/volt-launcher-ui-bypas
 
 ## Download
 
-1. Open the **[Android APK workflow](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/actions/workflows/android-apk.yml)** in the Actions tab.
-2. Open the latest successful run and choose the artifact `Volt-Launcher-…-arm64-v8a`.
-3. Download the ZIP, extract it and install the APK.
+1. Open the **[Releases page](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/releases)** and download the launcher ZIP (`Volt-Launcher-…-arm64-v8a`). Extract it and install the APK.
+2. For voice chat on a Paper server, also download the plugin file `VoltVoice-….jar` from the same page and put it in the server's `plugins` folder.
+3. Newest test builds are also available from the [Android APK workflow](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/actions/workflows/android-apk.yml) (Actions tab, latest successful run, artifact `Volt-Launcher-…-arm64-v8a`).
 
 **Requirements:** Android 9 or newer on a 64-bit ARM device. The app downloads the game's files from Mojang's servers.
 
