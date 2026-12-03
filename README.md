@@ -1,15 +1,21 @@
 <p align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/volt/logo.png" alt="VOLT Launcher" width="560"></p>
 
-<h1 align="center">VOLT UI Bypass Edition 2.0</h1>
+<h1 align="center">⚡ VOLT UI Bypass Edition 2.0</h1>
 
-<p align="center"><b>A new violet block-world interface, no Discord requirement, and in-game voice chat.</b><br>
-Android ARM64 (<code>arm64-v8a</code>) · Minecraft Java 26.3 (Rust engine)</p>
+<p align="center"><b>A violet block-world launcher for Minecraft Java on Android, with built-in voice chat.</b></p>
 
 <p align="center">
-  <a href="https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/actions/workflows/android-apk.yml"><b>Download the APK</b></a> ·
-  <a href="#voice-chat-experimental">Voice Chat</a> ·
-  <a href="#screenshots">Screenshots</a> ·
-  <a href="#credits">Credits</a>
+  <img src="https://img.shields.io/badge/Android-ARM64-7c3aed?style=for-the-badge&logo=android&logoColor=white" alt="Android ARM64">
+  <img src="https://img.shields.io/badge/Minecraft%20Java-26.3-5b21b6?style=for-the-badge" alt="Minecraft Java 26.3">
+  <img src="https://img.shields.io/badge/Launcher-Public-16a34a?style=for-the-badge" alt="Launcher public">
+  <img src="https://img.shields.io/badge/Voice%20Chat-Experimental-f59e0b?style=for-the-badge" alt="Voice chat experimental">
+</p>
+
+<p align="center">
+  <a href="https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/releases"><b>⬇️ Download</b></a> ·
+  <a href="#-voice-chat-built-in-experimental">🎙️ Voice Chat</a> ·
+  <a href="#-screenshots">📸 Screenshots</a> ·
+  <a href="#-credits">🙌 Credits</a>
 </p>
 
 <p align="center">
@@ -17,84 +23,144 @@ Android ARM64 (<code>arm64-v8a</code>) · Minecraft Java 26.3 (Rust engine)</p>
 </p>
 
 > [!IMPORTANT]
-> **Version 2.0 adds in-game voice chat, and it is experimental.** The voice client and the Paper server plugin are written and automatically tested on a computer, but they have **not been verified yet on a real phone or a real Paper server**. If voice does not work for you, see [If voice chat does not work](#if-voice-chat-does-not-work) first. Everything else in this edition is the stable launcher.
+> 🧪 **Version 2.0 adds built-in voice chat, and it is experimental.** It is written and tested on a computer, but it has **not yet been proven on a real phone or a real Paper server**. If it does not work for you, see [Voice chat does not work?](#-voice-chat-does-not-work) first. The rest of the launcher is ready to use.
 
-## Status
+## 📊 Status
 
 | Part | Public | What it means |
 |---|:---:|---|
-| **VOLT Launcher** | **Yes** | Ready to use. Play in the launcher and join other servers. Microsoft, Ely.by and Offline accounts are supported. |
-| **Voice Chat mod** (and the VoltVoice plugin) | **No** | Built and tested on a computer, but **not yet proven** to work on a phone or on a real server. When it is confirmed, this cell changes to **Yes**. |
+| 🚀 **VOLT Launcher** | ✅ **Yes** | Ready to use. Play in the launcher and join other servers. Microsoft, Ely.by and Offline accounts are supported. |
+| 🎙️ **Voice Chat** (built-in client and the VoltVoice server plugin) | 🧪 **Not yet** | Built, but **not yet proven** to work on a phone or on a real server. When it is confirmed, this cell changes to ✅ **Yes**. |
 
-**Downloads** (see the [Releases page](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/releases)): the launcher APK and the VoltVoice plugin file.
+## ✨ What is new in 2.0
 
-## What is new in 2.0
+- 🎙️ **Built-in voice chat:** proximity voice, password groups, a voice menu, a microphone badge on screen and mute icons over other players. **Nothing extra to download on the phone.**
+- 🔑 **Persistent signing key:** new APKs install as normal updates, without uninstalling.
+- ⌨️ **Custom touch buttons:** add any keyboard key as an on-screen button from the Controls editor.
+- 🎮 **Java Edition default controls** for new profiles.
 
-- **In-game voice chat** with proximity voice, password groups, a voice menu, a microphone badge on screen and mute icons over other players. Needs the VoltVoice plugin on the server ([details below](#voice-chat-experimental)).
-- **Persistent signing key:** from this release on, new APKs install as normal updates, without uninstalling.
-- **Custom touch buttons:** add any keyboard key as an on-screen button from the Controls editor.
-- **Java Edition default controls** for new profiles.
+### 🕰️ From the earlier releases
 
-### From the earlier releases
+- 🌌 **New home screen:** a voxel night world with a rift gate, block-style buttons and a 3D player preview.
+- 🧭 **Hotbar navigation:** nine slots for moving between the launcher's pages.
+- 🎨 **New look:** dark surfaces with deep violet and electric purple accents.
+- 🚫 **Discord requirement removed:** buttons, forced popups, Rich Presence, webhook and related settings. See [About "Discord bypass"](#-about-discord-bypass).
+- 👤 **Accounts kept:** Microsoft, Ely.by and Offline (local).
 
-- **New home screen:** a voxel night world with a rift gate, block-style buttons and a 3D player preview.
-- **Hotbar navigation:** nine slots for moving between the launcher's pages.
-- **New look:** dark surfaces with deep violet and electric purple accents.
-- **Discord requirement removed:** buttons, forced popups, Rich Presence, webhook and related settings. See [About "Discord bypass"](#about-discord-bypass).
-- **Accounts kept:** Microsoft, Ely.by and Offline (local).
-
-## Screenshots
+## 📸 Screenshots
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/Screenshot_20261130-075250192.jpg" width="100%" alt="Home screen"/><br><sub><b>Home</b>: profile, Mod Forge, Wardrobe, Shader Skies and the page bar</sub></td>
-    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/volt-main-menu.jpg" width="100%" alt="Main menu"/><br><sub><b>Main menu</b>: Singleplayer, Multiplayer and Volt Settings</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/Screenshot_20261130-075250192.jpg" width="100%" alt="Home screen"/><br><sub><b>🏠 Home</b>: profile, Mod Forge, Wardrobe, Shader Skies and the page bar</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/volt-main-menu.jpg" width="100%" alt="Main menu"/><br><sub><b>🎮 Main menu</b>: Singleplayer, Multiplayer and Volt Settings</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/volt-settings-menu.jpg" width="100%" alt="Options"/><br><sub><b>Options</b>: video, controls, mods and Volt settings</sub></td>
-    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/volt-gameplay-preview.jpg" width="100%" alt="Gameplay"/><br><sub><b>Gameplay</b> with touch controls</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/volt-settings-menu.jpg" width="100%" alt="Options"/><br><sub><b>⚙️ Options</b>: video, controls, mods and Volt settings</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/volt-gameplay-preview.jpg" width="100%" alt="Gameplay"/><br><sub><b>🕹️ Gameplay</b> with touch controls</sub></td>
   </tr>
 </table>
 
 <details>
-<summary><b>The old interface (before this edition)</b></summary>
+<summary><b>🕰️ The old interface (before this edition)</b></summary>
 <br>
 <p align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/old%20ui.jpg" width="900" alt="Old VOLT Launcher UI"/></p>
 <p align="center"><i>Original interface with the 24-hour lock screen and Discord restriction.</i></p>
 </details>
 
-## Voice Chat (experimental)
+## ⬇️ Download and install
 
-In-game voice chat built into the launcher, with no separate app, plus a Paper plugin for the server.
+Get everything from the **[Releases page](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/releases)**.
 
-- **Proximity voice:** players hear each other by distance (default 48 blocks, set on the server).
-- **Groups:** create a group, join it with a password, leave it, see its members. Group members hear each other at any distance.
-- **Voice menu** in the launcher style: Settings and Group buttons, microphone and speaker toggles.
-- **On-screen microphone badge:** Always, only When talking, or Hidden, in any of the four screen corners.
-- **Player icons:** a red crossed microphone over muted players, a green microphone over players who are talking.
-- **Key binds:** *Main Menu* and *Mic Start Shortcut* (both show "Not bound" until you set them).
-- **Encrypted UDP:** ChaCha20-Poly1305, a separate key per player. Not end-to-end: the server relays and can decrypt audio.
+| File | For | Size |
+|---|---|---|
+| 📦 `Volt-Launcher-…-arm64-v8a.zip` | Your phone: the launcher | about 38 MB |
+| 🧩 `VoltVoice-….jar` | The Paper server owner: the voice plugin | under 100 KB |
 
-### If voice chat does not work
+### 📦 Why a ZIP and not a direct APK?
 
-Work through this list in order:
+The launcher is built by GitHub Actions, and GitHub always packages build results as a ZIP. The ZIP contains:
 
-1. **Microphone permission.** In the voice menu open *Settings* and press **Microphone Permission**, or go to Android Settings, Apps, the launcher, Permissions, Microphone, and allow it.
-2. **Voice Chat is on.** Mods, then Voice Chat, switched on. Join the server again after enabling it.
-3. **The server has the plugin.** The VoltVoice plugin must be installed on the Paper server.
-4. **The UDP port is open.** The voice menu says "Connecting..." forever when it is not. Open the UDP port from `udp.port` (default `24454`) in the hosting panel. TCP is not enough.
-5. **Your mic is not muted.** A red slash on the microphone means it is off.
+| File inside the ZIP | What it is |
+|---|---|
+| 📱 `…apk` | The launcher app itself. This is the only file you install. |
+| 🔐 `SHA256SUMS.txt` | A checksum so you can check that the APK was not damaged or changed. You can ignore it if you do not need it. |
 
-If it still fails, open an issue with the status line shown in the voice menu.
+**To install:** download the ZIP, **extract it** (a file manager or ZIP app), open the `.apk` and install it. You cannot install the ZIP directly. Allow "Install unknown apps" for your file manager or browser if Android asks.
 
-### Server setup (Paper 26.3)
+### ⚠️ Mobile data warning
 
-1. Download `VoltVoice-1.0.0.jar` from the [Releases page](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/releases) (or from the [Voice Plugin workflow](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/actions/workflows/voice-plugin.yml), artifact `VoltVoice-plugin`) and put it in `plugins/`.
-2. Start the server once, then edit `plugins/VoltVoice/config.yml`.
-3. Open the **UDP** port from `udp.port` (default `24454`) in your hosting panel or firewall. The normal Minecraft TCP port is not enough.
-4. Restart. The console prints `Voice listening on UDP ...`. In the launcher, enable **Voice Chat** under Mods and open the Voice Chat menu. "Connected" means it works.
+> **The APK is small (about 38 MB), but the first launch downloads the real Minecraft game, roughly 500 MB, from Mojang's servers.**
+> This can use up your mobile data. **Use Wi-Fi the first time**, and make sure you have free storage.
+> After that first download the game files stay on the phone, and updating the launcher does not download Minecraft again (as long as you update over the existing app).
 
-Default `config.yml` (the important part):
+**Requirements:** Android 9 or newer on a 64-bit ARM device.
+
+## 🎙️ Voice chat (built-in, experimental)
+
+Voice chat is **built into the launcher**: there is **no separate app or mod to download** on the phone. Only the **server** needs a small plugin (VoltVoice, for Paper 26.3).
+
+| Feature | |
+|---|---|
+| 📍 **Proximity voice** | Players hear each other by distance (default 48 blocks, set on the server). Louder when close, silent when far. |
+| 👥 **Groups** | Create a group, join it with a password, leave it, see its members. Group members hear each other at any distance. |
+| 🎛️ **Voice menu** | Settings and Group buttons, microphone and speaker toggles, in the launcher style. |
+| 🔴 **On-screen microphone badge** | Always, only when talking, or hidden. Put it in any of the four screen corners. |
+| 🔒 **Encrypted** | ChaCha20-Poly1305, a separate key per player. Not end-to-end: the server relays the audio and could decrypt it. |
+| ⌨️ **Key binds** | *Main Menu* and *Mic Start Shortcut*. Both show "Not bound" until you set them. |
+
+### 🏷️ Icons
+
+| Icon | Meaning |
+|---|---|
+| 🎤 green microphone over a player | That player is talking |
+| 🔇 red crossed-out microphone over a player | That player is muted |
+| 🎤 badge on your own screen | Your microphone state (red slash = off) |
+
+### 👥 Example: talk to your friends in a group
+
+1. Open the **Voice Chat menu** (the *Main Menu* key you bound, or the Voice Chat entry in the options).
+2. Press **Group**.
+3. Type a group name, for example `Red Team`. Press **Password**, type `1234`, then press **Create Group**. 🎉
+4. Your friend opens **Group**, taps `Red Team` in the list (press **Refresh** if it is missing), types the password `1234` and presses **Join Group**.
+5. You now hear each other at any distance. Press **Leave Group** to go back to nearby voice.
+
+## 🖥️ Server setup (Paper 26.3)
+
+1. 🧩 Download `VoltVoice-….jar` from the [Releases page](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/releases) and put it in the server's `plugins` folder.
+2. ▶️ Start the server once. `plugins/VoltVoice/config.yml` is created. Edit it (see below).
+3. 🌐 **Open the UDP port** (default `24454`) in your hosting panel and in the firewall.
+4. 🔁 Restart. The console shows `Voice listening on UDP ...`.
+5. 📱 In the launcher turn on **Voice Chat** under Mods, join the server and open the Voice Chat menu. **"Connected"** means it works.
+
+### 🔌 UDP port vs TCP port
+
+| | TCP port | UDP port |
+|---|---|---|
+| Used for | Joining the server, chat, the game itself | Voice only |
+| Default here | `25565` (your normal Minecraft port) | `24454` (the voice port) |
+| Why | Reliable: nothing is lost, but slower | Fast, ideal for live voice: a lost packet is simply skipped |
+| Open it in the panel | Already open (players can join) | **You must open this one too, as UDP** |
+
+Opening `25565` is **not enough**. The voice port is a separate **UDP** port. If it is closed, the voice menu stays on "Connecting...".
+
+### 🧱 Firewall examples
+
+Replace `24454` with your `udp.port`. Many hosting panels have a "Network" or "Allocations" page where you add a **UDP** port instead.
+
+```bash
+# Ubuntu / Debian (ufw)
+sudo ufw allow 24454/udp
+
+# CentOS / Rocky / Fedora (firewalld)
+sudo firewall-cmd --permanent --add-port=24454/udp && sudo firewall-cmd --reload
+
+# iptables
+sudo iptables -A INPUT -p udp --dport 24454 -j ACCEPT
+```
+
+Cloud providers (AWS, Oracle, Google, Azure) also need a **UDP rule in their security group or network firewall**, in addition to the one on the machine. Home routers need a **UDP port forward** to the server.
+
+### ⚙️ Default `config.yml` (the important part)
 
 ```yaml
 server:
@@ -103,7 +169,7 @@ server:
   port: 25565                # your normal Minecraft TCP port (information only)
 
 udp:
-  port: 24454                # PUBLIC UDP port players connect to. Open this in your host panel
+  port: 24454                # PUBLIC UDP port players connect to. Open this one in your host panel
   bind-address: "0.0.0.0"    # leave as is
   local-port: 0              # port really listened on; 0 = same as udp.port (differs only behind port mapping)
 
@@ -119,7 +185,7 @@ groups:
   max-name-length: 32
 ```
 
-Example for a host that maps public UDP port `30123` to the plugin's port `24454`:
+Example for a host that maps the public UDP port `30123` to the plugin's port `24454`:
 
 ```yaml
 server:
@@ -133,31 +199,35 @@ voice:
   group-also-proximity: true
 ```
 
-Commands: `/voltvoice status` and `/voltvoice reload` (permission `voltvoice.admin`, default operators).
+🛠️ Commands: `/voltvoice status` and `/voltvoice reload` (permission `voltvoice.admin`, default operators).
+📚 More: [full guide (PDF)](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/blob/arena/voice-chat-menu/docs/VOLT-Voice-Chat-Guide.pdf) · [plugin README](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/tree/arena/voice-chat-menu/voice-plugin) · [protocol](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/blob/arena/voice-chat-menu/docs/voice-protocol.md).
 
-More: [full guide (PDF)](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/blob/arena/voice-chat-menu/docs/VOLT-Voice-Chat-Guide.pdf), [plugin README](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/tree/arena/voice-chat-menu/voice-plugin), [protocol](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/blob/arena/voice-chat-menu/docs/voice-protocol.md).
+### 🧪 Honest status
 
-**Status:** the encryption and the connection were tested on a computer against a simulated server, and the plugin has 41 automated tests. Not yet verified with a real phone microphone or a real Paper server.
+The encryption and the connection were tested on a computer against a simulated server, and the plugin has 41 automated tests. It has **not yet been verified with a real phone microphone or a real Paper server**, so expect the first real use to turn up problems.
 
-## Download
+## 🛟 Voice chat does not work?
 
-1. Open the **[Releases page](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/releases)** and download the launcher ZIP (`Volt-Launcher-…-arm64-v8a`). Extract it and install the APK.
-2. For voice chat on a Paper server, also download the plugin file `VoltVoice-….jar` from the same page and put it in the server's `plugins` folder.
-3. Newest test builds are also available from the [Android APK workflow](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/actions/workflows/android-apk.yml) (Actions tab, latest successful run, artifact `Volt-Launcher-…-arm64-v8a`).
+Go through this list in order:
 
-**Requirements:** Android 9 or newer on a 64-bit ARM device. The app downloads the game's files from Mojang's servers.
+1. 🎤 **Microphone permission.** In the voice menu open *Settings* and press **Microphone Permission**, or go to Android Settings, Apps, the launcher, Permissions, Microphone, and allow it.
+2. 🔛 **Voice Chat is on.** Mods, then Voice Chat, switched on. Join the server again after enabling it.
+3. 🧩 **The plugin is on the server** (Paper 26.3).
+4. 🌐 **The UDP port is open.** "Connecting..." forever almost always means the UDP port is closed. Check the hosting panel and the firewall. TCP is not enough.
+5. 🔇 **Your mic is not muted.** A red slash on the microphone means it is off.
 
-## Current limits
+Still stuck? Open an issue and include the status line shown in the voice menu.
 
-- **Voice chat is experimental** and not yet verified on a physical phone or a real server (see [Voice Chat](#voice-chat-experimental)).
-- This is a **test build** (`fast` profile, app id `ae.net.Voltlauncher.debug`). It installs beside the stable app.
-- The extra registry mods that the original release builds bundle are **not included**, because their source was unavailable.
-- It has not yet been verified on a physical phone.
-- The in-app updater and project links point to `exeHorizon423/Volt-launcher`, not to this repository.
+## 🚧 Current limits
 
-## Build
+- 🧪 **Voice chat is experimental** and not yet verified on a physical phone or a real server.
+- 🧱 This is a **test build** (`fast` profile, app id `ae.net.Voltlauncher.debug`). It installs beside the stable app.
+- 📦 The extra registry mods that the original release builds bundle are **not included**, because their source was unavailable.
+- 🔗 The in-app updater and project links point to `exeHorizon423/Volt-launcher`, not to this repository.
 
-Run the **Android APK** workflow from the Actions tab with:
+## 🔧 Build
+
+Run the **[Android APK workflow](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/actions/workflows/android-apk.yml)** from the Actions tab with:
 
 | Input | Value |
 |---|---|
@@ -165,8 +235,10 @@ Run the **Android APK** workflow from the Actions tab with:
 | `profile` | `fast` |
 | `publish` | `On` |
 
-<a id="credits"></a>
-## Credits
+The voice plugin is built by the **[Voice Plugin workflow](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/actions/workflows/voice-plugin.yml)** (artifact `VoltVoice-plugin`).
+
+<a id="-credits"></a>
+## 🙌 Credits
 
 The engine and the original Android launcher are **not** our work. Full credit goes to:
 
@@ -175,15 +247,15 @@ The engine and the original Android launcher are **not** our work. Full credit g
 | Horizon engine (Minecraft Java rewritten in Rust) | [Ludovic Marie](https://github.com/ludovic111) and the Horizon contributors |
 | Original Volt Launcher (Android app and APK) | [entitybrian](https://github.com/entitybrian69-bit) · [original repository](https://github.com/entitybrian69-bit/Volt-launcher) |
 
-### Main developer of the Bypass UI Edition
+### 👨‍💻 Main developer of the Bypass UI Edition
 
 **[exeHorizon423](https://github.com/exeHorizon423)**: the new interface, Discord removal and this edition.
 
-## About "Discord bypass"
+## 💬 About "Discord bypass"
 
 "Discord bypass" does **not** mean that any Discord server, service or account system was bypassed or attacked. The original launcher required players to join a Discord server before they could continue. This edition **removes that requirement from the launcher** (the Discord buttons, the forced popups, Rich Presence and the webhook settings), so the app works without joining Discord.
 
-## License
+## 📄 License
 
 The Bypass UI Edition changes are licensed under the [Apache License 2.0](LICENSE).
 
