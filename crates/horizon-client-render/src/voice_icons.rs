@@ -1,6 +1,7 @@
-//! Pixel-art voice chat icons (microphone, speaker, eye) drawn with plain
-//! rectangles, so the menu and the in-game HUD badge look the same and need
-//! no texture. All icons fit a 16 x 16 box; `scale` stretches it.
+//! Pixel-art voice chat icons (microphone, speaker, eye, plug, group) drawn
+//! from small 16 x 16 bitmaps with plain rectangles, so the menu and the
+//! in-game indicators look the same and need no texture. The artwork is
+//! our own: a lilac / mint / coral palette on translucent plates.
 
 use crate::hud::{HudAtlas, HudBatch, rgba};
 
@@ -9,17 +10,124 @@ pub enum VoiceIcon {
     Mic,
     Speaker,
     Eye,
+    /// "Not connected" / "voice chat not installed".
+    Plug,
+    Group,
 }
 
-pub const RED: u32 = 0xFF4B4BE6; // rgba(230, 75, 75)
-pub const LIGHT: u32 = 0xFFF2F2F2;
-pub const GREEN: u32 = 0xFF6EDC5A; // rgba(90, 220, 110)
+/// Muted, disabled: coral red.
+pub const RED: u32 = 0xFF6363FF; // rgba(255, 99, 99)
+/// The idle icon colour: soft lilac.
+pub const LIGHT: u32 = 0xFFFDB5C4; // rgba(196, 181, 253)
+/// Talking: mint.
+pub const GREEN: u32 = 0xFFD4EA5E; // rgba(94, 234, 212)
 
-fn px(batch: &mut HudBatch, atlas: &HudAtlas, ox: f32, oy: f32, s: f32, r: [f32; 4], c: u32) {
-    batch.fill(atlas, ox + r[0] * s, oy + r[1] * s, r[2] * s, r[3] * s, c);
+const MIC: [&str; 16] = [
+    "......####......",
+    ".....######.....",
+    ".....######.....",
+    ".....######.....",
+    ".....######.....",
+    ".....######.....",
+    "..#..######..#..",
+    "..#..######..#..",
+    "..##.######.##..",
+    "...##.####.##...",
+    "....########....",
+    "......####......",
+    ".......##.......",
+    ".......##.......",
+    ".....######.....",
+    "................",
+];
+
+const SPEAKER: [&str; 16] = [
+    "................",
+    "................",
+    ".......#........",
+    "......##...#....",
+    ".....###....#...",
+    ".#####.#..#..#..",
+    ".#####.#...#.#..",
+    ".#####.#...#.#..",
+    ".#####.#..#..#..",
+    ".....###....#...",
+    "......##...#....",
+    ".......#........",
+    "................",
+    "................",
+    "................",
+    "................",
+];
+
+const EYE: [&str; 16] = [
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "....########....",
+    "..##........##..",
+    ".#....####....#.",
+    "#....######....#",
+    ".#....####....#.",
+    "..##........##..",
+    "....########....",
+    "................",
+    "................",
+    "................",
+    "................",
+];
+
+const PLUG: [&str; 16] = [
+    "................",
+    "................",
+    "....##....##....",
+    "....##....##....",
+    "....##....##....",
+    "..############..",
+    "..############..",
+    "..############..",
+    "...##########...",
+    "....########....",
+    ".....######.....",
+    "......####......",
+    "......####......",
+    ".......##.......",
+    ".......##.......",
+    "................",
+];
+
+const GROUP: [&str; 16] = [
+    "................",
+    "....####........",
+    "...######..###..",
+    "...######.#####.",
+    "...######.#####.",
+    "....####...###..",
+    "..########.####.",
+    ".##########.####",
+    ".##########.....",
+    ".##########.....",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+];
+
+fn bitmap(icon: VoiceIcon) -> &'static [&'static str; 16] {
+    match icon {
+        VoiceIcon::Mic => &MIC,
+        VoiceIcon::Speaker => &SPEAKER,
+        VoiceIcon::Eye => &EYE,
+        VoiceIcon::Plug => &PLUG,
+        VoiceIcon::Group => &GROUP,
+    }
 }
 
-/// Draws `icon` with its top-left at `(x, y)`. `off` adds the red slash
+/// Draws `icon` with its top-left at `(x, y)`. `off` adds the coral slash
 /// ("muted" / "disabled"). `color` is the icon's own colour.
 pub fn draw(
     batch: &mut HudBatch,
@@ -32,44 +140,59 @@ pub fn draw(
     off: bool,
 ) {
     let s = scale;
-    match icon {
-        VoiceIcon::Mic => {
-            px(batch, atlas, x, y, s, [5.0, 1.0, 6.0, 8.0], color);
-            px(batch, atlas, x, y, s, [4.0, 3.0, 1.0, 5.0], color);
-            px(batch, atlas, x, y, s, [11.0, 3.0, 1.0, 5.0], color);
-            px(batch, atlas, x, y, s, [3.0, 7.0, 1.0, 3.0], color);
-            px(batch, atlas, x, y, s, [12.0, 7.0, 1.0, 3.0], color);
-            px(batch, atlas, x, y, s, [4.0, 10.0, 8.0, 1.0], color);
-            px(batch, atlas, x, y, s, [7.0, 11.0, 2.0, 3.0], color);
-            px(batch, atlas, x, y, s, [4.0, 14.0, 8.0, 1.0], color);
-        }
-        VoiceIcon::Speaker => {
-            px(batch, atlas, x, y, s, [2.0, 6.0, 3.0, 4.0], color);
-            px(batch, atlas, x, y, s, [5.0, 5.0, 2.0, 6.0], color);
-            px(batch, atlas, x, y, s, [7.0, 3.0, 2.0, 10.0], color);
-            px(batch, atlas, x, y, s, [11.0, 6.0, 1.0, 4.0], color);
-            px(batch, atlas, x, y, s, [13.0, 4.0, 1.0, 8.0], color);
-        }
-        VoiceIcon::Eye => {
-            px(batch, atlas, x, y, s, [3.0, 5.0, 10.0, 1.0], color);
-            px(batch, atlas, x, y, s, [1.0, 6.0, 2.0, 4.0], color);
-            px(batch, atlas, x, y, s, [13.0, 6.0, 2.0, 4.0], color);
-            px(batch, atlas, x, y, s, [3.0, 10.0, 10.0, 1.0], color);
-            px(batch, atlas, x, y, s, [6.0, 6.0, 4.0, 4.0], color);
+    for (row, line) in bitmap(icon).iter().enumerate() {
+        let mut col = 0;
+        let bytes = line.as_bytes();
+        while col < 16 {
+            if bytes[col] == b'#' {
+                let start = col;
+                while col < 16 && bytes[col] == b'#' {
+                    col += 1;
+                }
+                batch.fill(
+                    atlas,
+                    x + start as f32 * s,
+                    y + row as f32 * s,
+                    (col - start) as f32 * s,
+                    s,
+                    color,
+                );
+            } else {
+                col += 1;
+            }
         }
     }
     if off {
-        // A red diagonal from the top right to the bottom left.
+        // A coral diagonal from the top right to the bottom left, over a
+        // dark edge so it reads on any background.
+        let shade = rgba(0, 0, 0, 170);
         for i in 0..14 {
             let d = i as f32;
-            px(batch, atlas, x, y, s, [14.0 - d, 1.0 + d, 2.0, 2.0], RED);
+            batch.fill(
+                atlas,
+                x + (15.0 - d) * s,
+                y + (1.0 + d) * s,
+                2.0 * s,
+                2.0 * s,
+                shade,
+            );
+        }
+        for i in 0..14 {
+            let d = i as f32;
+            batch.fill(
+                atlas,
+                x + (14.0 - d) * s,
+                y + (1.0 + d) * s,
+                2.0 * s,
+                2.0 * s,
+                RED,
+            );
         }
     }
 }
 
-/// The in-game badge: a dark rounded plate with the microphone. Muted (or
-/// voice off) shows the red slash. Returns its size so the caller can
-/// reserve room in a screen corner.
+/// The in-game badge: a translucent plate with the microphone. Muted (or
+/// voice off) shows the coral slash; talking glows mint.
 pub const BADGE: f32 = 20.0;
 
 pub fn draw_badge(
@@ -80,13 +203,13 @@ pub fn draw_badge(
     muted: bool,
     talking: bool,
 ) {
-    batch.fill(atlas, x, y, BADGE, BADGE, rgba(12, 12, 18, 170));
+    batch.fill(atlas, x, y, BADGE, BADGE, rgba(10, 10, 16, 120));
     let edge = if muted {
         RED
     } else if talking {
         GREEN
     } else {
-        rgba(255, 255, 255, 60)
+        rgba(196, 181, 253, 90)
     };
     batch.fill(atlas, x, y, BADGE, 1.0, edge);
     batch.fill(atlas, x, y + BADGE - 1.0, BADGE, 1.0, edge);
@@ -103,4 +226,27 @@ pub fn draw_badge(
         col,
         muted,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_bitmap_is_16_by_16() {
+        for icon in [
+            VoiceIcon::Mic,
+            VoiceIcon::Speaker,
+            VoiceIcon::Eye,
+            VoiceIcon::Plug,
+            VoiceIcon::Group,
+        ] {
+            let map = bitmap(icon);
+            for line in map {
+                assert_eq!(line.len(), 16, "{icon:?}: {line}");
+                assert!(line.bytes().all(|b| b == b'#' || b == b'.'));
+            }
+            assert!(map.iter().any(|l| l.contains('#')));
+        }
+    }
 }

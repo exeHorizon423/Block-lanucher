@@ -1927,6 +1927,8 @@ pub struct OptionsUi {
     /// Group page: 0 = the chooser, 1 = Create form, 2 = Join form.
     voice_form: u8,
     voice_hint: String,
+    /// The compact floating voice panel `[x, y, w, h]`, set by `layout`.
+    voice_panel: [f32; 4],
     /// Active world context `(scope, dimension, [x, y, z])` for the Waypoints page.
     pub waypoint_context: Option<(String, String, [i32; 3])>,
     /// Packs: the packs found and the selection the screen opens with.
@@ -1996,6 +1998,7 @@ impl Default for OptionsUi {
             voice_editing_pw: false,
             voice_form: 0,
             voice_hint: String::new(),
+            voice_panel: [0.0; 4],
             waypoint_context: None,
             pack_infos: Vec::new(),
             pack_selection: Vec::new(),
@@ -2836,7 +2839,7 @@ impl OptionsUi {
                         button(
                             0.0,
                             0.0,
-                            110.0,
+                            140.0,
                             Text::literal(format!("Icon: {}", v.hud_corner.label())),
                             Act::VoiceHudCorner,
                         ),
@@ -2850,16 +2853,28 @@ impl OptionsUi {
                 let mut rows = Vec::new();
                 if let Some(g) = &view.group {
                     rows.push(Row::Note(format!(
-                        "In group: {} ({} players)",
+                        "{} ({} players)",
                         g.name,
                         g.members.len()
                     )));
-                    for (_, member) in g.members.iter().take(12) {
+                    for (_, member) in g.members.iter().take(6) {
                         rows.push(Row::Note(member.clone()));
                     }
-                    rows.push(Row::Buttons(
-                        btn("Leave Group", Act::VoiceLeave),
-                        Some(btn("Refresh", Act::VoiceRefresh)),
+                    if g.members.len() > 6 {
+                        rows.push(Row::Note(format!("+{} more", g.members.len() - 6)));
+                    }
+                    let tiny = |act: Act| button(0.0, 0.0, 24.0, Text::literal(""), act);
+                    rows.push(Row::Four(
+                        tiny(Act::VoiceMic),
+                        tiny(Act::VoiceSound),
+                        tiny(Act::VoiceHudIcon),
+                        button(
+                            0.0,
+                            0.0,
+                            140.0,
+                            Text::literal("Leave Group"),
+                            Act::VoiceLeave,
+                        ),
                     ));
                 } else if self.voice_form != 0 {
                     let create = self.voice_form == 1;
@@ -2877,9 +2892,9 @@ impl OptionsUi {
                     let masked = "*".repeat(pw_now.chars().count());
                     rows.push(Row::Note(
                         if create {
-                            "Create a group: name it, add a password if you like"
+                            "Create a group"
                         } else {
-                            "Join a group: type its name and password"
+                            "Join a group"
                         }
                         .to_owned(),
                     ));
@@ -2914,7 +2929,7 @@ impl OptionsUi {
                         btn("Create Group", Act::VoiceOpen(1)),
                         Some(btn("Join Group", Act::VoiceOpen(2))),
                     ));
-                    rows.push(Row::Note("Groups on this server (tap to join):".to_owned()));
+                    rows.push(Row::Note("Groups on this server".to_owned()));
                     for (i, g) in view.groups.iter().enumerate().take(8) {
                         let lock = if g.has_password { " [password]" } else { "" };
                         rows.push(Row::Buttons(
@@ -4438,15 +4453,22 @@ impl OptionsUi {
                 }
             }
         }
+        let voice_page = matches!(
+            page,
+            Page::VoiceMenu | Page::VoiceOptions | Page::VoiceGroup
+        );
+        if voice_page {
+            self.compact_voice_layout(&mut out, w, h, top);
+        }
         if page == Page::VoiceGroup && self.voice_form != 0 {
             let want = Act::VoiceField(self.voice_editing_pw);
             if let Some(wd) = out
                 .iter()
                 .find(|wd| matches!(&wd.kind, WKind::Button { act, .. } if *act == want))
             {
-                self.waypoint_name.x = wd.x + 70.0;
+                self.waypoint_name.x = wd.x + 58.0;
                 self.waypoint_name.y = wd.y + 2.0;
-                self.waypoint_name.width = wd.w - 74.0;
+                self.waypoint_name.width = wd.w - 62.0;
                 self.waypoint_name.height = 16.0;
             }
         }
@@ -4459,7 +4481,44 @@ impl OptionsUi {
                 widget.y += previous_scroll - self.scroll;
             }
         }
+        if voice_page {
+            // The compact panel never scrolls: everything is clickable.
+            for widget in &mut out {
+                widget.list = false;
+            }
+            return (out, 0.0, h, 0.0);
+        }
         (out, top, bottom, content)
+    }
+    /// Squeezes a voice page into a small floating panel: narrower buttons,
+    /// tighter rows, the title and "Done" inside the panel, centred on the
+    /// screen. The click targets are the same widgets, only moved.
+    fn compact_voice_layout(&mut self, out: &mut Vec<Widget>, w: f32, h: f32, top: f32) {
+        const K: f32 = 0.8;
+        const TITLE: f32 = 22.0;
+        let cx = (w / 2.0).floor();
+        // The panel draws its own title.
+        out.retain(|wd| !matches!(&wd.kind, WKind::Text { color, .. } if *color == u32::MAX));
+        out.retain(|wd| !matches!(&wd.kind, WKind::Button { act: Act::Done, .. }));
+        let base = top + 2.0;
+        let mut bottom = TITLE;
+        for wd in out.iter_mut() {
+            if !matches!(wd.kind, WKind::Text { .. }) {
+                wd.x = (cx + (wd.x - cx) * K).floor();
+                wd.w = (wd.w * K).floor();
+            }
+            wd.y = (TITLE + (wd.y - base) * 22.0 / 25.0).floor();
+            bottom = bottom.max(wd.y + wd.h);
+        }
+        let done_y = bottom + 6.0;
+        out.push(button(cx - 48.0, done_y, 96.0, tr("gui.done"), Act::Done));
+        let total = done_y + 20.0 + 8.0;
+        let dy = ((h - total) / 2.0).floor().max(2.0);
+        for wd in out.iter_mut() {
+            wd.y += dy;
+        }
+        let pw = (310.0 * K + 20.0).floor();
+        self.voice_panel = [cx - (pw / 2.0).floor(), dy, pw, total];
     }
     fn clamp_scroll(&mut self, top: f32, bottom: f32, content: f32) {
         let max = (content - (bottom - top)).max(0.0);
@@ -4976,32 +5035,57 @@ impl OptionsUi {
         let (w, h) = (batch.width, batch.height);
         let (widgets, top, bottom, _) = self.layout(s, w, h);
         let in_world = self.in_world;
-        // A plain, opaque black look: no see-through panels, so the text
-        // stays easy to read over any world.
-        let black = crate::hud::rgba(0, 0, 0, 255);
-        let card = crate::hud::rgba(14, 14, 18, 255);
-        let btn_fill = crate::hud::rgba(30, 30, 36, 255);
-        let btn_hover = crate::hud::rgba(52, 52, 62, 255);
-        let btn_edge = crate::hud::rgba(70, 70, 82, 255);
-        let note_col = crate::hud::rgba(200, 200, 210, 255);
-        let _ = in_world;
-        style::fill(batch, atlas, [0.0, 0.0, w, h], black);
-        let px = (w / 2.0 - 168.0).floor();
-        style::fill(batch, atlas, [px, 6.0, 336.0, (h - 36.0).max(0.0)], card);
-        style::ring(
+        // A small translucent floating panel. Nothing is dimmed or painted
+        // over the world, so the game stays visible behind the menu.
+        let ink = crate::hud::rgba(8, 8, 14, 150);
+        let btn_fill = crate::hud::rgba(24, 22, 36, 150);
+        let btn_hover = crate::hud::rgba(76, 62, 128, 200);
+        let btn_edge = crate::hud::rgba(167, 139, 250, 110);
+        let note_col = crate::hud::rgba(222, 214, 245, 255);
+        if !in_world {
+            ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);
+        }
+        let panel = self.voice_panel;
+        style::fill(batch, atlas, panel, ink);
+        style::ring(batch, atlas, panel, btn_edge);
+        style::fill(
             batch,
             atlas,
-            [px, 6.0, 336.0, (h - 36.0).max(0.0)],
-            btn_edge,
+            [panel[0], panel[1], panel[2], 2.0],
+            style::ACCENT,
         );
-        style::fill(batch, atlas, [px, 6.0, 336.0, 2.0], style::ACCENT);
         let title = Text::literal(match self.page() {
-            Page::VoiceOptions => "VOICE CHAT SETTINGS",
-            Page::VoiceGroup => "VOICE CHAT GROUPS",
-            _ => "VOICE CHAT",
+            Page::VoiceOptions => "Settings",
+            Page::VoiceGroup => match (self.voice_view.group.is_some(), self.voice_form) {
+                (false, 1) => "Create Group",
+                (false, 2) => "Join Group",
+                _ => "Group",
+            },
+            _ => "Voice Chat",
         });
         let tw = atlas.font.width_text(&title);
-        batch.text_styled(atlas, &title, (w - tw) / 2.0, 14.0, style::WHITE, true);
+        batch.text_styled(
+            atlas,
+            &title,
+            (w - tw) / 2.0,
+            panel[1] + 8.0,
+            style::WHITE,
+            true,
+        );
+        // Connection state, top right of the panel: a coral plug when the
+        // voice link is down.
+        if self.page() == Page::VoiceMenu && !self.voice_view.status.starts_with("Connected") {
+            voice_icons::draw(
+                batch,
+                atlas,
+                VoiceIcon::Plug,
+                panel[0] + panel[2] - 20.0,
+                panel[1] + 5.0,
+                1.0,
+                voice_icons::RED,
+                false,
+            );
+        }
         let v = &s.extras.voice;
         for wd in &widgets {
             if wd.list && (wd.y < top || wd.y + wd.h > bottom) {
@@ -5019,7 +5103,7 @@ impl OptionsUi {
                         // A form field: a label on the left, the typed text
                         // (or the live edit box for the field being edited).
                         let editing = *pw == self.voice_editing_pw;
-                        style::fill(batch, atlas, rect, black);
+                        style::fill(batch, atlas, rect, ink);
                         style::ring(
                             batch,
                             atlas,
@@ -5028,7 +5112,7 @@ impl OptionsUi {
                         );
                         let name = Text::literal(if *pw { "Password" } else { "Name" });
                         let fy = wd.y + ((wd.h - 8.0) / 2.0).floor();
-                        batch.text_styled(atlas, &name, wd.x + 6.0, fy, note_col, true);
+                        batch.text_styled(atlas, &name, wd.x + 5.0, fy, note_col, true);
                         if !editing {
                             let mut shown = label.plain();
                             if let Some(i) = shown.find(": ") {
@@ -5037,7 +5121,7 @@ impl OptionsUi {
                             batch.text_styled(
                                 atlas,
                                 &Text::literal(shown),
-                                wd.x + 76.0,
+                                wd.x + 62.0,
                                 fy,
                                 style::WHITE,
                                 true,
@@ -5718,7 +5802,6 @@ impl OptionsUi {
                             self.waypoint_name.focused = true;
                         }
                         Act::VoiceOpen(mode) => {
-                            let mode = mode;
                             if self.voice_editing_pw {
                                 self.voice_group_pw = self.waypoint_name.value.clone();
                             } else {
@@ -6756,6 +6839,48 @@ mod tests {
         let join = acts(&mut ui);
         assert!(join.contains(&Act::VoiceJoin));
         assert!(!join.contains(&Act::VoiceCreate));
+    }
+
+    #[test]
+    fn voice_pages_are_a_small_panel_with_every_widget_inside() {
+        let s = Settings::default();
+        for (w, h) in [(506.0_f32, 240.0_f32), (400.0, 225.0), (320.0, 180.0)] {
+            for (page, form) in [
+                (Page::VoiceMenu, 0),
+                (Page::VoiceOptions, 0),
+                (Page::VoiceGroup, 0),
+                (Page::VoiceGroup, 1),
+                (Page::VoiceGroup, 2),
+            ] {
+                let mut ui = OptionsUi::default();
+                ui.show(page);
+                ui.voice_form = form;
+                let widgets = ui.layout(&s, w, h).0;
+                let [px, py, pw, ph] = ui.voice_panel;
+                assert!(pw <= w, "{page:?} {form}: panel {pw} wider than {w}");
+                if w >= 400.0 {
+                    assert!(
+                        pw < w * 0.7,
+                        "{page:?} {form}: panel {pw} of {w} is not compact"
+                    );
+                }
+                assert!(
+                    py >= 0.0 && py + ph <= h,
+                    "{page:?} {form}: panel leaves the screen"
+                );
+                for wd in widgets {
+                    if matches!(wd.kind, WKind::Button { .. }) {
+                        assert!(
+                            wd.x >= px
+                                && wd.x + wd.w <= px + pw
+                                && wd.y >= py
+                                && wd.y + wd.h <= py + ph,
+                            "{page:?} {form}: a button sticks out of the panel"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]
