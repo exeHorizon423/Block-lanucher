@@ -69,7 +69,22 @@
 <p align="center"><i>Original interface with the 24-hour lock screen and Discord restriction.</i></p>
 </details>
 
-### 🎙️ Voice chat on a real phone
+### 🎙️ New voice chat design (preview illustrations)
+
+> ℹ️ These four pictures are **preview illustrations** drawn from the launcher's real icon bitmaps to show the new black-and-white design. They are **not phone screenshots**. The build with this design is in the latest test APK.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/previews/voice-ui-01-main-menu.png" width="100%" alt="New voice menu"/><br><sub><b>Menu</b>: small translucent black panel, white icons, Customize Position button</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/previews/voice-ui-02-group.png" width="100%" alt="Group with player heads"/><br><sub><b>Group</b>: members with their heads, icon bar, Leave Group</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/previews/voice-ui-03-customize-position.png" width="100%" alt="Customize Position"/><br><sub><b>Customize Position</b>: drag the heads and the mic badge anywhere; microphone on and muted look different</sub></td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/exeHorizon423/volt-launcher-ui-bypass-edition/main/docs/previews/voice-ui-04-name-tag-icons.png" width="100%" alt="Name tag icons"/><br><sub><b>Name tags</b>: speaker icon while someone talks, crossed microphone when muted</sub></td>
+  </tr>
+</table>
+
+### 🎙️ Voice chat on a real phone (previous design)
 
 <table>
   <tr>
