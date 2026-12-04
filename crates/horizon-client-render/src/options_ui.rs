@@ -1666,6 +1666,8 @@ pub enum Page {
     VoiceOptions,
     /// Voice Chat > Group.
     VoiceGroup,
+    /// Voice Chat first-time setup guide.
+    VoiceSetup,
     /// Voice Chat > Customize Position: drag the heads and the mic badge.
     VoiceCustomize,
     VoltChat,
@@ -1721,6 +1723,21 @@ enum Act {
     VoiceRefresh,
     /// Customize Position: put the heads and the badge back.
     VoiceResetPos,
+    /// Group page: open the n-th member's own volume / mute controls.
+    VoicePlayer(usize),
+    VoicePeerVolume,
+    VoicePeerMute,
+    /// Back from one member's controls to the member list.
+    VoicePeerBack,
+    /// Setup guide: go to a step (0 welcome .. 4 finish).
+    VoiceSetupStep(u8),
+    /// Setup guide: choose Push to Talk (true) or Voice Activation (false).
+    VoiceSetupMethod(bool),
+    VoiceSetupThreshold,
+    /// Setup guide: mark it done and leave (Finish and Skip).
+    VoiceSetupFinish,
+    /// Voice settings: run the setup guide again.
+    VoiceSetupOpen,
     /// Group page: copy the n-th listed group's name into the field.
     VoiceFill(usize),
     /// Turn one of the built-in Volt engine mods on or off
@@ -1933,6 +1950,13 @@ pub struct OptionsUi {
     /// Customize Position: what the pointer holds (0 nothing, 1 the group
     /// heads, 2 the mic badge) and where inside it the pointer grabbed.
     voice_drag: u8,
+    /// Customize Position: the element picked by a tap (0 none, 1 heads,
+    /// 2 badge); the next tap or drag puts it down.
+    voice_sel: u8,
+    /// Setup guide step.
+    voice_setup: u8,
+    /// Group page: the member whose volume / mute controls are open.
+    voice_target: Option<(u128, String)>,
     voice_drag_at: (f32, f32),
     voice_hint: String,
     /// The compact floating voice panel `[x, y, w, h]`, set by `layout`.
@@ -2008,6 +2032,9 @@ impl Default for OptionsUi {
             voice_editing_pw: false,
             voice_form: 0,
             voice_drag: 0,
+            voice_sel: 0,
+            voice_setup: 0,
+            voice_target: None,
             voice_drag_at: (0.0, 0.0),
             voice_hint: String::new(),
             voice_panel: [0.0; 4],
@@ -2526,7 +2553,12 @@ impl OptionsUi {
         if page == Page::Waypoints {
             self.waypoint_name.focused = false;
         }
+        if page == Page::VoiceCustomize {
+            self.voice_sel = 0;
+            self.voice_drag = 0;
+        }
         if page == Page::VoiceGroup {
+            self.voice_target = None;
             self.voice_form = 0;
             self.voice_hint.clear();
             self.waypoint_name.focused = false;
@@ -2608,6 +2640,7 @@ impl OptionsUi {
             Page::VoiceOptions => "Voice Chat Settings",
             Page::VoiceGroup => "Voice Chat Groups",
             Page::VoiceCustomize => "Customize Position",
+            Page::VoiceSetup => "Voice Chat Setup",
             Page::VoltChat => "volt.chat.title",
             Page::VoltMods => "volt.mods.title",
             Page::VoltGlass => "horizon.pages.settings",
@@ -2881,11 +2914,47 @@ impl OptionsUi {
                         g.name,
                         g.members.len()
                     )));
-                    for (_, member) in g.members.iter().take(6) {
-                        rows.push(Row::Note(member.clone()));
-                    }
-                    if g.members.len() > 6 {
-                        rows.push(Row::Note(format!("+{} more", g.members.len() - 6)));
+                    let v = &s.extras.voice;
+                    if let Some((uuid, name)) = &self.voice_target {
+                        rows.push(Row::Note(name.clone()));
+                        rows.push(Row::Buttons(
+                            btn(
+                                &format!("Volume: {}%", v.peer_percent(*uuid)),
+                                Act::VoicePeerVolume,
+                            ),
+                            Some(btn(
+                                if v.muted_players.contains(uuid) {
+                                    "Unmute"
+                                } else {
+                                    "Mute"
+                                },
+                                Act::VoicePeerMute,
+                            )),
+                        ));
+                        rows.push(Row::Buttons(btn("Back", Act::VoicePeerBack), None));
+                    } else {
+                        for (i, (uuid, member)) in g.members.iter().enumerate().take(6) {
+                            let state = if v.muted_players.contains(uuid) {
+                                "  [muted]".to_owned()
+                            } else if v.peer_percent(*uuid) != 100 {
+                                format!("  {}%", v.peer_percent(*uuid))
+                            } else {
+                                String::new()
+                            };
+                            rows.push(Row::Buttons(
+                                button(
+                                    0.0,
+                                    0.0,
+                                    310.0,
+                                    Text::literal(format!("{member}{state}")),
+                                    Act::VoicePlayer(i),
+                                ),
+                                None,
+                            ));
+                        }
+                        if g.members.len() > 6 {
+                            rows.push(Row::Note(format!("+{} more", g.members.len() - 6)));
+                        }
                     }
                     let tiny = |act: Act| button(0.0, 0.0, 24.0, Text::literal(""), act);
                     rows.push(Row::Four(
@@ -2975,6 +3044,100 @@ impl OptionsUi {
                 rows.push(Row::Note(view.status.clone()));
                 rows
             }
+            Page::VoiceSetup => {
+                let v = &s.extras.voice;
+                let btn =
+                    |label: &str, act: Act| button(0.0, 0.0, 150.0, Text::literal(label), act);
+                let wide = |label: &str, act: Act| {
+                    Row::Buttons(button(0.0, 0.0, 310.0, Text::literal(label), act), None)
+                };
+                let key = |name: &str| {
+                    name.strip_prefix("key.keyboard.")
+                        .map_or_else(|| "the on-screen button".to_owned(), str::to_uppercase)
+                };
+                let pair = |a: Widget, b: Widget| Row::Buttons(a, Some(b));
+                let back_to = if v.push_to_talk { 2 } else { 3 };
+                match self.voice_setup {
+                    0 => vec![
+                        Row::Note("Set Up Voice Chat".to_owned()),
+                        Row::Note("This guide configures your voice chat.".to_owned()),
+                        Row::Note("Skip it if you know what you are doing.".to_owned()),
+                        wide("I Know What I Am Doing - Skip", Act::VoiceSetupFinish),
+                        pair(
+                            btn("Cancel", Act::Done),
+                            btn("Next", Act::VoiceSetupStep(1)),
+                        ),
+                    ],
+                    1 => vec![
+                        Row::Note("Microphone and Speaker".to_owned()),
+                        Row::Note("The phone's default microphone and".to_owned()),
+                        Row::Note("speaker are used. Allow the microphone:".to_owned()),
+                        wide("Microphone Permission", Act::MicPermission),
+                        pair(
+                            btn("Back", Act::VoiceSetupStep(0)),
+                            btn("Next", Act::VoiceSetupStep(2)),
+                        ),
+                    ],
+                    2 => vec![
+                        Row::Note("Select Activation Method".to_owned()),
+                        Row::Note("Push to Talk: use the mic key to speak.".to_owned()),
+                        Row::Note("Voice Activation: opens when you talk.".to_owned()),
+                        Row::Note(format!(
+                            "Now: {}",
+                            if v.push_to_talk {
+                                "Push to Talk"
+                            } else {
+                                "Voice Activation"
+                            }
+                        )),
+                        pair(
+                            btn("Push to Talk", Act::VoiceSetupMethod(true)),
+                            btn("Voice Activation", Act::VoiceSetupMethod(false)),
+                        ),
+                        Row::Buttons(btn("Back", Act::VoiceSetupStep(1)), None),
+                    ],
+                    3 => {
+                        let level = self.voice_view.mic_level;
+                        let live = if self.voice_view.status.starts_with("Connected") {
+                            format!(
+                                "Mic level: {level}   {}",
+                                if level >= v.mic_threshold {
+                                    "(talking)"
+                                } else {
+                                    "(quiet)"
+                                }
+                            )
+                        } else {
+                            "Join a voice server to see the live level.".to_owned()
+                        };
+                        vec![
+                            Row::Note("Adjust Microphone Sensitivity".to_owned()),
+                            Row::Note("Stay quiet: level below the threshold.".to_owned()),
+                            Row::Note("Speak: level above the threshold.".to_owned()),
+                            Row::Note(live),
+                            wide(
+                                &format!("Threshold: {}", v.mic_threshold),
+                                Act::VoiceSetupThreshold,
+                            ),
+                            pair(
+                                btn("Back", Act::VoiceSetupStep(2)),
+                                btn("Next", Act::VoiceSetupStep(4)),
+                            ),
+                        ]
+                    }
+                    _ => vec![
+                        Row::Note("Finish Setup".to_owned()),
+                        Row::Note("You have configured your voice chat!".to_owned()),
+                        Row::Note(format!("Open the menu with {}.", key(&v.menu_key))),
+                        Row::Note(format!("Mute / unmute with {}.", key(&v.mute_key))),
+                        Row::Note("All of this can be changed in Settings.".to_owned()),
+                        pair(
+                            btn("Back", Act::VoiceSetupStep(back_to)),
+                            btn("Finish Setup", Act::VoiceSetupFinish),
+                        ),
+                    ],
+                }
+            }
             Page::VoiceOptions => {
                 let v = &s.extras.voice;
                 let wide = |label: String, act: Act| {
@@ -3007,6 +3170,7 @@ impl OptionsUi {
                         Act::VoiceHudCorner,
                     ),
                     wide("Microphone Permission".to_owned(), Act::MicPermission),
+                    wide("Setup Guide".to_owned(), Act::VoiceSetupOpen),
                 ]
             }
             Page::VoltReplay => {
@@ -4492,7 +4656,7 @@ impl OptionsUi {
         }
         let voice_page = matches!(
             page,
-            Page::VoiceMenu | Page::VoiceOptions | Page::VoiceGroup
+            Page::VoiceMenu | Page::VoiceOptions | Page::VoiceGroup | Page::VoiceSetup
         );
         if voice_page {
             self.compact_voice_layout(&mut out, w, h, top);
@@ -4548,8 +4712,15 @@ impl OptionsUi {
             bottom = bottom.max(wd.y + wd.h);
         }
         let done_y = bottom + 6.0;
-        out.push(button(cx - 48.0, done_y, 96.0, tr("gui.done"), Act::Done));
-        let total = done_y + 20.0 + 8.0;
+        let wizard = self.page() == Page::VoiceSetup;
+        if !wizard {
+            out.push(button(cx - 48.0, done_y, 96.0, tr("gui.done"), Act::Done));
+        }
+        let total = if wizard {
+            bottom + 8.0
+        } else {
+            done_y + 20.0 + 8.0
+        };
         let dy = ((h - total) / 2.0).floor().max(2.0);
         for wd in out.iter_mut() {
             wd.y += dy;
@@ -4630,7 +4801,7 @@ impl OptionsUi {
         }
         if matches!(
             self.page(),
-            Page::VoiceMenu | Page::VoiceOptions | Page::VoiceGroup
+            Page::VoiceMenu | Page::VoiceOptions | Page::VoiceGroup | Page::VoiceSetup
         ) {
             self.draw_voice_menu(s, batch, atlas, cursor);
             return;
@@ -5115,16 +5286,33 @@ impl OptionsUi {
         let (heads, badge) = self.customize_rects(s, w, h);
         if !drag {
             self.voice_drag = 0;
-            let hit = |r: [f32; 4]| ui::hovered((x, y), r[0], r[1], r[2], r[3]);
+            // The Reset / Done buttons live along the bottom edge.
+            if y >= h - 40.0 {
+                return false;
+            }
+            // A finger is bigger than a head: grab with a margin.
+            let hit = |r: [f32; 4]| {
+                ui::hovered((x, y), r[0] - 10.0, r[1] - 10.0, r[2] + 20.0, r[3] + 20.0)
+            };
             // The badge sits on top where the two overlap.
             if hit(badge) {
+                self.voice_sel = 2;
                 self.voice_drag = 2;
                 self.voice_drag_at = (x - badge[0], y - badge[1]);
             } else if hit(heads) {
+                self.voice_sel = 1;
                 self.voice_drag = 1;
                 self.voice_drag_at = (x - heads[0], y - heads[1]);
+            } else if self.voice_sel != 0 {
+                // Tap-to-place: the picked element jumps under the finger
+                // and then follows it if the finger keeps moving.
+                let r = if self.voice_sel == 1 { heads } else { badge };
+                self.voice_drag = self.voice_sel;
+                self.voice_drag_at = (r[2] / 2.0, r[3] / 2.0);
+            } else {
+                return false;
             }
-            return self.voice_drag != 0;
+            return self.customize_pointer(s, x, y, size, true);
         }
         match self.voice_drag {
             1 => {
@@ -5161,7 +5349,7 @@ impl OptionsUi {
         }
         let ink = crate::hud::rgba(0, 0, 0, 140);
         let edge = crate::hud::rgba(255, 255, 255, 110);
-        let hint = Text::literal("Drag the heads and the mic badge where you want them");
+        let hint = Text::literal("Tap the heads or the mic badge, then tap or drag where it goes");
         let hw = atlas.font.width_text(&hint);
         let hx = ((w - hw) / 2.0).floor();
         style::fill(batch, atlas, [hx - 6.0, 4.0, hw + 12.0, 16.0], ink);
@@ -5197,7 +5385,8 @@ impl OptionsUi {
             crate::hud_layout::paint(batch, atlas, &face);
         }
         let grabbed = |id: u8, r: [f32; 4]| {
-            self.voice_drag == id
+            self.voice_sel == id
+                || self.voice_drag == id
                 || (self.voice_drag == 0 && ui::hovered(cursor, r[0], r[1], r[2], r[3]))
         };
         if grabbed(1, heads) {
@@ -5324,6 +5513,7 @@ impl OptionsUi {
                 (false, 2) => "Join Group",
                 _ => "Group",
             },
+            Page::VoiceSetup => "Voice Chat Setup",
             _ => "Voice Chat",
         });
         let tw = atlas.font.width_text(&title);
@@ -5483,6 +5673,31 @@ impl OptionsUi {
                     let lw = atlas.font.width_text(label);
                     let lx = wd.x + ((wd.w - lw) / 2.0).floor();
                     batch.text_styled(atlas, label, lx, ty, style::WHITE, true);
+                    if let Act::VoicePlayer(i) = act
+                        && let Some((uuid, _)) = self
+                            .voice_view
+                            .group
+                            .as_ref()
+                            .and_then(|g| g.members.get(*i))
+                    {
+                        let skin = self
+                            .voice_skins
+                            .get(uuid)
+                            .cloned()
+                            .unwrap_or_else(|| crate::tab_list::default_skin(*uuid).to_owned());
+                        let mut face = Vec::new();
+                        crate::tab_list::face(
+                            &mut face,
+                            &skin,
+                            (wd.x + 4.0) as i32,
+                            (wd.y + (wd.h - 12.0) / 2.0) as i32,
+                            12,
+                            true,
+                            false,
+                            u32::MAX,
+                        );
+                        crate::hud_layout::paint(batch, atlas, &face);
+                    }
                 }
                 WKind::Text { text, .. } => {
                     let tw = atlas.font.width_text(text);
@@ -6162,6 +6377,47 @@ impl OptionsUi {
                         }
                         Act::VoiceRefresh => {
                             events.push(Event::Voice(crate::voice::VoiceCmd::Refresh))
+                        }
+                        Act::VoicePlayer(i) => {
+                            self.voice_target = self
+                                .voice_view
+                                .group
+                                .as_ref()
+                                .and_then(|g| g.members.get(i))
+                                .cloned();
+                        }
+                        Act::VoicePeerBack => self.voice_target = None,
+                        Act::VoiceSetupStep(n) => self.voice_setup = n,
+                        Act::VoiceSetupMethod(ptt) => {
+                            s.extras.voice.push_to_talk = ptt;
+                            self.voice_setup = if ptt { 4 } else { 3 };
+                            events.push(Event::Changed);
+                        }
+                        Act::VoiceSetupThreshold => {
+                            s.extras.voice.mic_threshold =
+                                crate::extras::VoiceConfig::next_threshold(
+                                    s.extras.voice.mic_threshold,
+                                );
+                            events.push(Event::Changed);
+                        }
+                        Act::VoiceSetupFinish => {
+                            s.extras.voice.setup_done = true;
+                            events.push(Event::Changed);
+                            events.extend(self.back(s));
+                        }
+                        Act::VoiceSetupOpen => {
+                            self.voice_setup = 0;
+                            self.push(Page::VoiceSetup);
+                        }
+                        Act::VoicePeerVolume | Act::VoicePeerMute => {
+                            if let Some((uuid, _)) = &self.voice_target {
+                                if act == Act::VoicePeerMute {
+                                    s.extras.voice.toggle_player_mute(*uuid);
+                                } else {
+                                    s.extras.voice.cycle_player_volume(*uuid);
+                                }
+                                events.push(Event::Changed);
+                            }
                         }
                         Act::VoiceResetPos => {
                             s.extras.voice.heads_pos = None;
@@ -7180,11 +7436,81 @@ mod tests {
         assert!(ui.customize_pointer(&mut s, 200.0, 100.0, size, true));
         assert!(s.extras.voice.badge_pos.is_some());
         ui.release();
-        // Empty space grabs nothing.
-        assert!(!ui.customize_pointer(&mut s, 390.0, 10.0, size, false));
+        // The badge stays picked: a tap on empty space puts it down there
+        // (a touch screen may report a tap with no drag at all).
+        assert!(ui.customize_pointer(&mut s, 390.0, 10.0, size, false));
+        let (fx, fy) = s.extras.voice.badge_pos.expect("badge moved");
+        assert!(fx > 0.9 && fy < 0.1, "{fx} {fy}");
+        ui.release();
+        // With nothing picked, empty space grabs nothing.
+        ui.voice_sel = 0;
+        assert!(!ui.customize_pointer(&mut s, 390.0, 200.0, size, false));
+        // The bottom buttons are never swallowed.
+        ui.voice_sel = 1;
+        assert!(!ui.customize_pointer(&mut s, 200.0, 215.0, size, false));
         // The saved spots survive the options file.
         let text = s.extras.serialize();
         assert!(text.contains("voiceHeadsPos") && text.contains("voiceBadgePos"));
+    }
+
+    #[test]
+    fn the_setup_guide_walks_every_step_inside_the_panel() {
+        let s = Settings::default();
+        for (w, h) in [(506.0_f32, 240.0_f32), (400.0, 225.0), (320.0, 180.0)] {
+            for step in 0..5u8 {
+                let mut ui = OptionsUi::default();
+                ui.show(Page::VoiceSetup);
+                ui.voice_setup = step;
+                let widgets = ui.layout(&s, w, h).0;
+                let [px, py, pw, ph] = ui.voice_panel;
+                assert!(py >= 0.0 && py + ph <= h, "step {step}: leaves the screen");
+                let buttons: Vec<_> = widgets
+                    .iter()
+                    .filter(|wd| matches!(wd.kind, WKind::Button { .. }))
+                    .collect();
+                assert!(!buttons.is_empty(), "step {step} has no buttons");
+                for wd in buttons {
+                    assert!(
+                        wd.x >= px
+                            && wd.x + wd.w <= px + pw
+                            && wd.y >= py
+                            && wd.y + wd.h <= py + ph,
+                        "step {step}: a button sticks out of the panel"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_setup_guide_steps_follow_the_chosen_method() {
+        let mut s = Settings::default();
+        let mut ui = OptionsUi::default();
+        ui.show(Page::VoiceSetup);
+        let acts = |ui: &mut OptionsUi, s: &Settings| -> Vec<Act> {
+            ui.layout(s, 400.0, 225.0)
+                .0
+                .into_iter()
+                .filter_map(|wd| match wd.kind {
+                    WKind::Button { act, .. } => Some(act),
+                    _ => None,
+                })
+                .collect()
+        };
+        // Step 0 offers Skip, Cancel and Next.
+        let first = acts(&mut ui, &s);
+        assert!(first.contains(&Act::VoiceSetupFinish) && first.contains(&Act::VoiceSetupStep(1)));
+        // Voice Activation goes through the threshold step, Push to Talk skips it.
+        ui.voice_setup = 2;
+        s.extras.voice.push_to_talk = false;
+        assert!(acts(&mut ui, &s).contains(&Act::VoiceSetupMethod(false)));
+        ui.voice_setup = 4;
+        assert!(acts(&mut ui, &s).contains(&Act::VoiceSetupStep(3)));
+        s.extras.voice.push_to_talk = true;
+        assert!(acts(&mut ui, &s).contains(&Act::VoiceSetupStep(2)));
+        // The threshold steps through its values.
+        assert_eq!(crate::extras::VoiceConfig::next_threshold(450), 700);
+        assert_eq!(crate::extras::VoiceConfig::next_threshold(4000), 150);
     }
 
     #[test]

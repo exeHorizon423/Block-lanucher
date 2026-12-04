@@ -28,6 +28,21 @@ impl Game<'_> {
             sound: v.sound,
             mic_volume: v.mic_volume,
             speaker_volume: v.speaker_volume,
+            threshold: v.mic_threshold,
+            // Only group members are trimmed; proximity speakers play as is.
+            peer_gain: self
+                .voice
+                .view
+                .group
+                .as_ref()
+                .map(|g| {
+                    g.members
+                        .iter()
+                        .map(|(u, _)| (*u, v.peer_gain(*u)))
+                        .filter(|(_, gain)| (*gain - 1.0).abs() > f32::EPSILON)
+                        .collect()
+                })
+                .unwrap_or_default(),
         };
         let enabled = v.enabled;
         // The server delivers `volt:voice` only to clients that list it.

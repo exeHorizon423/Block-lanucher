@@ -92,6 +92,10 @@ pub struct VoiceConfig {
     pub push_to_talk: bool,
     pub mic_volume: u16,
     pub speaker_volume: u16,
+    /// The first-time setup guide was finished or skipped.
+    pub setup_done: bool,
+    /// Voice activation: the mic level (RMS, 16-bit samples) that opens the mic.
+    pub mic_threshold: u16,
     /// The small microphone badge on the game screen (red when muted).
     pub hud_icon: bool,
     /// With the badge on: show it only while the player is talking.
@@ -103,6 +107,10 @@ pub struct VoiceConfig {
     /// Where the microphone badge sits, as fractions of the screen.
     /// `None`: in `hud_corner`.
     pub badge_pos: Option<(f32, f32)>,
+    /// Group members this player muted for their own ears (player uuid).
+    pub muted_players: std::collections::BTreeSet<u128>,
+    /// Loudness chosen per group member, in percent. Missing means 100.
+    pub player_volume: std::collections::BTreeMap<u128, u16>,
 }
 
 /// "0.25,0.5" -> `Some((0.25, 0.5))`, clamped to the screen.
@@ -124,12 +132,16 @@ impl Default for VoiceConfig {
             sound: true,
             push_to_talk: true,
             mic_volume: 100,
+            setup_done: false,
+            mic_threshold: 450,
             speaker_volume: 100,
             hud_icon: true,
             hud_talking_only: false,
             hud_corner: Corner::TopLeft,
             heads_pos: None,
             badge_pos: None,
+            muted_players: Default::default(),
+            player_volume: Default::default(),
         }
     }
 }
@@ -162,6 +174,37 @@ impl VoiceConfig {
         }
     }
     /// 0, 25, ... 200 percent, then round again.
+    /// How loud a group member plays here, as a fraction (0 = muted).
+    pub fn peer_gain(&self, uuid: u128) -> f32 {
+        if self.muted_players.contains(&uuid) {
+            0.0
+        } else {
+            f32::from(self.player_volume.get(&uuid).copied().unwrap_or(100)) / 100.0
+        }
+    }
+    pub fn peer_percent(&self, uuid: u128) -> u16 {
+        self.player_volume.get(&uuid).copied().unwrap_or(100)
+    }
+    pub fn toggle_player_mute(&mut self, uuid: u128) {
+        if !self.muted_players.remove(&uuid) {
+            self.muted_players.insert(uuid);
+        }
+    }
+    /// 100 -> 125 ... 200 -> 0 -> 25 ..., like the other volume rows
+    /// (a 0 here is the volume row's lowest step, not the mute switch).
+    pub fn cycle_player_volume(&mut self, uuid: u128) {
+        let next = Self::next_volume(self.peer_percent(uuid));
+        if next == 100 {
+            self.player_volume.remove(&uuid);
+        } else {
+            self.player_volume.insert(uuid, next);
+        }
+    }
+    /// The next voice-activation threshold step (wraps to the first).
+    pub fn next_threshold(v: u16) -> u16 {
+        const STEPS: [u16; 8] = [150, 300, 450, 700, 1000, 1500, 2500, 4000];
+        STEPS.iter().copied().find(|s| *s > v).unwrap_or(STEPS[0])
+    }
     pub fn next_volume(v: u16) -> u16 {
         if v >= 200 { 0 } else { (v / 25 + 1) * 25 }
     }
@@ -975,9 +1018,33 @@ impl Extras {
                         e.voice.mic_volume = v.min(200);
                     }
                 }
+                "voiceSetupDone" => e.voice.setup_done = flag(e.voice.setup_done),
+                "voiceMicThreshold" => {
+                    if let Ok(v) = value.parse::<u16>() {
+                        e.voice.mic_threshold = v.clamp(50, 5000);
+                    }
+                }
                 "voiceHudIcon" => e.voice.hud_icon = flag(e.voice.hud_icon),
                 "voiceHudTalkingOnly" => e.voice.hud_talking_only = flag(e.voice.hud_talking_only),
                 "voiceHudCorner" => e.voice.hud_corner = Corner::parse(value, e.voice.hud_corner),
+                "voiceMutedPlayers" => {
+                    e.voice.muted_players = value
+                        .split(',')
+                        .filter_map(|t| u128::from_str_radix(t.trim(), 16).ok())
+                        .collect();
+                }
+                "voicePlayerVolumes" => {
+                    e.voice.player_volume = value
+                        .split(',')
+                        .filter_map(|t| {
+                            let (id, pct) = t.split_once(':')?;
+                            Some((
+                                u128::from_str_radix(id.trim(), 16).ok()?,
+                                pct.trim().parse::<u16>().ok()?.min(200),
+                            ))
+                        })
+                        .collect();
+                }
                 "voiceHeadsPos" => e.voice.heads_pos = parse_fraction_pair(value),
                 "voiceBadgePos" => e.voice.badge_pos = parse_fraction_pair(value),
                 "voiceSpeakerVolume" => {
@@ -1555,9 +1622,29 @@ impl Extras {
         push("voiceSound", bool_text(self.voice.sound));
         push("voicePushToTalk", bool_text(self.voice.push_to_talk));
         push("voiceMicVolume", &self.voice.mic_volume.to_string());
+        push("voiceSetupDone", bool_text(self.voice.setup_done));
+        push("voiceMicThreshold", &self.voice.mic_threshold.to_string());
         push("voiceSpeakerVolume", &self.voice.speaker_volume.to_string());
         push("voiceHudIcon", bool_text(self.voice.hud_icon));
         push("voiceHudCorner", self.voice.hud_corner.name());
+        if !self.voice.muted_players.is_empty() {
+            let ids: Vec<String> = self
+                .voice
+                .muted_players
+                .iter()
+                .map(|u| format!("{u:x}"))
+                .collect();
+            push("voiceMutedPlayers", &ids.join(","));
+        }
+        if !self.voice.player_volume.is_empty() {
+            let ids: Vec<String> = self
+                .voice
+                .player_volume
+                .iter()
+                .map(|(u, p)| format!("{u:x}:{p}"))
+                .collect();
+            push("voicePlayerVolumes", &ids.join(","));
+        }
         if let Some((x, y)) = self.voice.heads_pos {
             push("voiceHeadsPos", &format!("{x:.4},{y:.4}"));
         }

@@ -408,6 +408,9 @@ struct Voice {
 #[derive(Default)]
 pub struct Playback {
     voices: HashMap<u128, Voice>,
+    /// Per-speaker loudness on this device (1.0 = unchanged, 0.0 = muted).
+    /// Speakers without an entry play at full level.
+    trim: HashMap<u128, f32>,
 }
 
 impl Playback {
@@ -427,6 +430,11 @@ impl Playback {
         }
         v.queue.extend(pcm.iter().copied());
     }
+    /// Replaces the per-speaker loudness table.
+    pub fn set_trim(&mut self, trim: &[(u128, f32)]) {
+        self.trim.clear();
+        self.trim.extend(trim.iter().copied());
+    }
     pub fn talking(&self, sender: u128) -> bool {
         self.voices
             .get(&sender)
@@ -438,14 +446,15 @@ impl Playback {
         out.resize(n, 0.0);
         self.voices
             .retain(|_, v| v.last.elapsed() < Duration::from_secs(5));
-        for v in self.voices.values_mut() {
+        let trim = &self.trim;
+        for (sender, v) in self.voices.iter_mut() {
             if !v.started {
                 if v.queue.len() < PREBUFFER {
                     continue;
                 }
                 v.started = true;
             }
-            let g = v.gain * volume / 32768.0;
+            let g = v.gain * volume * trim.get(sender).copied().unwrap_or(1.0) / 32768.0;
             for slot in out.iter_mut() {
                 match v.queue.pop_front() {
                     Some(s) => *slot += f32::from(s) * g,
@@ -533,6 +542,10 @@ impl Downsampler {
 
 #[derive(Default)]
 struct Shared {
+    /// Voice-activation threshold (0 until the first tick: the default).
+    threshold: AtomicU32,
+    /// The latest microphone level (RMS), for the setup guide's meter.
+    level: AtomicU32,
     mic_on: AtomicBool,
     sound_on: AtomicBool,
     mic_percent: AtomicU32,
@@ -562,6 +575,8 @@ pub struct VoiceView {
     pub groups: Vec<GroupEntry>,
     pub toast: String,
     pub groups_enabled: bool,
+    /// The latest microphone level (RMS of 16-bit samples).
+    pub mic_level: u16,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -578,6 +593,10 @@ pub struct VoiceSettingsView {
     pub sound: bool,
     pub mic_volume: u16,
     pub speaker_volume: u16,
+    pub threshold: u16,
+    /// Loudness per group member on this device, in percent-as-fraction
+    /// (0.0 muted, 1.0 unchanged, up to 2.0). Others are not listed.
+    pub peer_gain: Vec<(u128, f32)>,
 }
 
 pub struct VoiceClient {
@@ -739,6 +758,12 @@ impl VoiceClient {
                 .store(u32::from(s.mic_volume), Ordering::Relaxed);
             sh.speaker_percent
                 .store(u32::from(s.speaker_volume), Ordering::Relaxed);
+            sh.threshold
+                .store(u32::from(s.threshold), Ordering::Relaxed);
+            self.view.mic_level = sh.level.load(Ordering::Relaxed).min(u32::from(u16::MAX)) as u16;
+            if let Ok(mut p) = sh.playback.lock() {
+                p.set_trim(&s.peer_gain);
+            }
             let err = sh.error.lock().map(|e| e.clone()).unwrap_or_default();
             self.view.status = if !err.is_empty() {
                 err
@@ -1053,13 +1078,6 @@ impl MicSink {
         self.down.run(samples, self.rate, &mut self.pcm);
         while self.pcm.len() >= FRAME_SAMPLES {
             let frame: Vec<i16> = self.pcm.drain(..FRAME_SAMPLES).collect();
-            if !self.shared.mic_on.load(Ordering::Relaxed)
-                || !self.shared.connected.load(Ordering::Relaxed)
-            {
-                self.hang = 0;
-                self.shared.self_talking.store(false, Ordering::Relaxed);
-                continue;
-            }
             let gain = self.shared.mic_percent.load(Ordering::Relaxed) as f32 / 100.0;
             let frame: Vec<i16> = frame
                 .iter()
@@ -1071,7 +1089,20 @@ impl MicSink {
                 .sum::<f32>()
                 / FRAME_SAMPLES as f32)
                 .sqrt();
-            if rms >= VOICE_THRESHOLD {
+            // The setup guide's meter works even while the mic is off.
+            self.shared.level.store(rms as u32, Ordering::Relaxed);
+            if !self.shared.mic_on.load(Ordering::Relaxed)
+                || !self.shared.connected.load(Ordering::Relaxed)
+            {
+                self.hang = 0;
+                self.shared.self_talking.store(false, Ordering::Relaxed);
+                continue;
+            }
+            let threshold = match self.shared.threshold.load(Ordering::Relaxed) {
+                0 => VOICE_THRESHOLD,
+                t => t as f32,
+            };
+            if rms >= threshold {
                 self.hang = HANGOVER;
             } else if self.hang > 0 {
                 self.hang -= 1;
@@ -1181,6 +1212,23 @@ mod tests {
     }
 
     #[test]
+    fn a_muted_or_quieter_speaker_is_trimmed_and_others_are_not() {
+        let frame = vec![1000i16; FRAME_SAMPLES];
+        let mut p = Playback::default();
+        for who in [1u128, 2, 3] {
+            for _ in 0..3 {
+                p.push(who, 255, &frame);
+            }
+        }
+        p.set_trim(&[(1, 0.0), (2, 0.5)]);
+        let mut out = Vec::new();
+        p.mix(10, 1.0, &mut out);
+        // 1 is silent, 2 plays at half, 3 at full: 0.5 + 1.0 of 1000/32768.
+        let one = 1000.0 / 32768.0;
+        assert!((out[0] - one * 1.5).abs() < 1e-4, "{}", out[0]);
+    }
+
+    #[test]
     fn playback_waits_for_a_prebuffer_then_mixes() {
         let mut p = Playback::default();
         let frame = vec![1000i16; FRAME_SAMPLES];
@@ -1232,6 +1280,8 @@ mod tests {
             sound: true,
             mic_volume: 100,
             speaker_volume: 100,
+            threshold: 450,
+            peer_gain: Vec::new(),
         };
         client.tick(&settings);
 

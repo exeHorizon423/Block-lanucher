@@ -424,7 +424,13 @@ impl Game<'_> {
         }
         if self.settings.extras.voice.enabled && self.settings.extras.voice.menu_key == name {
             self.capture(false);
-            self.open_options_at(false, horizon_client::options_ui::Page::VoiceMenu);
+            // The first press runs the setup guide, later ones the menu.
+            let page = if self.settings.extras.voice.setup_done {
+                horizon_client::options_ui::Page::VoiceMenu
+            } else {
+                horizon_client::options_ui::Page::VoiceSetup
+            };
+            self.open_options_at(false, page);
             // Done goes straight back to the game, not the pause menu.
             self.options_to_game = true;
             return true;
