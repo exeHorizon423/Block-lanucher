@@ -874,10 +874,15 @@ impl Game<'_> {
                 && voice.hud_icon
                 && (!voice.hud_talking_only || talking || !voice.mic)
                 && self.title.is_none()
-                && visible(voice.hud_corner)
+                && (voice.badge_pos.is_some() || visible(voice.hud_corner))
             {
                 let badge = horizon_client::voice_icons::BADGE;
-                let (x, y) = corners.place(voice.hud_corner, badge, badge);
+                let (x, y) = match voice.badge_pos {
+                    Some((fx, fy)) => {
+                        horizon_client::voice_icons::badge_origin(fx, fy, batch.width, batch.height)
+                    }
+                    None => corners.place(voice.hud_corner, badge, badge),
+                };
                 horizon_client::voice_icons::draw_badge(
                     batch,
                     &self.gui.atlas,

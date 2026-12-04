@@ -97,6 +97,20 @@ pub struct VoiceConfig {
     /// With the badge on: show it only while the player is talking.
     pub hud_talking_only: bool,
     pub hud_corner: Corner,
+    /// Where the group heads column sits, as fractions of the screen
+    /// (top-left of the column). `None`: the default spot, top left.
+    pub heads_pos: Option<(f32, f32)>,
+    /// Where the microphone badge sits, as fractions of the screen.
+    /// `None`: in `hud_corner`.
+    pub badge_pos: Option<(f32, f32)>,
+}
+
+/// "0.25,0.5" -> `Some((0.25, 0.5))`, clamped to the screen.
+fn parse_fraction_pair(value: &str) -> Option<(f32, f32)> {
+    let (a, b) = value.split_once(',')?;
+    let a = a.trim().parse::<f32>().ok()?;
+    let b = b.trim().parse::<f32>().ok()?;
+    (a.is_finite() && b.is_finite()).then(|| (a.clamp(0.0, 1.0), b.clamp(0.0, 1.0)))
 }
 
 impl Default for VoiceConfig {
@@ -114,6 +128,8 @@ impl Default for VoiceConfig {
             hud_icon: true,
             hud_talking_only: false,
             hud_corner: Corner::TopLeft,
+            heads_pos: None,
+            badge_pos: None,
         }
     }
 }
@@ -962,6 +978,8 @@ impl Extras {
                 "voiceHudIcon" => e.voice.hud_icon = flag(e.voice.hud_icon),
                 "voiceHudTalkingOnly" => e.voice.hud_talking_only = flag(e.voice.hud_talking_only),
                 "voiceHudCorner" => e.voice.hud_corner = Corner::parse(value, e.voice.hud_corner),
+                "voiceHeadsPos" => e.voice.heads_pos = parse_fraction_pair(value),
+                "voiceBadgePos" => e.voice.badge_pos = parse_fraction_pair(value),
                 "voiceSpeakerVolume" => {
                     if let Ok(v) = value.parse::<u16>() {
                         e.voice.speaker_volume = v.min(200);
@@ -1540,6 +1558,12 @@ impl Extras {
         push("voiceSpeakerVolume", &self.voice.speaker_volume.to_string());
         push("voiceHudIcon", bool_text(self.voice.hud_icon));
         push("voiceHudCorner", self.voice.hud_corner.name());
+        if let Some((x, y)) = self.voice.heads_pos {
+            push("voiceHeadsPos", &format!("{x:.4},{y:.4}"));
+        }
+        if let Some((x, y)) = self.voice.badge_pos {
+            push("voiceBadgePos", &format!("{x:.4},{y:.4}"));
+        }
         push(
             "voiceHudTalkingOnly",
             bool_text(self.voice.hud_talking_only),

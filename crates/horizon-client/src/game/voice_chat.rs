@@ -80,7 +80,16 @@ impl Game<'_> {
             return;
         };
         let atlas = &self.gui.atlas;
-        let mut y = 44.0;
+        let (x, mut y) = match self.settings.extras.voice.heads_pos {
+            Some((fx, fy)) => horizon_client::voice_icons::heads_origin(
+                fx,
+                fy,
+                batch.width,
+                batch.height,
+                group.members.len().min(8),
+            ),
+            None => (4.0, 44.0),
+        };
         for (uuid, _) in group.members.iter().take(8) {
             let skin = self
                 .ui
@@ -101,14 +110,13 @@ impl Game<'_> {
             } else {
                 None
             };
-            let x = 4.0;
             batch.fill(
                 atlas,
                 x - 2.0,
                 y - 2.0,
                 20.0,
                 20.0,
-                horizon_client::hud::rgba(8, 8, 14, 140),
+                horizon_client::hud::rgba(0, 0, 0, 140),
             );
             if let Some(c) = edge {
                 batch.fill(atlas, x - 2.0, y - 2.0, 20.0, 1.0, c);
@@ -183,10 +191,11 @@ impl Game<'_> {
                 continue;
             }
             let (x, y) = (p.screen_x - 8.0, p.screen_y - 16.0);
-            let (col, off) = if muted {
-                (voice_icons::LIGHT, true)
+            // Speaker while they talk, a slashed microphone while muted.
+            let (glyph, col, off) = if muted {
+                (VoiceIcon::Mic, voice_icons::LIGHT, true)
             } else {
-                (voice_icons::GREEN, false)
+                (VoiceIcon::Speaker, voice_icons::GREEN, false)
             };
             let plate = if in_group { 38.0 } else { 20.0 };
             let x = if in_group { x - 9.0 } else { x };
@@ -196,10 +205,10 @@ impl Game<'_> {
                 y - 1.0,
                 plate,
                 18.0,
-                horizon_client::hud::rgba(8, 8, 14, 140),
+                horizon_client::hud::rgba(0, 0, 0, 140),
             );
             if talking || muted {
-                voice_icons::draw(batch, &self.gui.atlas, VoiceIcon::Mic, x, y, 1.0, col, off);
+                voice_icons::draw(batch, &self.gui.atlas, glyph, x, y, 1.0, col, off);
             }
             if in_group {
                 let gx = if talking || muted { x + 18.0 } else { x + 9.0 };

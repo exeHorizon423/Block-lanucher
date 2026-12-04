@@ -1666,6 +1666,8 @@ pub enum Page {
     VoiceOptions,
     /// Voice Chat > Group.
     VoiceGroup,
+    /// Voice Chat > Customize Position: drag the heads and the mic badge.
+    VoiceCustomize,
     VoltChat,
     VoltMods,
     /// Image 1 split-pane frosted-glass Volt Settings hub (`volt_settings_ui`).
@@ -1717,6 +1719,8 @@ enum Act {
     VoiceJoin,
     VoiceLeave,
     VoiceRefresh,
+    /// Customize Position: put the heads and the badge back.
+    VoiceResetPos,
     /// Group page: copy the n-th listed group's name into the field.
     VoiceFill(usize),
     /// Turn one of the built-in Volt engine mods on or off
@@ -1926,6 +1930,10 @@ pub struct OptionsUi {
     voice_editing_pw: bool,
     /// Group page: 0 = the chooser, 1 = Create form, 2 = Join form.
     voice_form: u8,
+    /// Customize Position: what the pointer holds (0 nothing, 1 the group
+    /// heads, 2 the mic badge) and where inside it the pointer grabbed.
+    voice_drag: u8,
+    voice_drag_at: (f32, f32),
     voice_hint: String,
     /// The compact floating voice panel `[x, y, w, h]`, set by `layout`.
     voice_panel: [f32; 4],
@@ -1999,6 +2007,8 @@ impl Default for OptionsUi {
             voice_group_pw: String::new(),
             voice_editing_pw: false,
             voice_form: 0,
+            voice_drag: 0,
+            voice_drag_at: (0.0, 0.0),
             voice_hint: String::new(),
             voice_panel: [0.0; 4],
             voice_skins: std::collections::HashMap::new(),
@@ -2597,6 +2607,7 @@ impl OptionsUi {
             Page::VoiceMenu => "Voice Chat",
             Page::VoiceOptions => "Voice Chat Settings",
             Page::VoiceGroup => "Voice Chat Groups",
+            Page::VoiceCustomize => "Customize Position",
             Page::VoltChat => "volt.chat.title",
             Page::VoltMods => "volt.mods.title",
             Page::VoltGlass => "horizon.pages.settings",
@@ -2846,6 +2857,16 @@ impl OptionsUi {
                             Text::literal(format!("Icon: {}", v.hud_corner.label())),
                             Act::VoiceHudCorner,
                         ),
+                    ),
+                    Row::Buttons(
+                        button(
+                            0.0,
+                            0.0,
+                            310.0,
+                            Text::literal("Customize Position"),
+                            Act::Push(Page::VoiceCustomize),
+                        ),
+                        None,
                     ),
                 ]
             }
@@ -4456,6 +4477,19 @@ impl OptionsUi {
                 }
             }
         }
+        if page == Page::VoiceCustomize {
+            let cx = (w / 2.0).floor();
+            let mut out = Vec::new();
+            out.push(button(
+                cx - 154.0,
+                h - 32.0,
+                150.0,
+                Text::literal("Reset"),
+                Act::VoiceResetPos,
+            ));
+            out.push(button(cx + 4.0, h - 32.0, 150.0, tr("gui.done"), Act::Done));
+            return (out, 0.0, h, 0.0);
+        }
         let voice_page = matches!(
             page,
             Page::VoiceMenu | Page::VoiceOptions | Page::VoiceGroup
@@ -4599,6 +4633,10 @@ impl OptionsUi {
             Page::VoiceMenu | Page::VoiceOptions | Page::VoiceGroup
         ) {
             self.draw_voice_menu(s, batch, atlas, cursor);
+            return;
+        }
+        if self.page() == Page::VoiceCustomize {
+            self.draw_voice_customize(s, batch, atlas, cursor);
             return;
         }
         if self.page() == Page::Mods {
@@ -5034,6 +5072,224 @@ impl OptionsUi {
     }
     /// The Voice Chat menu: a compact card with switches and volume bars.
     /// Click targets are the plain widgets `layout` made.
+    /// The group heads column and the mic badge as `[x, y, w, h]` rects on
+    /// the Customize Position screen, from the saved spots or the defaults.
+    fn customize_rects(&self, s: &Settings, w: f32, h: f32) -> ([f32; 4], [f32; 4]) {
+        use crate::voice_icons as vi;
+        let v = &s.extras.voice;
+        let count = self
+            .voice_view
+            .group
+            .as_ref()
+            .map_or(3, |g| g.members.len().clamp(1, 8));
+        let (hx, hy) = match v.heads_pos {
+            Some((fx, fy)) => vi::heads_origin(fx, fy, w, h, count),
+            None => (4.0, 44.0),
+        };
+        let heads = [hx - 2.0, hy - 2.0, 20.0, vi::HEAD_STEP * count as f32 - 2.0];
+        let (bx, by) = match v.badge_pos {
+            Some((fx, fy)) => vi::badge_origin(fx, fy, w, h),
+            None => {
+                let m = 2.0;
+                match v.hud_corner {
+                    crate::extras::Corner::TopLeft => (m, m),
+                    crate::extras::Corner::TopRight => (w - vi::BADGE - m, m),
+                    crate::extras::Corner::BottomLeft => (m, h - vi::BADGE - m),
+                    crate::extras::Corner::BottomRight => (w - vi::BADGE - m, h - vi::BADGE - m),
+                }
+            }
+        };
+        (heads, [bx, by, vi::BADGE, vi::BADGE])
+    }
+    /// Press / drag on the Customize Position screen. True when the
+    /// pointer is busy with a drag (the buttons then stay quiet).
+    fn customize_pointer(
+        &mut self,
+        s: &mut Settings,
+        x: f32,
+        y: f32,
+        size: (f32, f32),
+        drag: bool,
+    ) -> bool {
+        let (w, h) = size;
+        let (heads, badge) = self.customize_rects(s, w, h);
+        if !drag {
+            self.voice_drag = 0;
+            let hit = |r: [f32; 4]| ui::hovered((x, y), r[0], r[1], r[2], r[3]);
+            // The badge sits on top where the two overlap.
+            if hit(badge) {
+                self.voice_drag = 2;
+                self.voice_drag_at = (x - badge[0], y - badge[1]);
+            } else if hit(heads) {
+                self.voice_drag = 1;
+                self.voice_drag_at = (x - heads[0], y - heads[1]);
+            }
+            return self.voice_drag != 0;
+        }
+        match self.voice_drag {
+            1 => {
+                let nx = x - self.voice_drag_at.0 + 2.0;
+                let ny = y - self.voice_drag_at.1 + 2.0;
+                s.extras.voice.heads_pos = Some((nx / w, ny / h));
+                true
+            }
+            2 => {
+                let nx = x - self.voice_drag_at.0;
+                let ny = y - self.voice_drag_at.1;
+                s.extras.voice.badge_pos = Some((nx / w, ny / h));
+                true
+            }
+            _ => false,
+        }
+    }
+    /// Customize Position: the world stays visible; the heads column and
+    /// the mic badge are drawn where they will sit in game, and can be
+    /// dragged anywhere.
+    fn draw_voice_customize(
+        &mut self,
+        s: &Settings,
+        batch: &mut HudBatch,
+        atlas: &HudAtlas,
+        cursor: (f32, f32),
+    ) {
+        use crate::graphics_style as style;
+        use crate::voice_icons::{self, VoiceIcon};
+        let (w, h) = (batch.width, batch.height);
+        let (widgets, _, _, _) = self.layout(s, w, h);
+        if !self.in_world {
+            ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);
+        }
+        let ink = crate::hud::rgba(0, 0, 0, 140);
+        let edge = crate::hud::rgba(255, 255, 255, 110);
+        let hint = Text::literal("Drag the heads and the mic badge where you want them");
+        let hw = atlas.font.width_text(&hint);
+        let hx = ((w - hw) / 2.0).floor();
+        style::fill(batch, atlas, [hx - 6.0, 4.0, hw + 12.0, 16.0], ink);
+        batch.text_styled(atlas, &hint, hx, 8.0, style::WHITE, true);
+        let (heads, badge) = self.customize_rects(s, w, h);
+        let count = ((heads[3] + 2.0) / voice_icons::HEAD_STEP).round() as usize;
+        let members: Vec<u128> = match &self.voice_view.group {
+            Some(g) => g.members.iter().take(8).map(|(u, _)| *u).collect(),
+            None => (1..=count as u128).collect(),
+        };
+        for (i, uuid) in members.iter().enumerate() {
+            let fy = heads[1] + 2.0 + voice_icons::HEAD_STEP * i as f32;
+            let fx = heads[0] + 2.0;
+            let tint = if i == 0 { voice_icons::GREEN } else { edge };
+            style::fill(batch, atlas, [fx - 2.0, fy - 2.0, 20.0, 20.0], ink);
+            style::ring(batch, atlas, [fx - 2.0, fy - 2.0, 20.0, 20.0], tint);
+            let skin = self
+                .voice_skins
+                .get(uuid)
+                .cloned()
+                .unwrap_or_else(|| crate::tab_list::default_skin(*uuid).to_owned());
+            let mut face = Vec::new();
+            crate::tab_list::face(
+                &mut face,
+                &skin,
+                fx as i32,
+                fy as i32,
+                16,
+                true,
+                false,
+                u32::MAX,
+            );
+            crate::hud_layout::paint(batch, atlas, &face);
+        }
+        let grabbed = |id: u8, r: [f32; 4]| {
+            self.voice_drag == id
+                || (self.voice_drag == 0 && ui::hovered(cursor, r[0], r[1], r[2], r[3]))
+        };
+        if grabbed(1, heads) {
+            style::ring(
+                batch,
+                atlas,
+                [
+                    heads[0] - 2.0,
+                    heads[1] - 2.0,
+                    heads[2] + 4.0,
+                    heads[3] + 4.0,
+                ],
+                style::WHITE,
+            );
+        }
+        voice_icons::draw_badge(batch, atlas, badge[0], badge[1], !s.extras.voice.mic, false);
+        if grabbed(2, badge) {
+            style::ring(
+                batch,
+                atlas,
+                [
+                    badge[0] - 2.0,
+                    badge[1] - 2.0,
+                    badge[2] + 4.0,
+                    badge[3] + 4.0,
+                ],
+                style::WHITE,
+            );
+        }
+        // What the two states look like, so both can be told apart.
+        let key_y = (h - 64.0).max(40.0);
+        let kx = ((w - 150.0) / 2.0).floor();
+        style::fill(batch, atlas, [kx - 4.0, key_y - 4.0, 158.0, 24.0], ink);
+        voice_icons::draw(
+            batch,
+            atlas,
+            VoiceIcon::Mic,
+            kx,
+            key_y,
+            1.0,
+            voice_icons::GREEN,
+            false,
+        );
+        batch.text_styled(
+            atlas,
+            &Text::literal("On"),
+            kx + 18.0,
+            key_y + 4.0,
+            style::WHITE,
+            true,
+        );
+        voice_icons::draw(
+            batch,
+            atlas,
+            VoiceIcon::Mic,
+            kx + 52.0,
+            key_y,
+            1.0,
+            voice_icons::LIGHT,
+            true,
+        );
+        batch.text_styled(
+            atlas,
+            &Text::literal("Muted"),
+            kx + 70.0,
+            key_y + 4.0,
+            style::WHITE,
+            true,
+        );
+        voice_icons::draw(
+            batch,
+            atlas,
+            VoiceIcon::Speaker,
+            kx + 118.0,
+            key_y,
+            1.0,
+            voice_icons::GREEN,
+            false,
+        );
+        for wd in &widgets {
+            if let WKind::Button { label, active, act } = &wd.kind {
+                let hover = ui::hovered(cursor, wd.x, wd.y, wd.w, wd.h);
+                style::button(
+                    batch,
+                    atlas,
+                    [wd.x, wd.y, wd.w, wd.h],
+                    label,
+                    (hover, *active, matches!(act, Act::Done)),
+                );
+            }
+        }
+    }
     fn draw_voice_menu(
         &mut self,
         s: &Settings,
@@ -5048,23 +5304,19 @@ impl OptionsUi {
         let in_world = self.in_world;
         // A small translucent floating panel. Nothing is dimmed or painted
         // over the world, so the game stays visible behind the menu.
-        let ink = crate::hud::rgba(8, 8, 14, 150);
-        let btn_fill = crate::hud::rgba(24, 22, 36, 150);
-        let btn_hover = crate::hud::rgba(76, 62, 128, 200);
-        let btn_edge = crate::hud::rgba(167, 139, 250, 110);
-        let note_col = crate::hud::rgba(222, 214, 245, 255);
+        let ink = crate::hud::rgba(0, 0, 0, 150);
+        let btn_fill = crate::hud::rgba(18, 18, 18, 160);
+        let btn_hover = crate::hud::rgba(72, 72, 72, 205);
+        let btn_edge = crate::hud::rgba(255, 255, 255, 80);
+        let note_col = crate::hud::rgba(235, 235, 235, 255);
+        let accent = style::WHITE;
         if !in_world {
             ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);
         }
         let panel = self.voice_panel;
         style::fill(batch, atlas, panel, ink);
         style::ring(batch, atlas, panel, btn_edge);
-        style::fill(
-            batch,
-            atlas,
-            [panel[0], panel[1], panel[2], 2.0],
-            style::ACCENT,
-        );
+        style::fill(batch, atlas, [panel[0], panel[1], panel[2], 2.0], accent);
         let title = Text::literal(match self.page() {
             Page::VoiceOptions => "Settings",
             Page::VoiceGroup => match (self.voice_view.group.is_some(), self.voice_form) {
@@ -5115,12 +5367,7 @@ impl OptionsUi {
                         // (or the live edit box for the field being edited).
                         let editing = *pw == self.voice_editing_pw;
                         style::fill(batch, atlas, rect, ink);
-                        style::ring(
-                            batch,
-                            atlas,
-                            rect,
-                            if editing { style::ACCENT } else { btn_edge },
-                        );
+                        style::ring(batch, atlas, rect, if editing { accent } else { btn_edge });
                         let name = Text::literal(if *pw { "Password" } else { "Name" });
                         let fy = wd.y + ((wd.h - 8.0) / 2.0).floor();
                         batch.text_styled(atlas, &name, wd.x + 5.0, fy, note_col, true);
@@ -5199,7 +5446,28 @@ impl OptionsUi {
                         let name = Text::literal(name);
                         batch.text_styled(atlas, &name, wd.x + 8.0, ty, style::WHITE, true);
                         let pill = [wd.x + wd.w - 30.0, wd.y + 5.0, 24.0, 10.0];
-                        style::switch_pill(batch, atlas, pill, if on { 1.0 } else { 0.0 }, on);
+                        let track = [pill[0], pill[1], pill[2], pill[3]];
+                        style::fill(
+                            batch,
+                            atlas,
+                            track,
+                            if on {
+                                crate::hud::rgba(235, 235, 235, 255)
+                            } else {
+                                crate::hud::rgba(70, 70, 70, 255)
+                            },
+                        );
+                        let knob = if on { track[0] + 14.0 } else { track[0] };
+                        style::fill(
+                            batch,
+                            atlas,
+                            [knob, track[1], 10.0, 10.0],
+                            if on {
+                                crate::hud::rgba(0, 0, 0, 255)
+                            } else {
+                                crate::hud::rgba(200, 200, 200, 255)
+                            },
+                        );
                         continue;
                     }
                     let level = match act {
@@ -5210,7 +5478,7 @@ impl OptionsUi {
                     if let Some(level) = level {
                         let bar = (wd.w - 4.0) * f32::from(level.min(200)) / 200.0;
                         let track = [wd.x + 2.0, wd.y + wd.h - 4.0, bar, 2.0];
-                        style::fill(batch, atlas, track, style::ACCENT);
+                        style::fill(batch, atlas, track, accent);
                     }
                     let lw = atlas.font.width_text(label);
                     let lx = wd.x + ((wd.w - lw) / 2.0).floor();
@@ -5475,6 +5743,12 @@ impl OptionsUi {
         drag: bool,
         right: bool,
     ) -> Vec<Event> {
+        if self.page() == Page::VoiceCustomize
+            && !right
+            && self.customize_pointer(s, x, y, size, drag)
+        {
+            return Vec::new();
+        }
         if self.resource_error.is_some() {
             if !drag
                 && !right
@@ -5889,6 +6163,11 @@ impl OptionsUi {
                         Act::VoiceRefresh => {
                             events.push(Event::Voice(crate::voice::VoiceCmd::Refresh))
                         }
+                        Act::VoiceResetPos => {
+                            s.extras.voice.heads_pos = None;
+                            s.extras.voice.badge_pos = None;
+                            events.push(Event::Changed);
+                        }
                         Act::ToggleVoice
                         | Act::VoiceMic
                         | Act::VoiceSound
@@ -6139,6 +6418,9 @@ impl OptionsUi {
     }
     pub fn release(&mut self) -> Vec<Event> {
         self.scrollbar_drag_y = None;
+        if std::mem::take(&mut self.voice_drag) != 0 {
+            return vec![Event::Changed];
+        }
         self.world_atlas.dragging = false;
         if let Some(p) = &mut self.pack_screen {
             p.release();
@@ -6877,6 +7159,32 @@ mod tests {
         let join = acts(&mut ui);
         assert!(join.contains(&Act::VoiceJoin));
         assert!(!join.contains(&Act::VoiceCreate));
+    }
+
+    #[test]
+    fn customize_position_drags_the_heads_and_the_badge() {
+        let mut s = Settings::default();
+        let mut ui = OptionsUi::default();
+        ui.show(Page::VoiceCustomize);
+        let size = (400.0, 225.0);
+        let (heads, badge) = ui.customize_rects(&s, size.0, size.1);
+        // Grab the heads column and move it to the lower right.
+        assert!(ui.customize_pointer(&mut s, heads[0] + 5.0, heads[1] + 5.0, size, false));
+        assert!(ui.customize_pointer(&mut s, 300.0, 120.0, size, true));
+        let (fx, fy) = s.extras.voice.heads_pos.expect("heads moved");
+        assert!(fx > 0.5 && fy > 0.4, "{fx} {fy}");
+        assert!(s.extras.voice.badge_pos.is_none());
+        assert!(!ui.release().is_empty());
+        // Grab the badge.
+        assert!(ui.customize_pointer(&mut s, badge[0] + 3.0, badge[1] + 3.0, size, false));
+        assert!(ui.customize_pointer(&mut s, 200.0, 100.0, size, true));
+        assert!(s.extras.voice.badge_pos.is_some());
+        ui.release();
+        // Empty space grabs nothing.
+        assert!(!ui.customize_pointer(&mut s, 390.0, 10.0, size, false));
+        // The saved spots survive the options file.
+        let text = s.extras.serialize();
+        assert!(text.contains("voiceHeadsPos") && text.contains("voiceBadgePos"));
     }
 
     #[test]

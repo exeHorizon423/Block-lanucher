@@ -1,7 +1,8 @@
 //! Pixel-art voice chat icons (microphone, speaker, eye, plug, group) drawn
 //! from small 16 x 16 bitmaps with plain rectangles, so the menu and the
 //! in-game indicators look the same and need no texture. The artwork is
-//! our own: a lilac / mint / coral palette on translucent plates.
+//! our own: white icons on black translucent plates, with a red slash
+//! when muted.
 
 use crate::hud::{HudAtlas, HudBatch, rgba};
 
@@ -17,10 +18,10 @@ pub enum VoiceIcon {
 
 /// Muted, disabled: coral red.
 pub const RED: u32 = 0xFF6363FF; // rgba(255, 99, 99)
-/// The idle icon colour: soft lilac.
-pub const LIGHT: u32 = 0xFFFDB5C4; // rgba(196, 181, 253)
-/// Talking: mint.
-pub const GREEN: u32 = 0xFFD4EA5E; // rgba(94, 234, 212)
+/// The idle icon colour: light grey.
+pub const LIGHT: u32 = 0xFFDCDCDC; // rgba(220, 220, 220)
+/// Talking: bright white.
+pub const GREEN: u32 = 0xFFFFFFFF;
 
 const MIC: [&str; 16] = [
     "......####......",
@@ -191,8 +192,8 @@ pub fn draw(
     }
 }
 
-/// The in-game badge: a translucent plate with the microphone. Muted (or
-/// voice off) shows the coral slash; talking glows mint.
+/// The in-game badge: a black translucent plate with the microphone. Muted
+/// (or voice off) shows the red slash and edge; talking turns white.
 pub const BADGE: f32 = 20.0;
 
 pub fn draw_badge(
@@ -203,13 +204,13 @@ pub fn draw_badge(
     muted: bool,
     talking: bool,
 ) {
-    batch.fill(atlas, x, y, BADGE, BADGE, rgba(10, 10, 16, 120));
+    batch.fill(atlas, x, y, BADGE, BADGE, rgba(0, 0, 0, 140));
     let edge = if muted {
         RED
     } else if talking {
         GREEN
     } else {
-        rgba(196, 181, 253, 90)
+        rgba(255, 255, 255, 70)
     };
     batch.fill(atlas, x, y, BADGE, 1.0, edge);
     batch.fill(atlas, x, y + BADGE - 1.0, BADGE, 1.0, edge);
@@ -228,9 +229,37 @@ pub fn draw_badge(
     );
 }
 
+/// Height of one head in the group column, with its gap.
+pub const HEAD_STEP: f32 = 22.0;
+
+/// Top-left of the group heads column for a saved fractional position,
+/// kept fully on screen for `count` heads.
+pub fn heads_origin(fx: f32, fy: f32, w: f32, h: f32, count: usize) -> (f32, f32) {
+    let col_h = HEAD_STEP * count.max(1) as f32;
+    let x = (fx * w).clamp(2.0, (w - 20.0).max(2.0));
+    let y = (fy * h).clamp(2.0, (h - col_h).max(2.0));
+    (x, y)
+}
+
+/// Top-left of the microphone badge for a saved fractional position.
+pub fn badge_origin(fx: f32, fy: f32, w: f32, h: f32) -> (f32, f32) {
+    (
+        (fx * w).clamp(0.0, (w - BADGE).max(0.0)),
+        (fy * h).clamp(0.0, (h - BADGE).max(0.0)),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saved_positions_stay_on_screen() {
+        let (x, y) = heads_origin(1.0, 1.0, 400.0, 200.0, 4);
+        assert!(x <= 380.0 && y <= 200.0 - 88.0);
+        let (x, y) = badge_origin(2.0, -1.0, 400.0, 200.0);
+        assert!(x <= 380.0 && y == 0.0);
+    }
 
     #[test]
     fn every_bitmap_is_16_by_16() {
