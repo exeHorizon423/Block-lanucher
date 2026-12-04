@@ -49,6 +49,87 @@ impl Game<'_> {
             ));
         }
         self.ui.options.voice_view = self.voice.view.clone();
+        // Skins for the heads of the group's members.
+        let members: Vec<u128> = self
+            .voice
+            .view
+            .group
+            .as_ref()
+            .map(|g| g.members.iter().map(|(u, _)| *u).collect())
+            .unwrap_or_default();
+        if !members.is_empty() {
+            self.update_remote_skins();
+            let skins = members
+                .into_iter()
+                .map(|u| {
+                    let skin = self
+                        .remote_skin_of(u)
+                        .unwrap_or_else(|| horizon_client::tab_list::default_skin(u).to_owned());
+                    (u, skin)
+                })
+                .collect();
+            self.ui.options.voice_skins = skins;
+        }
+    }
+
+    /// The heads of the voice group's members down the left edge, as in
+    /// Simple Voice Chat: a mint outline while a member talks, coral when
+    /// muted.
+    fn draw_voice_group_heads(&self, batch: &mut HudBatch) {
+        let Some(group) = self.voice.view.group.as_ref() else {
+            return;
+        };
+        let atlas = &self.gui.atlas;
+        let mut y = 44.0;
+        for (uuid, _) in group.members.iter().take(8) {
+            let skin = self
+                .ui
+                .options
+                .voice_skins
+                .get(uuid)
+                .cloned()
+                .unwrap_or_else(|| horizon_client::tab_list::default_skin(*uuid).to_owned());
+            let talking = self.voice.is_talking(*uuid) || self.voice.self_talking();
+            let muted = self
+                .voice
+                .flags_of(*uuid)
+                .is_some_and(horizon_client::voice::VoiceClient::is_muted);
+            let edge = if talking && !muted {
+                Some(voice_icons::GREEN)
+            } else if muted {
+                Some(voice_icons::RED)
+            } else {
+                None
+            };
+            let x = 4.0;
+            batch.fill(
+                atlas,
+                x - 2.0,
+                y - 2.0,
+                20.0,
+                20.0,
+                horizon_client::hud::rgba(8, 8, 14, 140),
+            );
+            if let Some(c) = edge {
+                batch.fill(atlas, x - 2.0, y - 2.0, 20.0, 1.0, c);
+                batch.fill(atlas, x - 2.0, y + 17.0, 20.0, 1.0, c);
+                batch.fill(atlas, x - 2.0, y - 2.0, 1.0, 20.0, c);
+                batch.fill(atlas, x + 17.0, y - 2.0, 1.0, 20.0, c);
+            }
+            let mut face = Vec::new();
+            horizon_client::tab_list::face(
+                &mut face,
+                &skin,
+                x as i32,
+                y as i32,
+                16,
+                true,
+                false,
+                u32::MAX,
+            );
+            horizon_client::hud_layout::paint(batch, atlas, &face);
+            y += 22.0;
+        }
     }
 
     /// Draws the player's own badge is done in `draw_extras`; this draws the
@@ -59,6 +140,9 @@ impl Game<'_> {
         let Some(remote) = self.remote.as_ref() else {
             return;
         };
+        if v.enabled && self.title.is_none() {
+            self.draw_voice_group_heads(batch);
+        }
         if !v.enabled || self.title.is_some() || !self.voice.connected() {
             return;
         }
@@ -77,7 +161,13 @@ impl Game<'_> {
                 .voice
                 .flags_of(uuid)
                 .is_some_and(horizon_client::voice::VoiceClient::is_muted);
-            if !talking && !muted {
+            let in_group = self
+                .voice
+                .view
+                .group
+                .as_ref()
+                .is_some_and(|g| g.members.iter().any(|(u, _)| *u == uuid));
+            if !talking && !muted && !in_group {
                 continue;
             }
             let p = horizon_client::volt_features::project_waypoint(
@@ -98,15 +188,32 @@ impl Game<'_> {
             } else {
                 (voice_icons::GREEN, false)
             };
+            let plate = if in_group { 38.0 } else { 20.0 };
+            let x = if in_group { x - 9.0 } else { x };
             batch.fill(
                 &self.gui.atlas,
                 x - 2.0,
                 y - 1.0,
-                20.0,
+                plate,
                 18.0,
-                horizon_client::hud::rgba(12, 12, 18, 150),
+                horizon_client::hud::rgba(8, 8, 14, 140),
             );
-            voice_icons::draw(batch, &self.gui.atlas, VoiceIcon::Mic, x, y, 1.0, col, off);
+            if talking || muted {
+                voice_icons::draw(batch, &self.gui.atlas, VoiceIcon::Mic, x, y, 1.0, col, off);
+            }
+            if in_group {
+                let gx = if talking || muted { x + 18.0 } else { x + 9.0 };
+                voice_icons::draw(
+                    batch,
+                    &self.gui.atlas,
+                    VoiceIcon::Group,
+                    gx,
+                    y,
+                    1.0,
+                    voice_icons::LIGHT,
+                    false,
+                );
+            }
         }
     }
 }

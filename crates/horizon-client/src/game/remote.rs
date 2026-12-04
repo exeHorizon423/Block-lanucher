@@ -4716,6 +4716,10 @@ impl Game<'_> {
     /// `PlayerInfo.getSkin` for every player entity, including NPCs that are
     /// never in the tab list: resolve each profile's textures and give the
     /// level's player models their skin.
+    /// The downloaded skin texture of a player, if it is ready.
+    pub(super) fn remote_skin_of(&self, uuid: u128) -> Option<String> {
+        self.remote.as_ref()?.skins.get(&uuid).cloned()
+    }
     pub(super) fn update_remote_skins(&mut self) {
         let Some(r) = self.remote.as_mut() else {
             return;

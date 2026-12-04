@@ -1929,6 +1929,8 @@ pub struct OptionsUi {
     voice_hint: String,
     /// The compact floating voice panel `[x, y, w, h]`, set by `layout`.
     voice_panel: [f32; 4],
+    /// Skin texture per group member, filled by the game for the heads.
+    pub voice_skins: std::collections::HashMap<u128, String>,
     /// Active world context `(scope, dimension, [x, y, z])` for the Waypoints page.
     pub waypoint_context: Option<(String, String, [i32; 3])>,
     /// Packs: the packs found and the selection the screen opens with.
@@ -1999,6 +2001,7 @@ impl Default for OptionsUi {
             voice_form: 0,
             voice_hint: String::new(),
             voice_panel: [0.0; 4],
+            voice_skins: std::collections::HashMap::new(),
             waypoint_context: None,
             pack_infos: Vec::new(),
             pack_selection: Vec::new(),
@@ -4520,6 +4523,14 @@ impl OptionsUi {
         let pw = (310.0 * K + 20.0).floor();
         self.voice_panel = [cx - (pw / 2.0).floor(), dy, pw, total];
     }
+    /// Whether the shared edit box exists on screen: always on Waypoints,
+    /// on the group page only inside a Create / Join form.
+    fn edit_box_live(&self) -> bool {
+        self.page() == Page::Waypoints
+            || (self.page() == Page::VoiceGroup
+                && self.voice_form != 0
+                && self.voice_view.group.is_none())
+    }
     fn clamp_scroll(&mut self, top: f32, bottom: f32, content: f32) {
         let max = (content - (bottom - top)).max(0.0);
         self.scroll = self.scroll.clamp(0.0, max);
@@ -5208,6 +5219,30 @@ impl OptionsUi {
                 WKind::Text { text, .. } => {
                     let tw = atlas.font.width_text(text);
                     batch.text_styled(atlas, text, (w - tw) / 2.0, wd.y, note_col, true);
+                    // A group member's row gets the player's head.
+                    if let Some(g) = &self.voice_view.group
+                        && self.page() == Page::VoiceGroup
+                    {
+                        let plain = text.plain();
+                        if let Some((uuid, _)) = g.members.iter().find(|(_, n)| *n == plain) {
+                            let skin =
+                                self.voice_skins.get(uuid).cloned().unwrap_or_else(|| {
+                                    crate::tab_list::default_skin(*uuid).to_owned()
+                                });
+                            let mut face = Vec::new();
+                            crate::tab_list::face(
+                                &mut face,
+                                &skin,
+                                ((w - tw) / 2.0 - 11.0) as i32,
+                                wd.y as i32,
+                                8,
+                                true,
+                                false,
+                                u32::MAX,
+                            );
+                            crate::hud_layout::paint(batch, atlas, &face);
+                        }
+                    }
                 }
                 _ => {}
             }
@@ -5654,8 +5689,11 @@ impl OptionsUi {
             }
         }
         if !drag && matches!(self.page(), Page::Waypoints | Page::VoiceGroup) {
+            // The group page only has a live edit box inside a Create / Join
+            // form. Elsewhere its old rectangle must not swallow clicks.
+            let live = self.edit_box_live();
             let nb = &mut self.waypoint_name;
-            nb.focused = ui::hovered((x, y), nb.x, nb.y, nb.width, nb.height);
+            nb.focused = live && ui::hovered((x, y), nb.x, nb.y, nb.width, nb.height);
             if nb.focused {
                 nb.click(atlas, x, false, false);
                 events.push(Event::ButtonClick);
@@ -6881,6 +6919,19 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_group_edit_box_only_takes_clicks_inside_a_form() {
+        let mut ui = OptionsUi::default();
+        ui.show(Page::VoiceGroup);
+        // The chooser: its old edit-box rectangle must not catch a tap on
+        // "Join Group".
+        assert!(!ui.edit_box_live());
+        ui.voice_form = 2;
+        assert!(ui.edit_box_live());
+        ui.voice_form = 0;
+        assert!(!ui.edit_box_live());
     }
 
     #[test]
