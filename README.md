@@ -152,7 +152,7 @@ This project is not affiliated with or endorsed by Mojang or Microsoft. Minecraf
 
 **Singleplayer notworking mod**
 
-**server working**
+**server working mod**
 
 > [!NOTE]
 > 📦 **Notice:** a **new release is now available** on the [Releases page](https://github.com/exeHorizon423/volt-launcher-ui-bypass-edition/releases). Please download the newest one, and **do not get confused by the names of older releases**, which may look similar.
