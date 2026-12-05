@@ -22,6 +22,8 @@ pub const PROTOCOL_VERSION: u8 = 1;
 pub const SAMPLE_RATE: u32 = 16_000;
 pub const FRAME_SAMPLES: usize = 320;
 const FLAG_MUTED: u8 = 1;
+/// Audio-down mode of a group member's voice (the plugin's `MODE_GROUP`).
+const MODE_GROUP: u8 = 1;
 const FLAG_OFF: u8 = 2;
 
 /// The payload of the `minecraft:register` message announcing our channel.
@@ -395,6 +397,37 @@ pub fn parse_audio_down(body: &[u8]) -> Option<(u128, u8, u8, &[u8])> {
 
 // ───────────────────────────── playback state ─────────────────────────────
 
+/// Group voices are sent at full gain whatever the distance; this lifts them
+/// to a comfortable level next to game sound.
+const GROUP_BOOST: f32 = 1.8;
+/// Nearby voices get a smaller lift on top of the softened distance curve.
+const NEARBY_BOOST: f32 = 1.25;
+
+/// The loudness of one relayed voice. The server sends `255 * (1 - d / range)^1.5`
+/// for nearby players, which is very steep: half way out it is only a third
+/// as loud. The square root keeps the order (closer is louder, the edge of the
+/// range is quiet) but lets players well inside the range be heard clearly.
+pub fn playback_gain(gain: u8, mode: u8) -> f32 {
+    if mode == MODE_GROUP {
+        GROUP_BOOST
+    } else {
+        (f32::from(gain) / 255.0).sqrt() * NEARBY_BOOST
+    }
+}
+
+/// A transparent limiter: samples below 0.8 pass unchanged, louder ones are
+/// folded smoothly toward 1.0 instead of being clipped flat.
+pub fn soft_limit(x: f32) -> f32 {
+    const KNEE: f32 = 0.8;
+    let a = x.abs();
+    if a <= KNEE {
+        x
+    } else {
+        let room = 1.0 - KNEE;
+        x.signum() * (KNEE + room * ((a - KNEE) / room).tanh())
+    }
+}
+
 const PREBUFFER: usize = FRAME_SAMPLES * 3;
 const MAX_QUEUE: usize = FRAME_SAMPLES * 12;
 
@@ -414,14 +447,14 @@ pub struct Playback {
 }
 
 impl Playback {
-    pub fn push(&mut self, sender: u128, gain: u8, pcm: &[i16]) {
+    pub fn push(&mut self, sender: u128, gain: u8, mode: u8, pcm: &[i16]) {
         let v = self.voices.entry(sender).or_insert_with(|| Voice {
             queue: VecDeque::new(),
             gain: 1.0,
             started: false,
             last: Instant::now(),
         });
-        v.gain = f32::from(gain) / 255.0;
+        v.gain = playback_gain(gain, mode);
         v.last = Instant::now();
         if v.queue.len() + pcm.len() > MAX_QUEUE {
             // Far behind: drop the oldest audio so speech stays current.
@@ -466,7 +499,7 @@ impl Playback {
             }
         }
         for s in out.iter_mut() {
-            *s = s.clamp(-1.0, 1.0);
+            *s = soft_limit(*s);
         }
     }
 }
@@ -539,6 +572,74 @@ impl Downsampler {
 }
 
 // ───────────────────────────── the client ─────────────────────────────
+
+/// What a phone microphone needs before its audio is sent: RNNoise takes
+/// the background noise out (fans, wind, street, keyboard), then a slow
+/// automatic gain brings quiet speakers up to a steady level.
+///
+/// RNNoise works on 48 kHz frames of 480 samples; the voice path is 16 kHz
+/// frames of 320, so each frame is raised by 3, cleaned in two RNNoise
+/// frames and brought back. That costs about two RNNoise frames per 20 ms,
+/// which is light enough for a low-end ARM64 phone.
+pub struct MicProcessor {
+    rnn: Box<nnnoiseless::DenoiseState<'static>>,
+    last: f32,
+    agc: f32,
+}
+
+/// The speech level the automatic gain aims for (RMS of 16-bit samples).
+const AGC_TARGET: f32 = 3000.0;
+/// Below this cleaned level a frame is noise or silence: the gain holds
+/// instead of pumping the room up.
+const AGC_FLOOR: f32 = 250.0;
+
+impl Default for MicProcessor {
+    fn default() -> Self {
+        Self {
+            rnn: nnnoiseless::DenoiseState::new(),
+            last: 0.0,
+            agc: 1.0,
+        }
+    }
+}
+
+impl MicProcessor {
+    /// Cleans one frame. Returns the frame to send and its level before
+    /// the automatic gain (what the voice-activation threshold compares).
+    pub fn process(&mut self, frame: &[i16]) -> (Vec<i16>, f32) {
+        let mut up = [0.0f32; FRAME_SAMPLES * 3];
+        for (i, &s) in frame.iter().take(FRAME_SAMPLES).enumerate() {
+            let cur = f32::from(s);
+            let step = (cur - self.last) / 3.0;
+            up[i * 3] = self.last + step;
+            up[i * 3 + 1] = self.last + 2.0 * step;
+            up[i * 3 + 2] = cur;
+            self.last = cur;
+        }
+        let mut clean = [0.0f32; FRAME_SAMPLES * 3];
+        const N: usize = nnnoiseless::FRAME_SIZE;
+        for k in 0..(FRAME_SAMPLES * 3 / N) {
+            let (a, b) = (k * N, (k + 1) * N);
+            self.rnn.process_frame(&mut clean[a..b], &up[a..b]);
+        }
+        let mut out = [0.0f32; FRAME_SAMPLES];
+        for (i, o) in out.iter_mut().enumerate() {
+            *o = (clean[i * 3] + clean[i * 3 + 1] + clean[i * 3 + 2]) / 3.0;
+        }
+        let level = (out.iter().map(|s| s * s).sum::<f32>() / FRAME_SAMPLES as f32).sqrt();
+        if level >= AGC_FLOOR {
+            let want = (AGC_TARGET / level).clamp(0.6, 4.0);
+            // Quick to turn down loud speech, slow to turn quiet speech up.
+            let rate = if want < self.agc { 0.3 } else { 0.04 };
+            self.agc += (want - self.agc) * rate;
+        }
+        let pcm = out
+            .iter()
+            .map(|s| (soft_limit(s * self.agc / 32768.0) * 32767.0) as i16)
+            .collect();
+        (pcm, level)
+    }
+}
 
 #[derive(Default)]
 struct Shared {
@@ -849,11 +950,11 @@ fn start_connection(shared: Arc<Shared>, host: &str, h: &Hello) -> Result<(), St
                             if !shared.sound_on.load(Ordering::Relaxed) {
                                 continue;
                             }
-                            if let Some((sender, gain, _mode, frame)) = parse_audio_down(&body)
+                            if let Some((sender, gain, mode, frame)) = parse_audio_down(&body)
                                 && let Some(pcm) = adpcm_decode(frame)
                                 && let Ok(mut p) = shared.playback.lock()
                             {
-                                p.push(sender, gain, &pcm);
+                                p.push(sender, gain, mode, &pcm);
                             }
                         }
                         _ => {}
@@ -1039,6 +1140,7 @@ pub struct MicSink {
     session: u32,
     rate: u32,
     down: Downsampler,
+    mic: MicProcessor,
     pcm: Vec<i16>,
     enc: AdpcmEncoder,
     seq: u32,
@@ -1067,6 +1169,7 @@ impl MicSink {
             session,
             rate,
             down: Downsampler::default(),
+            mic: MicProcessor::default(),
             pcm: Vec::new(),
             enc: AdpcmEncoder::default(),
             seq: 0,
@@ -1078,17 +1181,22 @@ impl MicSink {
         self.down.run(samples, self.rate, &mut self.pcm);
         while self.pcm.len() >= FRAME_SAMPLES {
             let frame: Vec<i16> = self.pcm.drain(..FRAME_SAMPLES).collect();
+            // Not on a voice server: nothing to send or measure, and no
+            // reason to spend phone battery cleaning the room's noise.
+            if !self.shared.connected.load(Ordering::Relaxed) {
+                self.hang = 0;
+                self.shared.self_talking.store(false, Ordering::Relaxed);
+                self.shared.level.store(0, Ordering::Relaxed);
+                continue;
+            }
             let gain = self.shared.mic_percent.load(Ordering::Relaxed) as f32 / 100.0;
             let frame: Vec<i16> = frame
                 .iter()
                 .map(|&s| (f32::from(s) * gain).clamp(-32768.0, 32767.0) as i16)
                 .collect();
-            let rms = (frame
-                .iter()
-                .map(|&s| f32::from(s) * f32::from(s))
-                .sum::<f32>()
-                / FRAME_SAMPLES as f32)
-                .sqrt();
+            // Noise out first: the level, the threshold and the meter all
+            // judge the cleaned voice, not the room.
+            let (frame, rms) = self.mic.process(&frame);
             // The setup guide's meter works even while the mic is off.
             self.shared.level.store(rms as u32, Ordering::Relaxed);
             if !self.shared.mic_on.load(Ordering::Relaxed)
@@ -1212,12 +1320,64 @@ mod tests {
     }
 
     #[test]
+    fn rnnoise_takes_steady_noise_down_and_keeps_the_frame_size() {
+        // A deterministic noise floor, about 1200 RMS, over 1.5 s.
+        let mut seed = 12345u32;
+        let mut noise = move || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            ((seed >> 16) as i32 - 32768) as f32 / 32768.0 * 2000.0
+        };
+        let mut mp = MicProcessor::default();
+        let mut last = 0.0;
+        let mut before = 0.0;
+        for n in 0..75 {
+            let frame: Vec<i16> = (0..FRAME_SAMPLES).map(|_| noise() as i16).collect();
+            before = (frame.iter().map(|&s| f32::from(s).powi(2)).sum::<f32>()
+                / FRAME_SAMPLES as f32)
+                .sqrt();
+            let (out, level) = mp.process(&frame);
+            assert_eq!(out.len(), FRAME_SAMPLES);
+            if n == 74 {
+                last = level;
+            }
+        }
+        assert!(before > 900.0, "{before}");
+        assert!(last < before * 0.5, "noise {before} -> {last}");
+    }
+
+    #[test]
+    fn the_automatic_gain_never_boosts_silence() {
+        let mut mp = MicProcessor::default();
+        for _ in 0..50 {
+            let (out, level) = mp.process(&[0i16; FRAME_SAMPLES]);
+            assert!(level < 1.0);
+            assert!(out.iter().all(|&s| s.abs() < 2));
+        }
+    }
+
+    #[test]
+    fn group_voices_are_loud_and_nearby_ones_fall_with_distance() {
+        assert!(playback_gain(255, MODE_GROUP) > 1.5);
+        let near = playback_gain(255, 0);
+        let mid = playback_gain(90, 0);
+        let edge = playback_gain(8, 0);
+        assert!(near > mid && mid > edge, "{near} {mid} {edge}");
+        // Half way out the server sends 90; it is now clearly audible.
+        assert!(mid > 0.6, "{mid}");
+        assert!(edge < 0.3, "{edge}");
+        // The limiter folds peaks instead of clipping and keeps quiet audio.
+        assert_eq!(soft_limit(0.5), 0.5);
+        assert!(soft_limit(3.0) <= 1.0 && soft_limit(3.0) > 0.95);
+        assert!(soft_limit(-3.0) >= -1.0);
+    }
+
+    #[test]
     fn a_muted_or_quieter_speaker_is_trimmed_and_others_are_not() {
         let frame = vec![1000i16; FRAME_SAMPLES];
         let mut p = Playback::default();
         for who in [1u128, 2, 3] {
             for _ in 0..3 {
-                p.push(who, 255, &frame);
+                p.push(who, 255, 1, &frame);
             }
         }
         p.set_trim(&[(1, 0.0), (2, 0.5)]);
@@ -1225,21 +1385,26 @@ mod tests {
         p.mix(10, 1.0, &mut out);
         // 1 is silent, 2 plays at half, 3 at full: 0.5 + 1.0 of 1000/32768.
         let one = 1000.0 / 32768.0;
-        assert!((out[0] - one * 1.5).abs() < 1e-4, "{}", out[0]);
+        assert!(
+            (out[0] - one * 1.5 * GROUP_BOOST).abs() < 1e-4,
+            "{}",
+            out[0]
+        );
     }
 
     #[test]
     fn playback_waits_for_a_prebuffer_then_mixes() {
         let mut p = Playback::default();
         let frame = vec![1000i16; FRAME_SAMPLES];
-        p.push(1, 255, &frame);
+        p.push(1, 255, 1, &frame);
         let mut out = Vec::new();
         p.mix(FRAME_SAMPLES, 1.0, &mut out);
         assert!(out.iter().all(|s| *s == 0.0), "still buffering");
-        p.push(1, 255, &frame);
-        p.push(1, 255, &frame);
+        p.push(1, 255, 1, &frame);
+        p.push(1, 255, 1, &frame);
         p.mix(10, 1.0, &mut out);
-        assert!(out[0] > 0.02 && out[0] < 0.04);
+        let expected = 1000.0 / 32768.0 * GROUP_BOOST;
+        assert!((out[0] - expected).abs() < 1e-4, "{}", out[0]);
         assert!(p.talking(1) && !p.talking(2));
     }
 

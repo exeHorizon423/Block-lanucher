@@ -174,6 +174,11 @@ impl VoiceConfig {
         }
     }
     /// 0, 25, ... 200 percent, then round again.
+    /// The mute switch: not muted -> muted -> not muted. The one place the
+    /// menu button and the keys go through.
+    pub fn toggle_mic(&mut self) {
+        self.mic = !self.mic;
+    }
     /// How loud a group member plays here, as a fraction (0 = muted).
     pub fn peer_gain(&self, uuid: u128) -> f32 {
         if self.muted_players.contains(&uuid) {
@@ -1010,7 +1015,9 @@ impl Extras {
                 "voiceMenuKey" if value.starts_with("key.") => e.voice.menu_key = value.to_owned(),
                 "voiceMuteKey" if value.starts_with("key.") => e.voice.mute_key = value.to_owned(),
                 "voicePttKey" if value.starts_with("key.") => e.voice.ptt_key = value.to_owned(),
-                "voiceMic" => e.voice.mic = flag(e.voice.mic),
+                // The microphone always starts open (not muted): an old
+                // saved mute must not leave a player silent after a restart.
+                "voiceMic" => {}
                 "voiceSound" => e.voice.sound = flag(e.voice.sound),
                 "voicePushToTalk" => e.voice.push_to_talk = flag(e.voice.push_to_talk),
                 "voiceMicVolume" => {
@@ -1618,7 +1625,6 @@ impl Extras {
         push("voiceMenuKey", &self.voice.menu_key);
         push("voiceMuteKey", &self.voice.mute_key);
         push("voicePttKey", &self.voice.ptt_key);
-        push("voiceMic", bool_text(self.voice.mic));
         push("voiceSound", bool_text(self.voice.sound));
         push("voicePushToTalk", bool_text(self.voice.push_to_talk));
         push("voiceMicVolume", &self.voice.mic_volume.to_string());

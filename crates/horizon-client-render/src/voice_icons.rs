@@ -22,6 +22,10 @@ pub const RED: u32 = 0xFF6363FF; // rgba(255, 99, 99)
 pub const LIGHT: u32 = 0xFFDCDCDC; // rgba(220, 220, 220)
 /// Talking: bright white.
 pub const GREEN: u32 = 0xFFFFFFFF;
+/// Microphone open (not muted): green.
+pub const MIC_ON: u32 = 0xFF64DC50; // rgba(80, 220, 100)
+/// Microphone muted: red.
+pub const MIC_OFF: u32 = 0xFF4646F0; // rgba(240, 70, 70)
 
 const MIC: [&str; 16] = [
     "......####......",
@@ -205,18 +209,25 @@ pub fn draw_badge(
     talking: bool,
 ) {
     batch.fill(atlas, x, y, BADGE, BADGE, rgba(0, 0, 0, 140));
+    // Not muted is always green, muted always red; talking is brighter.
     let edge = if muted {
-        RED
+        MIC_OFF
     } else if talking {
-        GREEN
+        0xFF8CFF78
     } else {
-        rgba(255, 255, 255, 70)
+        MIC_ON
     };
     batch.fill(atlas, x, y, BADGE, 1.0, edge);
     batch.fill(atlas, x, y + BADGE - 1.0, BADGE, 1.0, edge);
     batch.fill(atlas, x, y, 1.0, BADGE, edge);
     batch.fill(atlas, x + BADGE - 1.0, y, 1.0, BADGE, edge);
-    let col = if talking && !muted { GREEN } else { LIGHT };
+    let col = if muted {
+        MIC_OFF
+    } else if talking {
+        0xFF8CFF78
+    } else {
+        MIC_ON
+    };
     draw(
         batch,
         atlas,

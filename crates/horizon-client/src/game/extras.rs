@@ -439,7 +439,7 @@ impl Game<'_> {
             && (self.settings.extras.voice.mute_key == name
                 || self.settings.extras.voice.ptt_key == name)
         {
-            self.settings.extras.voice.mic = !self.settings.extras.voice.mic;
+            self.settings.extras.voice.toggle_mic();
             self.settings.save(&Self::options_path());
             return true;
         }
@@ -878,7 +878,6 @@ impl Game<'_> {
             let talking = self.voice.self_talking();
             if voice.enabled
                 && voice.hud_icon
-                && (!voice.hud_talking_only || talking || !voice.mic)
                 && self.title.is_none()
                 && (voice.badge_pos.is_some() || visible(voice.hud_corner))
             {

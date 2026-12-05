@@ -205,38 +205,33 @@ impl Game<'_> {
             if !p.in_front || !p.on_screen || p.distance > 48.0 || p.distance < 0.5 {
                 continue;
             }
-            let (x, y) = (p.screen_x - 8.0, p.screen_y - 16.0);
-            // Speaker while they talk, a slashed microphone while muted.
-            let (glyph, col, off) = if muted {
-                (VoiceIcon::Mic, voice_icons::LIGHT, true)
-            } else {
-                (VoiceIcon::Speaker, voice_icons::GREEN, false)
-            };
-            let plate = if in_group { 38.0 } else { 20.0 };
-            let x = if in_group { x - 9.0 } else { x };
-            batch.fill(
-                &self.gui.atlas,
-                x - 2.0,
-                y - 1.0,
-                plate,
-                18.0,
-                horizon_client::hud::rgba(0, 0, 0, 140),
-            );
-            if talking || muted {
-                voice_icons::draw(batch, &self.gui.atlas, glyph, x, y, 1.0, col, off);
+            // Tiny, like Simple Voice Chat's: 8 px icons on a thin plate,
+            // centred just above the name tag so names and gameplay stay clear.
+            const ICON: f32 = 8.0;
+            const STEP: f32 = 9.0;
+            let mut icons: Vec<(VoiceIcon, u32, bool)> = Vec::new();
+            if muted {
+                icons.push((VoiceIcon::Mic, voice_icons::MIC_OFF, true));
+            } else if talking {
+                icons.push((VoiceIcon::Speaker, voice_icons::MIC_ON, false));
             }
             if in_group {
-                let gx = if talking || muted { x + 18.0 } else { x + 9.0 };
-                voice_icons::draw(
-                    batch,
-                    &self.gui.atlas,
-                    VoiceIcon::Group,
-                    gx,
-                    y,
-                    1.0,
-                    voice_icons::LIGHT,
-                    false,
-                );
+                icons.push((VoiceIcon::Group, voice_icons::LIGHT, false));
+            }
+            let width = icons.len() as f32 * STEP + 1.0;
+            let x = (p.screen_x - width / 2.0).round();
+            let y = (p.screen_y - 14.0).round();
+            batch.fill(
+                &self.gui.atlas,
+                x,
+                y - 1.0,
+                width,
+                ICON + 2.0,
+                horizon_client::hud::rgba(0, 0, 0, 110),
+            );
+            for (n, (glyph, col, off)) in icons.into_iter().enumerate() {
+                let ix = x + 1.0 + n as f32 * STEP;
+                voice_icons::draw(batch, &self.gui.atlas, glyph, ix, y, 0.5, col, off);
             }
         }
     }

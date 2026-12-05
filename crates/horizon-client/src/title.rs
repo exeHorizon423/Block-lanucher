@@ -92,7 +92,7 @@ fn recover_issues(dir: &Path) -> [Option<crate::save::DatIssue>; 2] {
 /// edition banner's top 14 of 16 rows overlapping its bottom by 7.
 fn draw_logo(atlas: &HudAtlas, batch: &mut HudBatch, w: f32) {
     // The maker's credit over the logo, in the vanilla menu's small print.
-    let credit = "MADE BY ENTITYBRIAN";
+    let credit = "MADE BY exeHorizon423";
     let tw = HudBatch::text_width(atlas, credit);
     batch.text(
         atlas,
@@ -109,12 +109,17 @@ fn draw_logo(atlas: &HudAtlas, batch: &mut HudBatch, w: f32) {
         256.0,
         64.0,
     );
-    batch.sprite_region(
+    // The edition line under the logo. The banner texture only knows
+    // "VOLT EDITION", so the longer name is set as text in the same spot.
+    let edition = "VOLT UI BYPASS EDITION";
+    let ew = HudBatch::text_width(atlas, edition);
+    batch.text(
         atlas,
-        crate::title_edition::SPRITE,
-        [(w / 2.0).floor() - 64.0, 30.0 + 44.0 - 7.0, 128.0, 14.0],
-        128.0,
-        16.0,
+        edition,
+        (w / 2.0).floor() - (ew.ceil() / 2.0).floor(),
+        30.0 + 44.0 - 4.0,
+        rgba(255, 255, 255, 255),
+        true,
     );
 }
 

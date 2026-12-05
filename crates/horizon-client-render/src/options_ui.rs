@@ -5610,7 +5610,14 @@ impl OptionsUi {
                         _ => None,
                     };
                     if let (Some((glyph, on, _)), true) = (icon, wd.w < 40.0) {
-                        let col = if on {
+                        let col = if matches!(act, Act::VoiceMic) {
+                            // The microphone is green when open, red when muted.
+                            if on {
+                                crate::voice_icons::MIC_ON
+                            } else {
+                                crate::voice_icons::MIC_OFF
+                            }
+                        } else if on {
                             crate::voice_icons::LIGHT
                         } else {
                             style::MUTED
@@ -6435,7 +6442,7 @@ impl OptionsUi {
                             let v = &mut s.extras.voice;
                             match act {
                                 Act::ToggleVoice => v.enabled = !v.enabled,
-                                Act::VoiceMic => v.mic = !v.mic,
+                                Act::VoiceMic => v.toggle_mic(),
                                 Act::VoiceSound => v.sound = !v.sound,
                                 Act::VoiceHudIcon => v.cycle_hud_icon(),
                                 Act::VoiceHudCorner => v.hud_corner = v.hud_corner.cycle(right),
