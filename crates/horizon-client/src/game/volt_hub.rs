@@ -1,5 +1,5 @@
 //! Volt Hub: the in-game overlay (crimson on dark, left sidebar) that
-//! fronts the Volt Recorder, Replay, quick toggles, performance controls
+//! fronts the Volt Recorder, quick toggles, performance controls
 //! and screenshots. A `VOLT` pill on the HUD (or F10) opens it; while it
 //! is closed nothing here costs a frame anything beyond that pill.
 use super::*;
@@ -10,7 +10,6 @@ use horizon_client::ui_theme::{Face, Ui};
 pub(super) enum HubTab {
     #[default]
     Recorder,
-    Replay,
     Controls,
     Toggles,
     Performance,
@@ -19,9 +18,8 @@ pub(super) enum HubTab {
 }
 
 impl HubTab {
-    const ALL: [HubTab; 7] = [
+    const ALL: [HubTab; 6] = [
         HubTab::Recorder,
-        HubTab::Replay,
         HubTab::Controls,
         HubTab::Toggles,
         HubTab::Performance,
@@ -31,7 +29,6 @@ impl HubTab {
     fn label(self) -> &'static str {
         match self {
             HubTab::Recorder => "Recorder",
-            HubTab::Replay => "Replay",
             HubTab::Controls => "Controls",
             HubTab::Toggles => "Quick Toggles",
             HubTab::Performance => "Performance",
@@ -63,7 +60,6 @@ enum Act {
     PurgeRam,
     FpsCounter,
     Keystrokes,
-    ReplayButton,
     TakeScreenshot,
     /// Applies the saved control layout at this index live, no restart.
     ApplyControlPreset(usize),
@@ -197,20 +193,18 @@ impl Game<'_> {
         false
     }
 
-    /// Stops the recorder when its session cannot continue (a replay took
-    /// the frame capture, or the capture itself was torn down).
+    /// Stops the recorder when its session cannot continue (the capture
+    /// itself was torn down).
     pub(super) fn volt_recorder_tick(&mut self) {
         // Recording runs anywhere the renderer draws — the home screen,
         // menus, loading, in game — so a recording started from the
-        // dashboard never dies by itself. It stops only when a replay
-        // takes the capture over or the renderer dropped the sink (the
-        // file is finalized and saved either way).
+        // dashboard never dies by itself. It stops only when the renderer
+        // dropped the sink (the file is finalized and saved either way).
         if self.recorder.is_some()
-            && (self.replay_control().is_some()
-                || self
-                    .renderer
-                    .as_ref()
-                    .is_none_or(|r| r.video_sink.is_none()))
+            && self
+                .renderer
+                .as_ref()
+                .is_none_or(|r| r.video_sink.is_none())
         {
             self.volt_recorder_stop();
         }
@@ -230,10 +224,6 @@ impl Game<'_> {
     fn volt_recorder_toggle(&mut self) {
         if self.recorder.is_some() {
             self.volt_recorder_stop();
-            return;
-        }
-        if self.replay_control().is_some() {
-            self.volt_hub.status = "Finish the replay first.".to_string();
             return;
         }
         if self
@@ -322,7 +312,7 @@ impl Game<'_> {
     }
 
     /// The logo's own gesture, owning its touch from press to release like
-    /// the floating replay button: a tap opens the hub, a drag moves the
+    /// a floating button: a tap opens the hub, a drag moves the
     /// logo anywhere on screen. Idle frames reject in a couple of compares.
     pub(super) fn volt_hub_logo_touch(
         &mut self,
@@ -347,13 +337,8 @@ impl Game<'_> {
         let owns = self.volt_hub.drag.as_ref().is_some_and(|d| d.id == id);
         // The logo rides over every in-game screen (pause, settings,
         // inventory, chat), so its gesture starts on any of them; only a
-        // hidden GUI or a watched replay leaves the touch alone.
-        if !owns
-            && (phase != TouchPhase::Started
-                || self.volt_hub.open
-                || self.ui.hide_gui
-                || self.replay_control().is_some())
-        {
+        // hidden GUI leaves the touch alone.
+        if !owns && (phase != TouchPhase::Started || self.volt_hub.open || self.ui.hide_gui) {
             return false;
         }
         let (w, h) = self.gui_size();
@@ -448,8 +433,8 @@ impl Game<'_> {
 
     pub(super) fn try_click_volt_hub_overlay(&mut self, cursor: (f32, f32)) -> bool {
         // The hub stays usable over every in-game screen; only a hidden
-        // GUI or a watched replay drops it.
-        if self.ui.hide_gui || self.replay_control().is_some() {
+        // GUI drops it.
+        if self.ui.hide_gui {
             self.volt_hub.open = false;
             self.volt_hub.targets.clear();
             return false;
@@ -601,11 +586,6 @@ impl Game<'_> {
             }
             Act::Keystrokes => {
                 self.settings.extras.keystrokes = !self.settings.extras.keystrokes;
-                self.settings.save(&Self::options_path());
-            }
-            Act::ReplayButton => {
-                self.settings.extras.volt_qol.replay_button =
-                    !self.settings.extras.volt_qol.replay_button;
                 self.settings.save(&Self::options_path());
             }
             Act::TakeScreenshot => {
@@ -1301,33 +1281,6 @@ impl Game<'_> {
                         ),
                     );
                 }
-                HubTab::Replay => {
-                    row(
-                        &mut ui,
-                        &mut targets,
-                        &mut y,
-                        "Floating replay button",
-                        if self.settings.extras.volt_qol.replay_button {
-                            "ON"
-                        } else {
-                            "OFF"
-                        },
-                        Some(Act::ReplayButton),
-                    );
-                    let replays = Self::scan_replay_list();
-                    if replays.is_empty() {
-                        note(&mut ui, &mut y, "No replays yet.");
-                    } else {
-                        for r in replays.iter().take(7) {
-                            row(&mut ui, &mut targets, &mut y, &r.title, &r.line, None);
-                        }
-                    }
-                    note(
-                        &mut ui,
-                        &mut y,
-                        "Watch & export to MP4 from the launcher's Replays tab.",
-                    );
-                }
                 HubTab::Controls => {
                     let active = self
                         .settings
@@ -1436,18 +1389,6 @@ impl Game<'_> {
                         self.settings.extras.perf_hud.as_str(),
                         Some(Act::PerfHud),
                     );
-                    row(
-                        &mut ui,
-                        &mut targets,
-                        &mut y,
-                        "Floating replay button",
-                        if self.settings.extras.volt_qol.replay_button {
-                            "ON"
-                        } else {
-                            "OFF"
-                        },
-                        Some(Act::ReplayButton),
-                    );
                 }
                 HubTab::Performance => {
                     row(
@@ -1513,11 +1454,7 @@ impl Game<'_> {
                         &mut y,
                         "Recordings save to the game's recordings/ folder.",
                     );
-                    note(
-                        &mut ui,
-                        &mut y,
-                        "Screenshots save to screenshots/, replays to replays/.",
-                    );
+                    note(&mut ui, &mut y, "Screenshots save to screenshots/.");
                     note(
                         &mut ui,
                         &mut y,

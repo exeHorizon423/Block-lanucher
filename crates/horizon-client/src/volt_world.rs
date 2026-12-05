@@ -23,7 +23,6 @@ pub enum Hot {
     Settings,
     Worlds,
     Servers,
-    Replays,
     Shots,
     Logs,
     Boost,
@@ -54,13 +53,13 @@ pub struct HomeView<'a> {
     pub error: Option<&'a str>,
 }
 
-pub const VIOLET: u32 = 0x9b4dff;
-const TEXT: u32 = 0xf4efff;
-const MUTED: u32 = 0xbdb0dc;
-const DIM: u32 = 0x8d80ad;
-const PANEL: u32 = 0x120c22;
-const PANEL_EDGE: u32 = 0x05030b;
-const PANEL_LIGHT: u32 = 0x3a2a63;
+pub const GRASS: u32 = 0x4fae5a;
+const TEXT: u32 = 0xf2f4f3;
+const MUTED: u32 = 0xb6bdb9;
+const DIM: u32 = 0x848b88;
+const PANEL: u32 = 0x1a1c1e;
+const PANEL_EDGE: u32 = 0x070808;
+const PANEL_LIGHT: u32 = 0x3b4247;
 
 fn rgb(c: u32) -> u32 {
     hex(c, 255)
@@ -83,7 +82,7 @@ fn noise(column: i32, seed: u32) -> f32 {
 /// Sky and weather choices the launcher's settings expose.
 #[derive(Clone, Copy)]
 pub struct Scene {
-    /// Night sky, or a brighter violet dusk.
+    /// Night sky, or a calmer green dusk.
     pub night: bool,
     /// Show the rift gate standing on the hills.
     pub gate: bool,
@@ -97,9 +96,9 @@ pub struct Scene {
 pub fn draw_scene(ui: &mut Ui, w: f32, h: f32, t: f32, scene: Scene) {
     let accent = rgb(scene.accent);
     let (top, mid, low) = if scene.night {
-        (0x05030f, 0x150b33, 0x3b1d6e)
+        (0x070909, 0x0f1512, 0x1c2b22)
     } else {
-        (0x1b1250, 0x4d2c93, 0xb45fc4)
+        (0x1c242b, 0x38504a, 0x6f9a85)
     };
     const BANDS: usize = 28;
     for i in 0..BANDS {
@@ -125,7 +124,7 @@ pub fn draw_scene(ui: &mut Ui, w: f32, h: f32, t: f32, scene: Scene) {
             y,
             size,
             size,
-            hex(0xe9dcff, (170.0 * twinkle).max(0.0) as u8),
+            hex(0xe6f5ea, (170.0 * twinkle).max(0.0) as u8),
         );
     }
 
@@ -151,7 +150,7 @@ pub fn draw_scene(ui: &mut Ui, w: f32, h: f32, t: f32, scene: Scene) {
             y + h * 0.045,
             step,
             h * 0.03,
-            hex(0x4fd8ff, (alpha * 0.45) as u8),
+            hex(0x77d7a7, (alpha * 0.45) as u8),
         );
         x += step;
         i += 1;
@@ -167,13 +166,13 @@ pub fn draw_scene(ui: &mut Ui, w: f32, h: f32, t: f32, scene: Scene) {
             my - g,
             m + 2.0 * g,
             m + 2.0 * g,
-            hex(0xcdb5ff, a),
+            hex(0xcaead2, a),
         );
     }
-    fill(ui, mx, my, m, m, rgb(0xede4ff));
+    fill(ui, mx, my, m, m, rgb(0xecf7ef));
     let p = m / 5.0;
     for (cx, cy) in [(1.0, 1.0), (3.0, 2.0), (2.0, 3.0), (2.0, 1.0)] {
-        fill(ui, mx + cx * p, my + cy * p, p, p, rgb(0xc9b8ee));
+        fill(ui, mx + cx * p, my + cy * p, p, p, rgb(0xc8decd));
     }
 
     // Floating islands, bobbing.
@@ -188,9 +187,9 @@ pub fn draw_scene(ui: &mut Ui, w: f32, h: f32, t: f32, scene: Scene) {
             let edge = c.min(cols - 1 - c);
             let depth = 1 + edge.min(2) + (noise(c, 77 + k as u32) * 2.0) as i32;
             let bx = x + c as f32 * bs;
-            fill(ui, bx, y, bs + 0.5, bs * 0.45, rgb(0x6a47b8));
+            fill(ui, bx, y, bs + 0.5, bs * 0.45, rgb(0x689774));
             for d in 0..depth {
-                let shade = if (c + d) % 2 == 0 { 0x2a1b4a } else { 0x231640 };
+                let shade = if (c + d) % 2 == 0 { 0x293c2e } else { 0x223427 };
                 fill(
                     ui,
                     bx,
@@ -210,15 +209,15 @@ pub fn draw_scene(ui: &mut Ui, w: f32, h: f32, t: f32, scene: Scene) {
             y - bs * 0.8,
             bs * 0.4,
             bs * 0.8,
-            rgb(0xd4b3ff),
+            rgb(0xc9e9d1),
         );
     }
 
     // Two far ridges of blocks.
     let bs = (w / 44.0).max(10.0);
     for (speed, base, amp, color, seed) in [
-        (0.8, 0.62, 5.0, 0x261653, 0x11u32),
-        (1.8, 0.72, 4.0, 0x1a0f3b, 0x29u32),
+        (0.8, 0.62, 5.0, 0x28412e, 0x11u32),
+        (1.8, 0.72, 4.0, 0x1c2e20, 0x29u32),
     ] {
         let scroll: f32 = t * speed;
         let first = (scroll / bs).floor() as i32;
@@ -228,11 +227,11 @@ pub fn draw_scene(ui: &mut Ui, w: f32, h: f32, t: f32, scene: Scene) {
             let y = h * base - (n * amp).round() * bs;
             let x = i as f32 * bs - frac;
             fill(ui, x, y, bs + 0.5, h - y, rgb(color));
-            fill(ui, x, y, bs + 0.5, 2.0, hex(0x8e6be0, 70));
+            fill(ui, x, y, bs + 0.5, 2.0, hex(0x8dbe99, 70));
         }
     }
 
-    // The rift gate: a dark stone frame around a moving violet field.
+    // The rift gate: a dark stone frame around a moving green field.
     if scene.gate {
         let g = (h / 28.0).max(12.0);
         let (cols, rows) = (6, 8);
@@ -253,26 +252,26 @@ pub fn draw_scene(ui: &mut Ui, w: f32, h: f32, t: f32, scene: Scene) {
             for c in 0..cols {
                 let (x, y) = (gx + c as f32 * g, gy + r as f32 * g);
                 if r == 0 || r == rows - 1 || c == 0 || c == cols - 1 {
-                    fill(ui, x, y, g, g, rgb(0x0d0718));
-                    fill(ui, x + 1.5, y + 1.5, g - 3.0, g - 3.0, rgb(0x1c1030));
+                    fill(ui, x, y, g, g, rgb(0x0c130e));
+                    fill(ui, x + 1.5, y + 1.5, g - 3.0, g - 3.0, rgb(0x19271d));
                     fill(
                         ui,
                         x + g * 0.3,
                         y + g * 0.3,
                         g * 0.22,
                         g * 0.22,
-                        rgb(0x34205a),
+                        rgb(0x314937),
                     );
                 } else {
                     let wave = ((r as f32 * 0.9 + c as f32 * 1.3 - t * 2.4).sin() + 1.0) * 0.5;
-                    fill(ui, x, y, g, g, lerp(rgb(0x3c1189), accent, wave));
+                    fill(ui, x, y, g, g, lerp(rgb(0x346640), accent, wave));
                     fill(
                         ui,
                         x + g * 0.5,
                         y,
                         g * 0.5,
                         g * 0.5,
-                        hex(0xe7d2ff, (60.0 * wave) as u8),
+                        hex(0xdff2e4, (60.0 * wave) as u8),
                     );
                 }
             }
@@ -292,7 +291,7 @@ pub fn draw_scene(ui: &mut Ui, w: f32, h: f32, t: f32, scene: Scene) {
                 y - fs * 1.4,
                 fs * 0.28,
                 fs * 1.4,
-                rgb(0x2b1838),
+                rgb(0x212f25),
             );
             fill(
                 ui,
@@ -300,28 +299,28 @@ pub fn draw_scene(ui: &mut Ui, w: f32, h: f32, t: f32, scene: Scene) {
                 y - fs * 2.2,
                 fs * 1.8,
                 fs * 0.9,
-                rgb(0x3d2075),
+                rgb(0x395c42),
             );
-            fill(ui, x, y - fs * 2.9, fs, fs * 0.8, rgb(0x4b2891));
+            fill(ui, x, y - fs * 2.9, fs, fs * 0.8, rgb(0x467351));
         }
         let mut d = 0;
         while y + (d as f32) * fs < h {
             let by = y + d as f32 * fs;
-            let shade = if (i + d) % 2 == 0 { 0x180e2b } else { 0x140b25 };
+            let shade = if (i + d) % 2 == 0 { 0x162319 } else { 0x131d15 };
             fill(ui, x, by, fs + 0.5, fs + 0.5, rgb(shade));
             for s in 0..3 {
                 let sx = noise(i * 31 + d * 7 + s, 0x1234) * (fs - 4.0);
                 let sy = noise(i * 17 + d * 11 + s, 0x4321) * (fs - 4.0);
-                fill(ui, x + sx, by + sy, 3.0, 3.0, rgb(0x2a1a47));
+                fill(ui, x + sx, by + sy, 3.0, 3.0, rgb(0x273a2c));
             }
             d += 1;
         }
-        fill(ui, x, y, fs + 0.5, fs * 0.22, rgb(0x6d3fc4));
-        fill(ui, x, y, fs + 0.5, 2.0, rgb(0xa97bf0));
+        fill(ui, x, y, fs + 0.5, fs * 0.22, rgb(0x669d74));
+        fill(ui, x, y, fs + 0.5, 2.0, rgb(0x9dcea9));
         for s in 0..3 {
             let sx = s as f32 * fs / 3.0;
             let drip = noise(i * 5 + s, 0x77) * fs * 0.2;
-            fill(ui, x + sx, y + fs * 0.22, fs / 3.0, drip, rgb(0x55309c));
+            fill(ui, x + sx, y + fs * 0.22, fs / 3.0, drip, rgb(0x4f7d5b));
         }
     }
 
@@ -331,11 +330,11 @@ pub fn draw_scene(ui: &mut Ui, w: f32, h: f32, t: f32, scene: Scene) {
         let x = w * noise(i, 0xf00d) + (t * 0.7 + i as f32).sin() * 8.0;
         let y = h - (t * speed + h * noise(i, 0xcafe)) % h;
         let size = 2.0 + (i % 3) as f32;
-        fill(ui, x, y, size, size, hex(0xc9a2ff, 120));
+        fill(ui, x, y, size, size, hex(0xbde4c7, 120));
     }
 
     if scene.shade > 0 {
-        fill(ui, 0.0, 0.0, w, h, hex(0x07040f, scene.shade));
+        fill(ui, 0.0, 0.0, w, h, hex(0x070c08, scene.shade));
     }
 }
 
@@ -358,7 +357,7 @@ fn panel(ui: &mut Ui, r: [f32; 4]) {
         r,
         hex(PANEL, 232),
         hex(PANEL_LIGHT, 255),
-        hex(0x0a0614, 255),
+        hex(0x0a100c, 255),
     );
 }
 
@@ -378,7 +377,6 @@ fn icon_rows(hot: Hot) -> [u8; 8] {
         Hot::Settings => [0x18, 0xdb, 0x7e, 0x66, 0x66, 0x7e, 0xdb, 0x18],
         Hot::Worlds => [0x3c, 0x6a, 0xf5, 0xf1, 0x8f, 0xcf, 0x66, 0x3c],
         Hot::Servers => [0xff, 0xb1, 0xff, 0x00, 0xff, 0xb1, 0xff, 0x24],
-        Hot::Replays => [0xff, 0xdb, 0xff, 0x91, 0x99, 0x9d, 0x99, 0xff],
         Hot::Shots => [0x18, 0x7e, 0xc3, 0x99, 0xbd, 0x99, 0xc3, 0xff],
         Hot::Logs => [0x7e, 0x42, 0x5a, 0x42, 0x5e, 0x42, 0x5a, 0x7e],
         Hot::Boost => [0x1c, 0x38, 0x70, 0xfe, 0x1c, 0x38, 0x60, 0x40],
@@ -489,9 +487,9 @@ pub fn hotbar(ui: &mut Ui, width: f32, y: f32, selected: Hot, accent: u32, out: 
     block(
         ui,
         [x, y, total, HOTBAR_H],
-        hex(0x0b0716, 238),
-        hex(0x4a3880, 255),
-        rgb(0x030208),
+        hex(0x0b120d, 238),
+        hex(0x4d6b54, 255),
+        rgb(0x040604),
     );
     for (i, (hot, label)) in HOTBAR.into_iter().enumerate() {
         let r = [x + 4.0 + i as f32 * slot, y + 4.0, slot, HOTBAR_H - 8.0];
@@ -503,10 +501,10 @@ pub fn hotbar(ui: &mut Ui, width: f32, y: f32, selected: Hot, accent: u32, out: 
             if on {
                 lerp(rgb(PANEL), rgb(accent), 0.55)
             } else {
-                hex(0x1b1231, 255)
+                hex(0x1b281e, 255)
             },
-            if on { rgb(0xf1e6ff) } else { rgb(0x0a0614) },
-            if on { rgb(0xcaa6ff) } else { rgb(0x35275a) },
+            if on { rgb(0xedf8f0) } else { rgb(0x0a100c) },
+            if on { rgb(0xc0e5c9) } else { rgb(0x364b3b) },
         );
         let labelled = slot >= 54.0;
         let color = if on { rgb(TEXT) } else { rgb(MUTED) };
@@ -540,18 +538,18 @@ fn brand(ui: &mut Ui, x: f32, y: f32, accent: u32) {
         ui,
         [x, y, 46.0, 46.0],
         rgb(accent),
-        rgb(0xe4ccff),
-        rgb(0x4a1c99),
+        rgb(0xdbf0e0),
+        rgb(0x40754d),
     );
     icon(ui, Hot::Boost, x + 23.0, y + 23.0, 26.0, rgb(0xffffff));
-    block_text(ui, "VOLT", x + 60.0, y + 5.0, 3.0, rgb(0x4a1c99));
+    block_text(ui, "VOLT", x + 60.0, y + 5.0, 3.0, rgb(0x40754d));
     block_text(ui, "VOLT", x + 58.0, y + 3.0, 3.0, rgb(TEXT));
     ui.text(
         Face::Medium,
         11.0,
         x + 58.0,
         y + 31.0,
-        rgb(0xc8a4ff),
+        rgb(0xbee5c8),
         "BYPASS UI EDITION",
     );
 }
@@ -559,7 +557,7 @@ fn brand(ui: &mut Ui, x: f32, y: f32, accent: u32) {
 fn player_card(ui: &mut Ui, r: [f32; 4], view: &HomeView, accent: u32, out: &mut Vec<Target>) {
     panel(ui, r);
     let head = [r[0] + 7.0, r[1] + 7.0, r[3] - 14.0, r[3] - 14.0];
-    block(ui, head, rgb(accent), rgb(0xe4ccff), rgb(0x4a1c99));
+    block(ui, head, rgb(accent), rgb(0xdbf0e0), rgb(0x40754d));
     let initial = view
         .player
         .chars()
@@ -587,7 +585,7 @@ fn player_card(ui: &mut Ui, r: [f32; 4], view: &HomeView, accent: u32, out: &mut
         x,
         r[1] + 29.0,
         width,
-        rgb(0xc8a4ff),
+        rgb(0xbee5c8),
         &kind,
     );
     out.push((r, Hot::Account));
@@ -601,8 +599,8 @@ fn quest_card(ui: &mut Ui, r: [f32; 4], hot: Hot, title: &str, sub: &str, accent
         ui,
         tile,
         lerp(rgb(PANEL), rgb(accent), 0.40),
-        rgb(0x8d66d8),
-        rgb(0x160d2c),
+        rgb(0x87b793),
+        rgb(0x162319),
     );
     icon(
         ui,
@@ -656,7 +654,7 @@ fn tile(ui: &mut Ui, r: [f32; 4], hot: Hot, label: &str) {
         r[0] + r[2] / 2.0,
         cy,
         18.0_f32.min(r[3] - 12.0),
-        rgb(0xcfb2ff),
+        rgb(0xc8e9d0),
     );
     if labelled {
         centered(
@@ -695,7 +693,7 @@ fn play_button(ui: &mut Ui, r: [f32; 4], view: &HomeView, accent: u32, t: f32) {
                 y + h - 20.0,
                 cell - 2.0,
                 9.0,
-                if done { rgb(accent) } else { rgb(0x2a1d48) },
+                if done { rgb(accent) } else { rgb(0x293c2e) },
             );
         }
         return;
@@ -710,12 +708,12 @@ fn play_button(ui: &mut Ui, r: [f32; 4], view: &HomeView, accent: u32, t: f32) {
         h + 2.0 * grow,
         (rgb(accent) & 0x00ff_ffff) | ((40 + (30.0 * pulse) as u32) << 24),
     );
-    block(ui, r, rgb(accent), rgb(0xdcbcff), rgb(0x4c1d95));
+    block(ui, r, rgb(accent), rgb(0xcfecd6), rgb(0x40724c));
     // Block grain on the button face.
     for i in 0..26 {
         let gx = x + 8.0 + noise(i, 0x9a1) * (w - 22.0);
         let gy = y + 8.0 + noise(i, 0x3b7) * (h - 22.0);
-        fill(ui, gx, gy, 6.0, 6.0, hex(0x2c0a66, 46));
+        fill(ui, gx, gy, 6.0, 6.0, hex(0x254b2e, 46));
     }
     let label = match view.play {
         PlayState::Ready => "PLAY",
@@ -735,7 +733,7 @@ fn play_button(ui: &mut Ui, r: [f32; 4], view: &HomeView, accent: u32, t: f32) {
         24.0,
         rgb(0xffffff),
     );
-    block_text(ui, label, start + 38.0, text_y + 3.0, p, rgb(0x3a1478));
+    block_text(ui, label, start + 38.0, text_y + 3.0, p, rgb(0x315b3c));
     block_text(ui, label, start + 36.0, text_y, p, rgb(0xffffff));
 }
 
@@ -746,26 +744,25 @@ fn platform(ui: &mut Ui, cx: f32, y: f32, accent: u32) {
     for i in 0..5 {
         let bx = x + i as f32 * s;
         fill(ui, bx, y, s, s, rgb(PANEL_EDGE));
-        fill(ui, bx + 1.0, y + 1.0, s - 2.0, s - 2.0, rgb(0x2b1a4a));
+        fill(ui, bx + 1.0, y + 1.0, s - 2.0, s - 2.0, rgb(0x283c2d));
         fill(ui, bx + 1.0, y + 1.0, s - 2.0, 7.0, rgb(accent));
-        fill(ui, bx + 1.0, y + 1.0, s - 2.0, 2.0, rgb(0xd9bcff));
+        fill(ui, bx + 1.0, y + 1.0, s - 2.0, 2.0, rgb(0xcfecd6));
         fill(
             ui,
             bx + 6.0 + (i % 3) as f32 * 4.0,
             y + 15.0,
             4.0,
             4.0,
-            rgb(0x4a3077),
+            rgb(0x45624c),
         );
     }
 }
 
 /// The cards down the left side and the tiles down the right.
 const CARDS: [Hot; 4] = [Hot::Instances, Hot::Mods, Hot::Wardrobe, Hot::Shaders];
-const TILES: [(Hot, &str); 8] = [
+const TILES: [(Hot, &str); 7] = [
     (Hot::Worlds, "Worlds"),
     (Hot::Servers, "Servers"),
-    (Hot::Replays, "Replays"),
     (Hot::Shots, "Shots"),
     (Hot::Logs, "Logs"),
     (Hot::Boost, "Boost"),
@@ -949,7 +946,7 @@ mod tests {
         let mut batch = HudBatch::new(size);
         let mut ui = Ui::mobile(&atlas, &mut batch, (0.0, 0.0));
         let (w, h) = (ui.w, ui.h);
-        (home(&mut ui, w, h, 0.0, VIOLET, &view(play)), w, h)
+        (home(&mut ui, w, h, 0.0, GRASS, &view(play)), w, h)
     }
 
     /// Landscape phones, a tablet, a small screen and portrait.
@@ -978,7 +975,6 @@ mod tests {
             Hot::Settings,
             Hot::Worlds,
             Hot::Servers,
-            Hot::Replays,
             Hot::Shots,
             Hot::Logs,
             Hot::Boost,

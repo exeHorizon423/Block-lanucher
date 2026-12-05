@@ -77,144 +77,6 @@ impl Corner {
     }
 }
 
-pub const VOICE_MENU_KEY: &str = "horizon.voice.menu";
-pub const VOICE_MUTE_KEY: &str = "horizon.voice.mute";
-pub const VOICE_PTT_KEY: &str = "horizon.voice.ptt";
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct VoiceConfig {
-    pub enabled: bool,
-    pub menu_key: String,
-    pub mute_key: String,
-    pub ptt_key: String,
-    pub mic: bool,
-    pub sound: bool,
-    pub push_to_talk: bool,
-    pub mic_volume: u16,
-    pub speaker_volume: u16,
-    /// The first-time setup guide was finished or skipped.
-    pub setup_done: bool,
-    /// Voice activation: the mic level (RMS, 16-bit samples) that opens the mic.
-    pub mic_threshold: u16,
-    /// The small microphone badge on the game screen (red when muted).
-    pub hud_icon: bool,
-    /// With the badge on: show it only while the player is talking.
-    pub hud_talking_only: bool,
-    pub hud_corner: Corner,
-    /// Where the group heads column sits, as fractions of the screen
-    /// (top-left of the column). `None`: the default spot, top left.
-    pub heads_pos: Option<(f32, f32)>,
-    /// Where the microphone badge sits, as fractions of the screen.
-    /// `None`: in `hud_corner`.
-    pub badge_pos: Option<(f32, f32)>,
-    /// Group members this player muted for their own ears (player uuid).
-    pub muted_players: std::collections::BTreeSet<u128>,
-    /// Loudness chosen per group member, in percent. Missing means 100.
-    pub player_volume: std::collections::BTreeMap<u128, u16>,
-}
-
-/// "0.25,0.5" -> `Some((0.25, 0.5))`, clamped to the screen.
-fn parse_fraction_pair(value: &str) -> Option<(f32, f32)> {
-    let (a, b) = value.split_once(',')?;
-    let a = a.trim().parse::<f32>().ok()?;
-    let b = b.trim().parse::<f32>().ok()?;
-    (a.is_finite() && b.is_finite()).then(|| (a.clamp(0.0, 1.0), b.clamp(0.0, 1.0)))
-}
-
-impl Default for VoiceConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            menu_key: "key.keyboard.unknown".into(),
-            mute_key: "key.keyboard.unknown".into(),
-            ptt_key: "key.keyboard.unknown".into(),
-            mic: true,
-            sound: true,
-            push_to_talk: true,
-            mic_volume: 100,
-            setup_done: false,
-            mic_threshold: 450,
-            speaker_volume: 100,
-            hud_icon: true,
-            hud_talking_only: false,
-            hud_corner: Corner::TopLeft,
-            heads_pos: None,
-            badge_pos: None,
-            muted_players: Default::default(),
-            player_volume: Default::default(),
-        }
-    }
-}
-
-impl VoiceConfig {
-    /// "Always", "Only when talking" or "Hidden": the on-screen badge.
-    pub fn hud_icon_label(&self) -> &'static str {
-        match (self.hud_icon, self.hud_talking_only) {
-            (false, _) => "Hidden",
-            (true, true) => "When talking",
-            (true, false) => "Always",
-        }
-    }
-    /// Always, then when talking, then hidden, then always again.
-    pub fn cycle_hud_icon(&mut self) {
-        match (self.hud_icon, self.hud_talking_only) {
-            (true, false) => self.hud_talking_only = true,
-            (true, true) => self.hud_icon = false,
-            (false, _) => {
-                self.hud_icon = true;
-                self.hud_talking_only = false;
-            }
-        }
-    }
-    pub fn key(&self, name: &str) -> &str {
-        match name {
-            VOICE_MENU_KEY => &self.menu_key,
-            VOICE_MUTE_KEY => &self.mute_key,
-            _ => &self.ptt_key,
-        }
-    }
-    /// 0, 25, ... 200 percent, then round again.
-    /// The mute switch: not muted -> muted -> not muted. The one place the
-    /// menu button and the keys go through.
-    pub fn toggle_mic(&mut self) {
-        self.mic = !self.mic;
-    }
-    /// How loud a group member plays here, as a fraction (0 = muted).
-    pub fn peer_gain(&self, uuid: u128) -> f32 {
-        if self.muted_players.contains(&uuid) {
-            0.0
-        } else {
-            f32::from(self.player_volume.get(&uuid).copied().unwrap_or(100)) / 100.0
-        }
-    }
-    pub fn peer_percent(&self, uuid: u128) -> u16 {
-        self.player_volume.get(&uuid).copied().unwrap_or(100)
-    }
-    pub fn toggle_player_mute(&mut self, uuid: u128) {
-        if !self.muted_players.remove(&uuid) {
-            self.muted_players.insert(uuid);
-        }
-    }
-    /// 100 -> 125 ... 200 -> 0 -> 25 ..., like the other volume rows
-    /// (a 0 here is the volume row's lowest step, not the mute switch).
-    pub fn cycle_player_volume(&mut self, uuid: u128) {
-        let next = Self::next_volume(self.peer_percent(uuid));
-        if next == 100 {
-            self.player_volume.remove(&uuid);
-        } else {
-            self.player_volume.insert(uuid, next);
-        }
-    }
-    /// The next voice-activation threshold step (wraps to the first).
-    pub fn next_threshold(v: u16) -> u16 {
-        const STEPS: [u16; 8] = [150, 300, 450, 700, 1000, 1500, 2500, 4000];
-        STEPS.iter().copied().find(|s| *s > v).unwrap_or(STEPS[0])
-    }
-    pub fn next_volume(v: u16) -> u16 {
-        if v >= 200 { 0 } else { (v / 25 + 1) * 25 }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct Extras {
     pub fullbright: bool,
@@ -347,8 +209,6 @@ pub struct Extras {
     pub volt_shaders: horizon_shader_api::volt_shaders::VoltShadersConfig,
     /// Built-in Volt QoL suite (`#2, #3, #8, #9, #15, #17, #18, #25`).
     pub volt_qol: crate::volt_qol::VoltQolConfig,
-    /// Voice Chat menu (client side only: no audio is captured or sent yet).
-    pub voice: VoiceConfig,
     /// Built-in Volt Chat enhancements (`#21`).
     pub volt_chat: crate::volt_qol::VoltChatConfig,
     /// Built-in Volt Visuals (`#19` Connected Textures, Better Grass & 3D Items).
@@ -492,7 +352,6 @@ impl Default for Extras {
             purge_ram_requested: false,
             volt_shaders: horizon_shader_api::volt_shaders::VoltShadersConfig::default(),
             volt_qol: crate::volt_qol::VoltQolConfig::default(),
-            voice: VoiceConfig::default(),
             volt_chat: crate::volt_qol::VoltChatConfig::default(),
             volt_visuals: crate::volt_qol::VoltVisualsConfig::default(),
             volt_boost_plus: crate::volt_qol::VoltBoostPlusConfig::default(),
@@ -1010,76 +869,6 @@ impl Extras {
                     }
                 }
                 "voltQolLetterbox" => e.volt_qol.cam_letterbox = flag(e.volt_qol.cam_letterbox),
-                "voltQolReplay" => e.volt_qol.replay_buffer = flag(e.volt_qol.replay_buffer),
-                "voiceEnabled" => e.voice.enabled = flag(e.voice.enabled),
-                "voiceMenuKey" if value.starts_with("key.") => e.voice.menu_key = value.to_owned(),
-                "voiceMuteKey" if value.starts_with("key.") => e.voice.mute_key = value.to_owned(),
-                "voicePttKey" if value.starts_with("key.") => e.voice.ptt_key = value.to_owned(),
-                // The microphone always starts open (not muted): an old
-                // saved mute must not leave a player silent after a restart.
-                "voiceMic" => {}
-                "voiceSound" => e.voice.sound = flag(e.voice.sound),
-                "voicePushToTalk" => e.voice.push_to_talk = flag(e.voice.push_to_talk),
-                "voiceMicVolume" => {
-                    if let Ok(v) = value.parse::<u16>() {
-                        e.voice.mic_volume = v.min(200);
-                    }
-                }
-                "voiceSetupDone" => e.voice.setup_done = flag(e.voice.setup_done),
-                "voiceMicThreshold" => {
-                    if let Ok(v) = value.parse::<u16>() {
-                        e.voice.mic_threshold = v.clamp(50, 5000);
-                    }
-                }
-                "voiceHudIcon" => e.voice.hud_icon = flag(e.voice.hud_icon),
-                "voiceHudTalkingOnly" => e.voice.hud_talking_only = flag(e.voice.hud_talking_only),
-                "voiceHudCorner" => e.voice.hud_corner = Corner::parse(value, e.voice.hud_corner),
-                "voiceMutedPlayers" => {
-                    e.voice.muted_players = value
-                        .split(',')
-                        .filter_map(|t| u128::from_str_radix(t.trim(), 16).ok())
-                        .collect();
-                }
-                "voicePlayerVolumes" => {
-                    e.voice.player_volume = value
-                        .split(',')
-                        .filter_map(|t| {
-                            let (id, pct) = t.split_once(':')?;
-                            Some((
-                                u128::from_str_radix(id.trim(), 16).ok()?,
-                                pct.trim().parse::<u16>().ok()?.min(200),
-                            ))
-                        })
-                        .collect();
-                }
-                "voiceHeadsPos" => e.voice.heads_pos = parse_fraction_pair(value),
-                "voiceBadgePos" => e.voice.badge_pos = parse_fraction_pair(value),
-                "voiceSpeakerVolume" => {
-                    if let Ok(v) = value.parse::<u16>() {
-                        e.voice.speaker_volume = v.min(200);
-                    }
-                }
-                "voltQolReplayButton" => e.volt_qol.replay_button = flag(e.volt_qol.replay_button),
-                "voltQolReplayBtnX" => {
-                    if let Ok(v) = value.parse::<u16>() {
-                        e.volt_qol.replay_btn_x_pct = v.clamp(0, 100);
-                    }
-                }
-                "voltQolReplayBtnY" => {
-                    if let Ok(v) = value.parse::<u16>() {
-                        e.volt_qol.replay_btn_y_pct = v.clamp(0, 100);
-                    }
-                }
-                "voltQolReplayBtnSize" => {
-                    if let Ok(v) = value.parse::<u16>() {
-                        e.volt_qol.replay_btn_size = v.clamp(22, 72);
-                    }
-                }
-                "voltQolReplayBtnOpacity" => {
-                    if let Ok(v) = value.parse::<u16>() {
-                        e.volt_qol.replay_btn_opacity_pct = v.clamp(25, 100);
-                    }
-                }
                 "voltQolCaveReverb" => {
                     e.volt_qol.sound_cave_reverb = flag(e.volt_qol.sound_cave_reverb)
                 }
@@ -1620,67 +1409,6 @@ impl Extras {
         );
         push("voltQolCamRoll", &self.volt_qol.cam_roll_deg.to_string());
         push("voltQolLetterbox", bool_text(self.volt_qol.cam_letterbox));
-        push("voltQolReplay", bool_text(self.volt_qol.replay_buffer));
-        push("voiceEnabled", bool_text(self.voice.enabled));
-        push("voiceMenuKey", &self.voice.menu_key);
-        push("voiceMuteKey", &self.voice.mute_key);
-        push("voicePttKey", &self.voice.ptt_key);
-        push("voiceSound", bool_text(self.voice.sound));
-        push("voicePushToTalk", bool_text(self.voice.push_to_talk));
-        push("voiceMicVolume", &self.voice.mic_volume.to_string());
-        push("voiceSetupDone", bool_text(self.voice.setup_done));
-        push("voiceMicThreshold", &self.voice.mic_threshold.to_string());
-        push("voiceSpeakerVolume", &self.voice.speaker_volume.to_string());
-        push("voiceHudIcon", bool_text(self.voice.hud_icon));
-        push("voiceHudCorner", self.voice.hud_corner.name());
-        if !self.voice.muted_players.is_empty() {
-            let ids: Vec<String> = self
-                .voice
-                .muted_players
-                .iter()
-                .map(|u| format!("{u:x}"))
-                .collect();
-            push("voiceMutedPlayers", &ids.join(","));
-        }
-        if !self.voice.player_volume.is_empty() {
-            let ids: Vec<String> = self
-                .voice
-                .player_volume
-                .iter()
-                .map(|(u, p)| format!("{u:x}:{p}"))
-                .collect();
-            push("voicePlayerVolumes", &ids.join(","));
-        }
-        if let Some((x, y)) = self.voice.heads_pos {
-            push("voiceHeadsPos", &format!("{x:.4},{y:.4}"));
-        }
-        if let Some((x, y)) = self.voice.badge_pos {
-            push("voiceBadgePos", &format!("{x:.4},{y:.4}"));
-        }
-        push(
-            "voiceHudTalkingOnly",
-            bool_text(self.voice.hud_talking_only),
-        );
-        push(
-            "voltQolReplayButton",
-            bool_text(self.volt_qol.replay_button),
-        );
-        push(
-            "voltQolReplayBtnX",
-            &self.volt_qol.replay_btn_x_pct.to_string(),
-        );
-        push(
-            "voltQolReplayBtnY",
-            &self.volt_qol.replay_btn_y_pct.to_string(),
-        );
-        push(
-            "voltQolReplayBtnSize",
-            &self.volt_qol.replay_btn_size.to_string(),
-        );
-        push(
-            "voltQolReplayBtnOpacity",
-            &self.volt_qol.replay_btn_opacity_pct.to_string(),
-        );
         push(
             "voltQolCaveReverb",
             bool_text(self.volt_qol.sound_cave_reverb),
@@ -2128,9 +1856,6 @@ impl Extras {
             SORT_KEY => self.sort_key = value,
             WAYPOINT_KEY => self.waypoint_key = value,
             MINIMAP_ZOOM_KEY => self.minimap_zoom_key = value,
-            VOICE_MENU_KEY => self.voice.menu_key = value,
-            VOICE_MUTE_KEY => self.voice.mute_key = value,
-            VOICE_PTT_KEY => self.voice.ptt_key = value,
             _ => return false,
         }
         true
@@ -3718,21 +3443,6 @@ impl Item {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn voice_settings_default_unbound_and_round_trip() {
-        let mut e = Extras::default();
-        assert!(!e.voice.enabled);
-        assert_eq!(e.voice.menu_key, "key.keyboard.unknown");
-        e.voice.enabled = true;
-        assert!(e.voice.hud_icon);
-        e.voice.hud_corner = Corner::BottomRight;
-        e.voice.hud_icon = false;
-        assert!(e.set_key(VOICE_MENU_KEY, "key.keyboard.v".into()));
-        e.voice.mic_volume = VoiceConfig::next_volume(e.voice.mic_volume);
-        let back = Extras::parse(&e.serialize());
-        assert_eq!(back.voice, e.voice);
-    }
 
     #[test]
     fn everything_is_off_by_default_and_round_trips() {

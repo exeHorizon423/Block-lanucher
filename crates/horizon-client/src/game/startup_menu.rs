@@ -45,13 +45,7 @@ pub(super) struct StartupMenu {
 
 impl StartupMenu {
     pub fn new(options: &Options, pack_error: Option<&str>) -> Result<Self> {
-        let pending = if let Some(path) = &options.replay {
-            // Volt Replay: --replay outranks --server; the launcher sends
-            // only one of them.
-            Some(PendingWorldEntry::Replay {
-                path: std::path::PathBuf::from(path),
-            })
-        } else if let Some(address) = &options.server {
+        let pending = if let Some(address) = &options.server {
             Some(PendingWorldEntry::Server {
                 address: address.clone(),
                 name: options.player_name(),
@@ -474,11 +468,6 @@ impl Loading {
                 Event::SliderDrag => {
                     self.apply_menu_settings();
                 }
-                Event::Voice(_) => {}
-                Event::RequestMicrophone => {
-                    #[cfg(target_os = "android")]
-                    crate::platform::request_microphone();
-                }
                 Event::Close if self.menu.options.resource_error.is_some() => {}
                 Event::Close => {
                     self.menu.options_open = false;
@@ -565,21 +554,6 @@ impl Loading {
                 Event::ButtonClick => {
                     #[cfg(target_os = "android")]
                     self.menu.click_sound(self.settings.volumes);
-                }
-                Event::ListReplays => {
-                    self.settings.replays = Game::scan_replay_list();
-                }
-                Event::WatchReplay(i) => {
-                    if let Some(entry) = self.settings.replays.get(i) {
-                        // The game is not running yet: queue the replay like
-                        // `--replay`; the handoff plays it once loaded.
-                        self.menu.pending = Some(PendingWorldEntry::Replay {
-                            path: entry.path.clone(),
-                        });
-                        self.menu.options_open = false;
-                        self.menu.dragging = false;
-                        self.save_menu_settings();
-                    }
                 }
                 Event::CopyAgentDetails | Event::WaypointAction(_) | Event::Volume(..) => {}
             }
@@ -1535,7 +1509,7 @@ mod tests {
             options: Default::default(),
         };
         title.type_text("My world");
-        loading.set_ui(gui(&root), root);
+        loading.set_ui(gui(&root), root, None);
         let action = loading.menu.title.as_ref().unwrap().create_action();
         loading.menu.queue_entry(action, "Player".into());
         assert!(

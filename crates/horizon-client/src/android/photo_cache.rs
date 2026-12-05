@@ -1,5 +1,5 @@
 //! Decoded pictures for the launcher's galleries: screenshots, world icons,
-//! server favicons, replay covers and catalog gallery shots.
+//! server favicons and catalog gallery shots.
 //!
 //! Every picture is decoded off-thread and letterboxed onto a fixed-size
 //! transparent canvas, so a dynamic atlas slot keeps one width and height and

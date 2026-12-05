@@ -5,44 +5,45 @@ use winit::{
     keyboard::{KeyCode, PhysicalKey},
 };
 
-/// VOLT's palette: obsidian surfaces with an electric violet accent.
+/// VOLT's palette: dark charcoal surfaces with a grass-green accent, like the
+/// official Minecraft launcher.
 pub(crate) mod theme {
     #![allow(non_snake_case)]
     use horizon_client::ui_theme::color::{hex, lerp};
     use std::cell::Cell;
-    thread_local! { static ACCENT: Cell<u32> = const { Cell::new(horizon_client::volt_world::VIOLET) }; }
+    thread_local! { static ACCENT: Cell<u32> = const { Cell::new(horizon_client::volt_world::GRASS) }; }
     pub fn set(accent: u32) {
         ACCENT.with(|cell| cell.set(accent & 0xffffff));
     }
     fn accent() -> u32 { hex(ACCENT.with(|cell| cell.get()), 255) }
-    pub fn BG() -> u32 { hex(0x07040f, 255) }
-    pub fn BACKDROP() -> u32 { hex(0x07040f, 225) }
-    pub fn RAIL() -> u32 { hex(0x0b0716, 238) }
-    pub fn CARD() -> u32 { hex(0x120c22, 232) }
-    pub fn CARD_INNER() -> u32 { hex(0x1d1434, 238) }
-    pub fn HOVER() -> u32 { hex(0x32245a, 242) }
+    pub fn BG() -> u32 { hex(0x0c0d0e, 255) }
+    pub fn BACKDROP() -> u32 { hex(0x0c0d0e, 225) }
+    pub fn RAIL() -> u32 { hex(0x121314, 238) }
+    pub fn CARD() -> u32 { hex(0x1a1c1e, 232) }
+    pub fn CARD_INNER() -> u32 { hex(0x232628, 238) }
+    pub fn HOVER() -> u32 { hex(0x30363a, 242) }
     pub fn HERO_BG() -> u32 { CARD() }
     pub fn HERO_GLOW() -> u32 { lerp(CARD(), accent(), 0.30) }
     pub fn HERO_GLOW_SOFT() -> u32 { lerp(CARD(), accent(), 0.16) }
-    pub fn BORDER() -> u32 { hex(0x45327a, 255) }
+    pub fn BORDER() -> u32 { hex(0x3b4247, 255) }
     pub fn BORDER_CRIMSON() -> u32 { lerp(BORDER(), accent(), 0.45) }
     pub fn CRIMSON() -> u32 { accent() }
     pub fn CRIMSON_BRIGHT() -> u32 { lerp(accent(), hex(0xffffff, 255), 0.45) }
     pub fn CRIMSON_SOFT() -> u32 { (accent() & 0x00ffffff) | (72u32 << 24) }
     pub fn CRIMSON_BADGE() -> u32 { (accent() & 0x00ffffff) | (56u32 << 24) }
     pub fn ON_CRIMSON() -> u32 { hex(0xffffff, 255) }
-    pub fn TEXT() -> u32 { hex(0xf4efff, 255) }
-    pub fn MUTED() -> u32 { hex(0xbdb0dc, 255) }
-    pub fn DIM() -> u32 { hex(0x8d80ad, 255) }
+    pub fn TEXT() -> u32 { hex(0xf2f4f3, 255) }
+    pub fn MUTED() -> u32 { hex(0xb6bdb9, 255) }
+    pub fn DIM() -> u32 { hex(0x848b88, 255) }
     pub fn ONLINE() -> u32 { hex(0x7cf2a0, 255) }
     pub fn STATUS_BAD() -> u32 { hex(0xff8f9f, 255) }
-    pub fn GLASS() -> u32 { hex(0x120c22, 226) }
-    pub fn GLASS_INNER() -> u32 { hex(0x2a1d4a, 200) }
-    pub fn GLASS_BORDER() -> u32 { hex(0x45327a, 255) }
+    pub fn GLASS() -> u32 { hex(0x1a1c1e, 226) }
+    pub fn GLASS_INNER() -> u32 { hex(0x2a2e30, 200) }
+    pub fn GLASS_BORDER() -> u32 { hex(0x3b4247, 255) }
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) enum HomeTab { Overview, Worlds, Multiplayer, Screenshots, Replays, Console }
+pub(crate) enum HomeTab { Overview, Worlds, Multiplayer, Screenshots, Console }
 
 /// What the full-screen photo viewer shows, over every launcher page.
 #[derive(Clone)]
@@ -51,13 +52,6 @@ pub(crate) struct PhotoView {
     /// The photo cache key (stable per picture version).
     pub key: String,
     pub source: crate::photo_cache::Source,
-}
-
-/// The cover picture saved beside a replay (`<file>.png`).
-pub(crate) fn replay_cover_path(replay: &std::path::Path) -> std::path::PathBuf {
-    let mut name = replay.as_os_str().to_owned();
-    name.push(".png");
-    std::path::PathBuf::from(name)
 }
 
 /// The world folders under `saves`, sorted, as the Worlds grid shows them.
@@ -101,7 +95,7 @@ fn draw_photo_thumb(
             glyph,
             x + w * 0.5,
             y + h * 0.5,
-            horizon_client::ui_theme::color::hex(0xc9cfdb, 70),
+            horizon_client::ui_theme::color::hex(0xcdd7d2, 70),
         );
     }
 }
@@ -124,14 +118,9 @@ pub(crate) enum Action {
     CycleAccent,
     ConnectServer(usize),
     SaveServer,
-    WatchReplay(usize),
-    ExportReplay(usize),
-    DeleteReplay(usize),
     DeleteRecording(usize),
     /// Browse the recordings folder in the system Files app.
     OpenCaptures,
-    ToggleVoltReplay,
-    ToggleReplayButton,
     PatchNotes,
     Page(Page),
     Play,
@@ -146,11 +135,10 @@ pub(crate) enum Action {
     /// A catalog card's own page: About, screenshots and Download.
     OpenDetail(usize),
     CloseDetail,
-    /// Full-screen pictures: a screenshot, a world icon, a replay cover, a
+    /// Full-screen pictures: a screenshot, a world icon, a
     /// catalog gallery shot. Closed by `ClosePhoto`.
     ViewScreenshot(usize),
     ViewWorld(usize),
-    ViewReplayCover(usize),
     ViewGalleryImage(usize),
     ClosePhoto,
     Import(horizon_client::content_files::Kind),
@@ -714,16 +702,6 @@ fn draw_tile_icon(ui: &mut Ui, kind: u8, cx: f32, cy: f32, col: u32) {
                 ui.rounded(cx - 8.0, cy - 6.0 + i as f32 * 5.5, *lw, 2.4, 1.2, col);
             }
         }
-        // Replays: a filmstrip frame with sprocket holes.
-        5 => {
-            ui.border(cx - 9.0, cy - 6.5, 18.0, 13.0, 3.0, col);
-            for i in 0..3 {
-                let hy = cy - 5.0 + i as f32 * 4.0;
-                ui.rounded(cx - 7.0, hy, 2.2, 2.2, 1.1, col);
-                ui.rounded(cx + 4.8, hy, 2.2, 2.2, 1.1, col);
-            }
-            ui.rounded(cx - 2.2, cy - 3.0, 4.4, 6.0, 1.4, col);
-        }
         // Boost/settings bolt: a simple two-part lightning mark.
         _ => {
             ui.rounded(cx - 1.0, cy - 8.0, 4.5, 8.5, 1.5, col);
@@ -789,7 +767,6 @@ fn hot_action(hot: horizon_client::volt_world::Hot) -> Action {
         Hot::Settings => Action::Page(Page::Settings),
         Hot::Worlds => Action::HomeTab(HomeTab::Worlds),
         Hot::Servers => Action::HomeTab(HomeTab::Multiplayer),
-        Hot::Replays => Action::HomeTab(HomeTab::Replays),
         Hot::Shots => Action::HomeTab(HomeTab::Screenshots),
         Hot::Logs => Action::HomeTab(HomeTab::Console),
         Hot::Boost => Action::OpenVoltBoost,
@@ -984,7 +961,6 @@ impl DrawCtx<'_> {
                 HomeTab::Worlds => "Worlds",
                 HomeTab::Multiplayer => "Multiplayer",
                 HomeTab::Screenshots => "Captures",
-                HomeTab::Replays => "Replays",
                 _ => "Launcher log",
             };
             ui.text(Face::Display, 21.0, x + 106.0, y + 5.0, theme::TEXT(), title);
@@ -1224,7 +1200,7 @@ impl DrawCtx<'_> {
                     }
                     if !has_icon {
                         draw_tile_icon(ui, 1, icon[0] + 18.0, icon[1] + 18.0,
-                            horizon_client::ui_theme::color::hex(0xc9cfdb, 90));
+                            horizon_client::ui_theme::color::hex(0xcdd7d2, 90));
                     }
                     let tx0 = row[0] + 52.0;
                     let title = ui.fit_text(Face::LauncherMedium, 13.0, &server.name, row[2] - 64.0);
@@ -1307,69 +1283,6 @@ impl DrawCtx<'_> {
                     }
                 }
                 let bounds = [ui.to_batch(x), ui.to_batch(top), ui.to_batch(x+w), ui.to_batch(bottom)];
-                ui.batch_mut().clip_since(start, bounds[0], bounds[1], bounds[2], bounds[3]);
-            }
-            HomeTab::Replays => {
-                ui.text(Face::LauncherMedium, 15.0, x + 8.0, y + 8.0, theme::TEXT(), "Volt Replays");
-                let replays = &self.catalog.replays;
-                let summary = if replays.is_empty() {
-                    "No replays yet. Turn on Replay Recording in Volt Settings > Volt QoL, play, and your sessions appear here.".to_owned()
-                } else {
-                    format!("{} recorded sessions \u{2022} Tap one to watch it", replays.len())
-                };
-                let summary = ui.fit_text(Face::LauncherRegular, 12.5, &summary, w - 16.0);
-                ui.text(Face::LauncherRegular, 12.5, x + 8.0, y + 34.0, theme::MUTED(), &summary);
-                let top = y + 58.0;
-                let bottom = y + h;
-                let max = (replays.len() as f32 * 54.0 - (bottom - top).max(0.0)).max(0.0);
-                self.catalog.scroll = self.catalog.scroll.clamp(0.0, max);
-                *self.list_view = Some([top, bottom, max]);
-                let replay_dir = self.catalog.config.game_home(self.home).join("replays");
-                let start = ui.batch_mut().vertices.len();
-                for (i, replay) in replays.iter().enumerate() {
-                    let row_y = top + i as f32 * 54.0 - self.catalog.scroll;
-                    let row = [x + 8.0, row_y, w - 16.0, 48.0];
-                    if row_y < top || row_y + 48.0 > bottom { continue; }
-                    ui.rounded(row[0], row[1], row[2], row[3], 12.0, theme::GLASS_INNER());
-                    // The session's cover picture, when one was saved beside it.
-                    let cover = replay_cover_path(&replay_dir.join(&replay.file_name));
-                    let tile = [row[0] + 5.0, row_y + 5.0, 68.0, 38.0];
-                    if cover.is_file() {
-                        draw_photo_thumb(
-                            ui,
-                            self.photos,
-                            4 + (i % 24),
-                            &crate::photo_cache::file_key(&cover),
-                            &crate::photo_cache::Source::File(cover),
-                            tile,
-                            5,
-                        );
-                        self.targets.push((tile, Action::ViewReplayCover(i)));
-                    } else {
-                        ui.rounded(tile[0], tile[1], tile[2], tile[3], 8.0, theme::HERO_BG());
-                        draw_tile_icon(ui, 5, tile[0] + tile[2] * 0.5, tile[1] + tile[3] * 0.5,
-                            horizon_client::ui_theme::color::hex(0xc9cfdb, 90));
-                    }
-                    let title = if replay.server.is_empty() { &replay.file_name } else { &replay.server };
-                    let title = ui.fit_text(Face::LauncherMedium, 13.0, title, row[2] - 280.0);
-                    ui.text(Face::LauncherMedium, 13.0, row[0] + 82.0, row[1] + 4.0, theme::TEXT(), &title);
-                    let mib = replay.size as f32 / (1024.0 * 1024.0);
-                    let sub = format!(
-                        "{} \u{2022} {} \u{2022} {:.1} MiB",
-                        horizon_client::replay::format_time(replay.duration_ms),
-                        replay.name,
-                        mib,
-                    );
-                    let sub = ui.fit_text(Face::LauncherRegular, 11.5, &sub, row[2] - 200.0);
-                    ui.text(Face::LauncherRegular, 11.5, row[0] + 12.0, row[1] + 25.0, theme::MUTED(), &sub);
-                    let watch = [row[0] + row[2] - 184.0, row[1] + 8.0, 70.0, 32.0];
-                    styled_button(ui, self.targets, watch, "Watch", Action::WatchReplay(i), BtnStyle::Primary, true);
-                    let export = [row[0] + row[2] - 106.0, row[1] + 8.0, 48.0, 32.0];
-                    styled_button(ui, self.targets, export, "MP4", Action::ExportReplay(i), BtnStyle::Secondary, true);
-                    let del = [row[0] + row[2] - 50.0, row[1] + 8.0, 42.0, 32.0];
-                    styled_button(ui, self.targets, del, "Del", Action::DeleteReplay(i), BtnStyle::Secondary, true);
-                }
-                let bounds = [ui.to_batch(x), ui.to_batch(top), ui.to_batch(x + w), ui.to_batch(bottom)];
                 ui.batch_mut().clip_since(start, bounds[0], bounds[1], bounds[2], bounds[3]);
             }
             HomeTab::Console => {
@@ -2416,7 +2329,6 @@ impl DrawCtx<'_> {
         // One row model over the three kinds, filtered and sorted.
         #[derive(Clone, Copy)]
         enum Kind {
-            Replay,
             Bundled(usize),
             Woven(usize),
             /// One of the built-in Volt engine mods: always present, switched
@@ -2432,13 +2344,6 @@ impl DrawCtx<'_> {
                 || blurb.to_lowercase().contains(&query)
         };
         let mut rows: Vec<(Kind, bool, String)> = Vec::new();
-        if hit("Volt Replay", "Records your sessions replays timeline") {
-            rows.push((
-                Kind::Replay,
-                self.catalog.extras.volt_qol.replay_buffer,
-                "Volt Replay".to_owned(),
-            ));
-        }
         for (i, &(id, _, _)) in bundled.iter().enumerate() {
             let title = bundled_mod_title(id);
             if hit(title, bundled_mod_blurb(id)) {
@@ -2505,57 +2410,6 @@ impl DrawCtx<'_> {
             let dot = if enabled { theme::ONLINE() } else { theme::DIM() };
             ui.rounded(icon[0] + icon[2] - 11.0, icon[1] + 3.0, 8.0, 8.0, 4.0, dot);
             match kind {
-                Kind::Replay => {
-                    draw_centered_text(ui, Face::LauncherMedium, 18.0, icon, theme::CRIMSON(), "V");
-                    let title = ui.fit_text(Face::LauncherMedium, 14.0, "Volt Replay 1.0.0", text_w);
-                    ui.text(Face::LauncherMedium, 14.0, tx, ry + 10.0, theme::TEXT(), &title);
-                    let state = if enabled { "Recording on" } else { "Recording off" };
-                    let line = format!("Volt mod · Built into this APK · {state}");
-                    let line = ui.fit_text(Face::LauncherRegular, 11.0, &line, text_w);
-                    ui.text(Face::LauncherRegular, 11.0, tx, ry + 31.0, theme::DIM(), &line);
-                    let blurb = ui.fit_text(
-                        Face::LauncherRegular,
-                        11.0,
-                        "Records your sessions. Watch them from Home > Replays: timeline, speeds, free camera.",
-                        text_w,
-                    );
-                    ui.text(Face::LauncherRegular, 11.0, tx, ry + 46.0, theme::MUTED(), &blurb);
-                    if !self.catalog.busy() {
-                        let button = [cx + cw - 108.0, ry + 7.0, 98.0, 24.0];
-                        let first = self.targets.len();
-                        styled_button(
-                            ui,
-                            self.targets,
-                            button,
-                            if enabled { "Turn off" } else { "Turn on" },
-                            Action::ToggleVoltReplay,
-                            if enabled { BtnStyle::Secondary } else { BtnStyle::Primary },
-                            true,
-                        );
-                        if let Some(clipped) = super::gesture::clip_target_y(button, top, bottom) {
-                            self.targets[first].0 = clipped;
-                        } else {
-                            self.targets.truncate(first);
-                        }
-                        let btn2 = [cx + cw - 108.0, ry + 35.0, 98.0, 22.0];
-                        let btn_on = self.catalog.extras.volt_qol.replay_button;
-                        let first = self.targets.len();
-                        styled_button(
-                            ui,
-                            self.targets,
-                            btn2,
-                            if btn_on { "Button: On" } else { "Button: Off" },
-                            Action::ToggleReplayButton,
-                            if btn_on { BtnStyle::Primary } else { BtnStyle::Secondary },
-                            true,
-                        );
-                        if let Some(clipped) = super::gesture::clip_target_y(btn2, top, bottom) {
-                            self.targets[first].0 = clipped;
-                        } else {
-                            self.targets.truncate(first);
-                        }
-                    }
-                }
                 Kind::Bundled(i) => {
                     let (id, version, _) = bundled[i];
                     let initial: String = bundled_mod_title(id).chars().take(1).collect();
@@ -5676,7 +5530,7 @@ impl Launcher {
             }
         }
         // The full-screen picture viewer sits over every page and modal:
-        // the tapped screenshot, world icon, replay cover or gallery shot,
+        // the tapped screenshot, world icon or gallery shot,
         // letterboxed large, with Back closing it (so does any tap).
         if let Some(view) = self.photo_view.clone() {
             self.targets.clear();
@@ -5888,8 +5742,9 @@ impl Launcher {
                 self.catalog.config.save(&self.home)?;
             }
             Some(Action::CycleAccent) => {
-                // Violets first; the rest are there for players who want another glow.
-                const COLORS: [u32; 8] = [0x9b4dff, 0x7c3aed, 0xb026ff, 0x6d5cff, 0xd755ae, 0x3b82f6, 0x0e9fbd, 0x2fbf71];
+                // Grass green first (the Minecraft launcher's colour); the rest
+                // are there for players who want another accent.
+                const COLORS: [u32; 8] = [0x4fae5a, 0x2fbf71, 0x8bc34a, 0x2aa198, 0xe0a030, 0xd0793a, 0xd05050, 0x8a929a];
                 let current = self.catalog.config.launcher_accent;
                 let index = COLORS.iter().position(|&c| c == current).map_or(0, |i| (i + 1) % COLORS.len());
                 self.catalog.config.launcher_accent = COLORS[index];
@@ -6007,25 +5862,6 @@ impl Launcher {
                         key: crate::photo_cache::file_key(&path),
                         source: crate::photo_cache::Source::File(path),
                     });
-                }
-            }
-            Some(Action::ViewReplayCover(i)) => {
-                if let Some(replay) = self.catalog.replays.get(i) {
-                    let path = replay_cover_path(
-                        &self
-                            .catalog
-                            .config
-                            .game_home(&self.home)
-                            .join("replays")
-                            .join(&replay.file_name),
-                    );
-                    if path.is_file() {
-                        self.photo_view = Some(PhotoView {
-                            title: replay.file_name.clone(),
-                            key: crate::photo_cache::file_key(&path),
-                            source: crate::photo_cache::Source::File(path),
-                        });
-                    }
                 }
             }
             Some(Action::ViewGalleryImage(i)) => {
@@ -6423,7 +6259,6 @@ impl Launcher {
                         HomeTab::Overview => 0,
                         HomeTab::Worlds => 2,
                         HomeTab::Multiplayer => 3,
-                        HomeTab::Replays => 4,
                         HomeTab::Screenshots => 5,
                         HomeTab::Console => 6,
                     };
@@ -6435,8 +6270,6 @@ impl Launcher {
                     self.catalog.saved_servers = crate::server_list::List::load(&home).servers();
                 } else if tab == HomeTab::Screenshots {
                     self.catalog.refresh_screenshots(&self.home);
-                } else if tab == HomeTab::Replays {
-                    self.catalog.refresh_replays(&self.home);
                 }
                 self.home_tab = tab;
                 self.catalog.page = Page::Play;
@@ -6487,71 +6320,11 @@ impl Launcher {
             Some(Action::ConnectServer(index)) => {
                 if let Some(server) = self.catalog.saved_servers.get(index) {
                     self.catalog.config.server = server.ip.clone();
-                    self.catalog.config.replay.clear();
                     self.catalog.config.save(&self.home)?;
                     self.pending_play = true;
                     self.needs_redraw = true;
                 } else {
                     self.catalog.status = "Server list changed; please choose again.".into();
-                }
-            }
-            Some(Action::WatchReplay(index)) => {
-                if let Some(replay) = self.catalog.replays.get(index) {
-                    self.catalog.config.replay = replay.path.to_string_lossy().into_owned();
-                    self.catalog.config.replay_export = false;
-                    self.catalog.config.save(&self.home)?;
-                    self.pending_play = true;
-                    self.needs_redraw = true;
-                } else {
-                    self.catalog.status = "Replay list changed; please choose again.".into();
-                }
-            }
-            Some(Action::ExportReplay(index)) => {
-                if let Some(replay) = self.catalog.replays.get(index) {
-                    // One tap: watch the replay with the MP4 export already
-                    // running; the file lands in recordings/ with the other
-                    // captures (Captures panel / Files app).
-                    self.catalog.config.replay = replay.path.to_string_lossy().into_owned();
-                    self.catalog.config.replay_export = true;
-                    self.catalog.config.save(&self.home)?;
-                    self.pending_play = true;
-                    self.needs_redraw = true;
-                } else {
-                    self.catalog.status = "Replay list changed; please choose again.".into();
-                }
-            }
-            Some(Action::ToggleVoltReplay) => {
-                let on = !self.catalog.extras.volt_qol.replay_buffer;
-                self.catalog.extras.volt_qol.replay_buffer = on;
-                let game_dir = self.catalog.config.game_home(&self.home);
-                let _ = std::fs::create_dir_all(&game_dir);
-                self.catalog.extras.save(&game_dir);
-                crate::documents::note_mods_changed(&game_dir);
-                self.catalog.status = if on {
-                    "Volt Replay on: sessions are recorded. Watch them from Home > Replays.".into()
-                } else {
-                    "Volt Replay off: sessions are no longer recorded.".into()
-                };
-            }
-            Some(Action::ToggleReplayButton) => {
-                let on = !self.catalog.extras.volt_qol.replay_button;
-                self.catalog.extras.volt_qol.replay_button = on;
-                let game_dir = self.catalog.config.game_home(&self.home);
-                let _ = std::fs::create_dir_all(&game_dir);
-                self.catalog.extras.save(&game_dir);
-                self.catalog.status = if on {
-                    "Replay button on: drag it anywhere in game; hold it to resize or fade it; tap for Start / Pause / End.".into()
-                } else {
-                    "Replay button off.".into()
-                };
-            }
-            Some(Action::DeleteReplay(index)) => {
-                if let Some(replay) = self.catalog.replays.get(index) {
-                    self.catalog.status = match std::fs::remove_file(&replay.path) {
-                        Ok(()) => "Replay deleted.".into(),
-                        Err(error) => format!("Could not delete the replay: {error}"),
-                    };
-                    self.catalog.refresh_replays(&self.home);
                 }
             }
             Some(Action::OpenCaptures) => {
@@ -6575,11 +6348,6 @@ impl Launcher {
                 }
             }
             Some(Action::Play) => {
-                // An ordinary Play never resumes a replay.
-                if !self.catalog.config.replay.is_empty() {
-                    self.catalog.config.replay.clear();
-                    self.catalog.config.save(&self.home)?;
-                }
                 // Remember the launch for the hero subtitle; the elapsed session
                 // is folded into play_seconds when the launcher next loads.
                 let now_secs = std::time::SystemTime::now()
@@ -6948,7 +6716,6 @@ impl Launcher {
                 crate::documents::note_mods_changed(&game_dir);
                 self.catalog.bundled_zoom_enabled =
                     self.catalog.bundled_zoom_installed && !list.disabled.contains("zoom");
-                self.catalog.extras.volt_qol.replay_buffer = on;
                 self.catalog.extras.save(&game_dir);
                 self.catalog.status = if on {
                     "All mods are on for this profile.".into()
@@ -7195,7 +6962,7 @@ fn draw_photo_viewer(
 ) {
     use crate::photo_cache::Fit;
     use horizon_client::ui_theme::color::hex;
-    ui.rounded(0.0, 0.0, w, h, 0.0, hex(0x05070b, 240));
+    ui.rounded(0.0, 0.0, w, h, 0.0, hex(0x060a08, 240));
     let (cw, ch) = Fit::Full.canvas();
     let avail_w = (w - 24.0).max(64.0);
     let avail_h = (h - 86.0).max(64.0);

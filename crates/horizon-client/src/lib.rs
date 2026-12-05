@@ -18,8 +18,8 @@ pub use horizon_client_render::{
     screen_draw, screen_effects, sculk, section_mask, settings, shader_options, shader_pack_list,
     signs, skins, sound_engine, sound_events, sound_preview, spans, split_layout, sprites,
     streaming, structure_block, tab_list, telemetry, test_block, test_instance_block, testgen,
-    title_edition, trims, ui, vault, voice, voice_icons, volt_features, volt_feel_mods, volt_mods,
-    volt_qol, volt_settings_ui, weather, widgets, world, worldborder, zip,
+    title_edition, trims, ui, vault, volt_features, volt_feel_mods, volt_mods, volt_qol,
+    volt_settings_ui, weather, widgets, world, worldborder, zip,
 };
 pub mod attack_strength;
 pub mod attribute_updates;
@@ -108,7 +108,6 @@ pub mod random_tick_sections;
 pub mod recipe_book;
 pub mod recipe_book_screen;
 pub mod reconnect;
-pub mod replay;
 pub mod resource_install;
 pub mod save;
 pub mod scoreboard_cmd;

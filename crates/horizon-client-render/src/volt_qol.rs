@@ -1,6 +1,6 @@
 //! Unified pure-Rust configurations, data structures, and HUD/screen engines for:
 //! - **Volt QoL** (`#2` Zoom & Freelook, `#3` World Inspector,
-//!   `#8` Volt Blueprint 3D Hologram, `#9` Volt Cam & Replay Ring, `#15` Sound
+//!   `#8` Volt Blueprint 3D Hologram, `#9` Volt Cam, `#15` Sound
 //!   Physics Lite & Muffler, `#17` Interactive World Atlas, `#18` Volt JEI Recipe
 //!   Browser, `#25` First-Person Hand & Viewmodel Customizer)
 //! - **Volt Chat** (`#21` chat enhancements:
@@ -139,20 +139,10 @@ pub struct VoltQolConfig {
     pub blueprint_preset: BlueprintPreset,
     pub blueprint_layer: i16,
     pub blueprint_checklist: bool,
-    // #9 Volt Cam & Replay Ring
+    // #9 Volt Cam
     pub photo_mode_overlays: bool,
     pub cam_roll_deg: i16,
     pub cam_letterbox: bool,
-    pub replay_buffer: bool,
-    /// The draggable on-screen replay button (Start / Pause / End).
-    pub replay_button: bool,
-    /// The button's centre, in percent of the screen.
-    pub replay_btn_x_pct: u16,
-    pub replay_btn_y_pct: u16,
-    /// The button's edge in HUD units (hold the button and drag up/down).
-    pub replay_btn_size: u16,
-    /// The button's opacity in percent (hold and drag left/right).
-    pub replay_btn_opacity_pct: u16,
     // #15 Sound Physics Lite & Muffler
     pub sound_cave_reverb: bool,
     pub sound_underwater_lpf: bool,
@@ -193,12 +183,6 @@ impl Default for VoltQolConfig {
             photo_mode_overlays: false,
             cam_roll_deg: 0,
             cam_letterbox: false,
-            replay_buffer: false,
-            replay_button: false,
-            replay_btn_x_pct: 7,
-            replay_btn_y_pct: 38,
-            replay_btn_size: 34,
-            replay_btn_opacity_pct: 85,
             sound_cave_reverb: false,
             sound_underwater_lpf: true,
             sound_wall_occlusion: false,

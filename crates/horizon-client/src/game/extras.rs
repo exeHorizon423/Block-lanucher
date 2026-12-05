@@ -422,27 +422,6 @@ impl Game<'_> {
         {
             return false;
         }
-        if self.settings.extras.voice.enabled && self.settings.extras.voice.menu_key == name {
-            self.capture(false);
-            // The first press runs the setup guide, later ones the menu.
-            let page = if self.settings.extras.voice.setup_done {
-                horizon_client::options_ui::Page::VoiceMenu
-            } else {
-                horizon_client::options_ui::Page::VoiceSetup
-            };
-            self.open_options_at(false, page);
-            // Done goes straight back to the game, not the pause menu.
-            self.options_to_game = true;
-            return true;
-        }
-        if self.settings.extras.voice.enabled
-            && (self.settings.extras.voice.mute_key == name
-                || self.settings.extras.voice.ptt_key == name)
-        {
-            self.settings.extras.voice.toggle_mic();
-            self.settings.save(&Self::options_path());
-            return true;
-        }
         if self.settings.extras.waypoints && self.settings.extras.waypoint_key == name {
             self.quick_add_waypoint_here();
             return true;
@@ -825,8 +804,6 @@ impl Game<'_> {
             extras_hud::draw_waypoint_hud_button(batch, &self.gui.atlas, rect);
         }
 
-        self.draw_voice_player_icons(batch);
-
         // 3. Minimap & corner panels:
         let mod_panels = self.mods.has_panels();
         let map = self.minimap_shown();
@@ -872,31 +849,6 @@ impl Game<'_> {
                 idle_s: self.last_input.elapsed().as_secs() as u32,
             };
             extras_hud::draw_volt_perf_hud(batch, &self.gui.atlas, &mut corners, &perf_data);
-        }
-        {
-            let voice = &self.settings.extras.voice;
-            let talking = self.voice.self_talking();
-            if voice.enabled
-                && voice.hud_icon
-                && self.title.is_none()
-                && (voice.badge_pos.is_some() || visible(voice.hud_corner))
-            {
-                let badge = horizon_client::voice_icons::BADGE;
-                let (x, y) = match voice.badge_pos {
-                    Some((fx, fy)) => {
-                        horizon_client::voice_icons::badge_origin(fx, fy, batch.width, batch.height)
-                    }
-                    None => corners.place(voice.hud_corner, badge, badge),
-                };
-                horizon_client::voice_icons::draw_badge(
-                    batch,
-                    &self.gui.atlas,
-                    x,
-                    y,
-                    !voice.mic,
-                    talking,
-                );
-            }
         }
         if let Some((map_corner, map_size, view)) = map
             && visible(map_corner)

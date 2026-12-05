@@ -747,18 +747,18 @@ pub struct Renderer {
     pub screenshot: Option<ScreenshotRequest>,
     /// Outcome of the last screenshot: frame size, or the error.
     pub screenshot_result: Option<std::result::Result<[u32; 2], String>>,
-    /// Volt Replay's MP4 export: while set, every frame is read back after
+    /// Volt Recorder capture: while set, every frame is read back after
     /// the GUI has drawn and handed over as `(size, bgra, pixels)` —
     /// tightly packed rows of 4-byte pixels, red and blue swapped when
     /// `bgra` is true.
     pub video_sink: Option<Box<dyn FnMut([u32; 2], bool, Vec<[u8; 4]>) + Send>>,
     /// Volt Recorder: which 2D layers the capture keeps — `(game HUD,
     /// on-screen controls)`. `(true, true)` records the frame as shown
-    /// (Volt Replay's export); anything else re-composes the capture from
+    /// (the default); anything else re-composes the capture from
     /// the pre-GUI frame plus the kept `HudBatch` layers.
     pub video_layers: (bool, bool),
     /// Volt Recorder: minimum time between captured frames (the recording
-    /// frame rate); Volt Replay's export keeps the ~30 fps default.
+    /// frame rate); the default is ~30 fps.
     pub video_interval: std::time::Duration,
     /// The pre-GUI frame copy layered captures compose onto.
     video_layer_tex: Option<(wgpu::Texture, wgpu::TextureView)>,
@@ -7396,13 +7396,12 @@ impl Renderer {
                 .take()
                 .and_then(|request| self.take_readback(request, &mut encoder, &target_texture))
         });
-        // Volt Replay's MP4 export grabs the finished frame, GUI included,
+        // The Volt Recorder's capture grabs the finished frame, GUI included,
         // the same way a full screenshot does — but asynchronously: the
         // copy is encoded now, mapped after submit and read back once the
         // GPU reports it done, a frame or two later. The render thread
         // never blocks on the GPU and buffers are pooled, so recording no
-        // longer drags the game down. Capture is capped near 30 fps (the
-        // export's frame rate).
+        // longer drags the game down. Capture is capped near 30 fps by default.
         let mut video_frame: Option<(wgpu::Buffer, [u32; 2])> = None;
         if video_due {
             // Scheduled cadence, not "interval since the last grab": the

@@ -52,7 +52,7 @@ impl RendererMode {
 }
 
 fn default_launcher_dark() -> bool { true }
-fn default_launcher_accent() -> u32 { 0x9b4dff }
+fn default_launcher_accent() -> u32 { 0x4fae5a }
 fn default_launcher_liquid() -> bool { true }
 
 fn default_pack_source() -> crate::shader_catalog::Origin {
@@ -74,14 +74,6 @@ pub struct Config {
     pub proxy: Option<String>,
     pub name: String,
     pub server: String,
-    /// Volt Replay: a recorded session to watch on the next launch instead
-    /// of joining a server; cleared by an ordinary Play.
-    #[serde(default)]
-    pub replay: String,
-    /// Volt Replay: start the MP4 export as soon as the watch opens (the
-    /// launcher's one-tap "MP4" button).
-    #[serde(default)]
-    pub replay_export: bool,
     #[serde(skip)]
     pub microsoft_client_id: String,
     pub renderer: RendererMode,
@@ -119,7 +111,7 @@ impl Default for Config {
         Self {
             profile: 0, launcher_dark: default_launcher_dark(), launcher_accent: default_launcher_accent(),
             launcher_liquid: default_launcher_liquid(),
-            proxy: None, name: String::new(), server: String::new(), replay: String::new(), replay_export: false,
+            proxy: None, name: String::new(), server: String::new(),
             microsoft_client_id: String::new(),
             renderer: Default::default(), render_scale: Default::default(), orientation: Default::default(),
             screen: Default::default(), input_host: Default::default(), keypad_controls: false,
@@ -182,8 +174,12 @@ impl Config {
         if value.get("launcher_accent").is_none() { config.launcher_accent = default_launcher_accent(); }
         if value.get("launcher_liquid").is_none() { config.launcher_liquid = default_launcher_liquid(); }
         config.launcher_accent &= 0x00ff_ffff;
-        // Installs still on an earlier stock accent move to VOLT's violet.
-        if matches!(config.launcher_accent, 0x79e59c | 0x6b4bff | 0x5b67f2) {
+        // Installs still on an earlier stock accent (the old violets and the
+        // first green) move to the calm Minecraft green.
+        if matches!(
+            config.launcher_accent,
+            0x9b4dff | 0x6b4bff | 0x5b67f2 | 0x79e59c | 0x81cb93
+        ) {
             config.launcher_accent = default_launcher_accent();
         }
         // Fold a finished play session into the running total (capped per session).
@@ -297,8 +293,6 @@ pub struct Catalog {
     pub screenshots: Vec<String>,
     /// Volt Recorder clips in `recordings/`: file name and size in bytes.
     pub recordings: Vec<(String, u64)>,
-    /// Volt Replays in this instance, newest first.
-    pub replays: Vec<horizon_client::replay::Meta>,
     pub local: Vec<LocalItem>,
     pub sections: [bool; 3],
     pub pending_delete: Option<LocalItem>,
@@ -386,7 +380,6 @@ impl Catalog {
             saved_servers: vec![],
             screenshots: vec![],
             recordings: vec![],
-            replays: vec![],
             local: vec![],
             sections: [true, true, true],
             pending_delete: None,
@@ -447,10 +440,6 @@ impl Catalog {
             .unwrap_or_else(|| file.trim_end_matches(".hmod").to_owned());
         self.hmod_ids.insert(file.to_owned(), id.clone());
         id
-    }
-    pub fn refresh_replays(&mut self, home: &Path) {
-        self.replays =
-            horizon_client::replay::list(&self.config.game_home(home).join("replays"));
     }
     pub fn refresh_screenshots(&mut self, home: &Path) {
         self.screenshots = std::fs::read_dir(self.config.game_home(home).join("screenshots"))

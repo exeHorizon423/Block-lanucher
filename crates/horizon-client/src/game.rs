@@ -300,7 +300,6 @@ mod ui_control;
 mod vault;
 mod video_export;
 mod villagers;
-mod voice_chat;
 mod volt_builtins;
 mod volt_gameplay;
 mod volt_hub;
@@ -424,10 +423,6 @@ struct Options {
     window_size: [u32; 2],
     /// Multiplayer: `--server HOST[:PORT]` joins at start; `--name` is the offline player name.
     server: Option<String>,
-    /// Volt Replay: `--replay PATH` watches a recorded session at start.
-    replay: Option<String>,
-    /// Volt Replay: start the MP4 export as soon as the watch opens.
-    replay_export: bool,
     /// `--name`, `HORIZON_PLAYER_NAME` or the signed-in account's name; else
     /// [`Options::player_name`] uses the kept offline name.
     player_name: Option<String>,
@@ -570,8 +565,6 @@ impl Options {
                 .ok()
                 .and_then(|v| v.parse().ok()),
             server: None,
-            replay: None,
-            replay_export: false,
             player_name: std::env::var("HORIZON_PLAYER_NAME")
                 .ok()
                 .filter(|n| !n.is_empty()),
@@ -689,8 +682,6 @@ impl Options {
                                 o.benchmark = Some(value);
                             }
                             "--server" | "--quickPlayMultiplayer" => o.server = Some(value),
-                            "--replay" => o.replay = Some(value),
-                            "--replay-export" => o.replay_export = value == "1" || value == "true",
                             "--name" => o.player_name = Some(value),
                             "--session-file" => o.session_file = Some(value),
                             "--control-socket" => o.control = Some(value.into()),
@@ -2339,8 +2330,6 @@ struct Game<'a> {
     waypoints: horizon_client::locator_bar::ClientWaypoints,
     /// The camera the last frame drew from (position, yaw, pitch, fov), for the locator bar.
     locator_camera: Option<([f64; 3], f32, f32, f32)>,
-    /// Voice chat: the plugin connection, audio and other players' mic state.
-    voice: horizon_client::voice::VoiceClient,
     /// Volt Recorder: the live recording, when one is running.
     recorder: Option<recorder::Recording>,
     /// Volt Recorder: the player's settings (loaded once, saved on change).
@@ -7508,12 +7497,8 @@ impl Game<'_> {
         // The Volt Hub: the floating V logo (or the open hub window) rides
         // over every in-game screen — pause, settings, inventory, chat and
         // full-screen menus — so the dashboard is always one tap away.
-        // A hidden GUI, a watched replay and the touch-layout editor stay clean.
-        if !self.ui.hide_gui
-            && self.replay_control().is_none()
-            && !self.touch_editing()
-            && !self.volt_studio_open()
-        {
+        // A hidden GUI and the touch-layout editor stay clean.
+        if !self.ui.hide_gui && !self.touch_editing() && !self.volt_studio_open() {
             horizon_client::hud::inset_overlay(&mut batch, margins, |b| self.draw_volt_hub(b));
         }
         horizon_client::hud::inset_overlay(&mut batch, margins, |b| {
@@ -7605,9 +7590,7 @@ impl Game<'_> {
         // the sleep overlay, debug screen and open screens still draw.
         let spectator = self.spectator();
         let (wi, hi) = (w as i32, h as i32);
-        // Replay Studio hides the gameplay HUD entirely (crosshair, hotbar,
-        // bars): a replay is footage, not play.
-        let show_hud = !self.ui.hide_gui && self.replay_control().is_none();
+        let show_hud = !self.ui.hide_gui;
         // max(Hud.leftHeight, Hud.rightHeight) after the bars: the item name and
         // the action bar sit above it.
         let mut bar_height = 39;
@@ -7684,12 +7667,6 @@ impl Game<'_> {
             });
             horizon_client::hud::inset_overlay(&mut batch, margins, |b| self.draw_extras(b));
             self.draw_mod_shapes(&mut batch);
-        }
-        // Replay Studio: the editor panel is the replay's whole interface,
-        // so it draws although the gameplay HUD above stayed hidden.
-        if !show_hud && !self.ui.hide_gui && self.title.is_none() && self.replay_control().is_some()
-        {
-            horizon_client::hud::inset_overlay(&mut batch, margins, |b| self.draw_replay_hud(b));
         }
         if show_hud {
             // Hud.nextContextualInfoState: the jump bar, the experience bar or
@@ -12689,11 +12666,9 @@ impl Game<'_> {
     /// both hands in view space, converted to camera-relative world space.
     fn hand_geometry(&mut self, alpha: f64) -> Vec<Vertex> {
         let mut out = Vec::new();
-        // GameRenderer.renderItemInHand: F1 hides the hand with the HUD;
-        // Replay Studio hides it too (the recording is watched, not played).
+        // GameRenderer.renderItemInHand: F1 hides the hand with the HUD.
         if self.spectator()
             || self.ui.hide_gui
-            || self.replay_control().is_some()
             || self.sleeping.is_some()
             || !self.camera_type.first_person()
             || self
@@ -17613,10 +17588,9 @@ impl<'a> Game<'a> {
             waypoint_styles: prepared.waypoint_styles,
             waypoints: Default::default(),
             locator_camera: None,
-            voice: Default::default(),
             recorder: None,
-            // The game runs chdir'ed into its data dir (like `screenshots`
-            // and `replays`): recorder paths are relative to it too.
+            // The game runs chdir'ed into its data dir (like `screenshots`):
+            // recorder paths are relative to it too.
             recorder_settings: recorder::Settings::load(std::path::Path::new("")),
             volt_hub: Default::default(),
             post_effects: Vec::new(),
@@ -17892,8 +17866,6 @@ enum PendingWorldEntry {
         /// A transfer's carried-over server cookies (`TransferState`).
         cookies: Option<horizon_client::net::Cookies>,
     },
-    /// Volt Replay: watch a recorded session file.
-    Replay { path: std::path::PathBuf },
 }
 
 struct WorldRestLoader {
@@ -17990,9 +17962,6 @@ impl Game<'_> {
                 cookies,
             }) => {
                 self.connect_server_with_cookies(&address, &name, cookies)?;
-            }
-            Some(PendingWorldEntry::Replay { path }) => {
-                self.connect_replay(path)?;
             }
             None => {}
         }
@@ -19280,10 +19249,6 @@ fn start_game<'a>(
         return Ok(None);
     }
     match game.options.world.clone() {
-        _ if game.options.replay.is_some() => {
-            let path = game.options.replay.clone().unwrap_or_default();
-            game.connect_replay(std::path::PathBuf::from(path))?;
-        }
         _ if game.options.server.is_some() => {
             let (address, name) = (
                 game.options.server.clone().unwrap_or_default(),
@@ -19757,7 +19722,6 @@ impl Loading {
         // StartupMenu owns world selection until it can hand it to Game.
         options.world = None;
         options.server = None;
-        options.replay = None;
         let gui = self.gui.take().ok_or("missing menu bundle")?;
         let window = self.window.clone().ok_or("window closed")?;
         let renderer_at = Instant::now();
