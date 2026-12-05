@@ -208,26 +208,15 @@ pub fn draw_badge(
     muted: bool,
     talking: bool,
 ) {
-    batch.fill(atlas, x, y, BADGE, BADGE, rgba(0, 0, 0, 140));
-    // Not muted is always green, muted always red; talking is brighter.
-    let edge = if muted {
-        MIC_OFF
-    } else if talking {
-        0xFF8CFF78
-    } else {
-        MIC_ON
-    };
+    // A brown plate with a white edge. The microphone is green only while
+    // you talk with the mic on; silent or muted it is red.
+    batch.fill(atlas, x, y, BADGE, BADGE, rgba(92, 58, 30, 190));
+    let edge = 0xFFFFFFFF;
     batch.fill(atlas, x, y, BADGE, 1.0, edge);
     batch.fill(atlas, x, y + BADGE - 1.0, BADGE, 1.0, edge);
     batch.fill(atlas, x, y, 1.0, BADGE, edge);
     batch.fill(atlas, x + BADGE - 1.0, y, 1.0, BADGE, edge);
-    let col = if muted {
-        MIC_OFF
-    } else if talking {
-        0xFF8CFF78
-    } else {
-        MIC_ON
-    };
+    let col = if !muted && talking { MIC_ON } else { MIC_OFF };
     draw(
         batch,
         atlas,

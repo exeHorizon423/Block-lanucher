@@ -171,6 +171,9 @@ impl Game<'_> {
         self.settings.mods.disabled = fresh.disabled;
         self.settings.mods.keys = fresh.keys;
         self.settings.extras = horizon_client::extras::Extras::load(dir);
+        // The mute switch is runtime state and is not in the file: a reload
+        // must never put the microphone back to "not muted".
+        self.settings.extras.voice.mic = before_extras.voice.mic;
         let extras_changed = self.settings.extras != before_extras;
         if extras_changed {
             // Applying every setting also reapplies window and renderer state.

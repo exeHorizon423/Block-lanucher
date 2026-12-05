@@ -124,7 +124,13 @@ impl ModList {
         {
             return Ok(());
         }
-        fs::write(path, self.serialize())
+        let text = self.serialize();
+        // An unchanged file is left alone: a new modification time makes the
+        // running game think the launcher rewrote it and reload its settings.
+        if fs::read_to_string(&path).is_ok_and(|current| current == text) {
+            return Ok(());
+        }
+        fs::write(path, text)
     }
     pub fn is_on(&self, i: usize) -> bool {
         self.installed.get(i).is_some_and(|m| {
@@ -154,6 +160,29 @@ impl ModList {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saving_an_unchanged_list_does_not_touch_the_file() {
+        let dir = std::env::temp_dir().join(format!("volt-modlist-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let list = ModList::parse("mod.coords_hud:true\n");
+        list.save(&dir);
+        let path = dir.join(FILE);
+        // Pretend the file is old: an unchanged save must keep that time.
+        let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        list.save(&dir);
+        assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), old);
+        let changed = ModList::parse("mod.coords_hud:true\nmod.other:true\n");
+        changed.save(&dir);
+        assert_ne!(std::fs::metadata(&path).unwrap().modified().unwrap(), old);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn round_trips_and_ignores_the_rest() {

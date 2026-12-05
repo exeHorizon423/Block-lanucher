@@ -205,10 +205,6 @@ impl Game<'_> {
             if !p.in_front || !p.on_screen || p.distance > 48.0 || p.distance < 0.5 {
                 continue;
             }
-            // Tiny, like Simple Voice Chat's: 8 px icons on a thin plate,
-            // centred just above the name tag so names and gameplay stay clear.
-            const ICON: f32 = 8.0;
-            const STEP: f32 = 9.0;
             let mut icons: Vec<(VoiceIcon, u32, bool)> = Vec::new();
             if muted {
                 icons.push((VoiceIcon::Mic, voice_icons::MIC_OFF, true));
@@ -218,21 +214,61 @@ impl Game<'_> {
             if in_group {
                 icons.push((VoiceIcon::Group, voice_icons::LIGHT, false));
             }
-            let width = icons.len() as f32 * STEP + 1.0;
-            let x = (p.screen_x - width / 2.0).round();
-            let y = (p.screen_y - 14.0).round();
-            batch.fill(
-                &self.gui.atlas,
-                x,
-                y - 1.0,
-                width,
-                ICON + 2.0,
-                horizon_client::hud::rgba(0, 0, 0, 110),
+            self.draw_name_icons(batch, p.screen_x, p.screen_y, icons);
+        }
+        // Your own name tag, when the camera shows you (F5 / third person):
+        // the same mic you see in the corner, red when silent or muted, green
+        // while you talk.
+        if !self.camera_type.first_person()
+            && let Some(me) = self.player.as_ref()
+        {
+            let p = horizon_client::volt_features::project_waypoint(
+                cam,
+                yaw,
+                pitch,
+                fov,
+                batch.width,
+                batch.height,
+                [me.position.x, me.position.y + 2.7, me.position.z],
             );
-            for (n, (glyph, col, off)) in icons.into_iter().enumerate() {
-                let ix = x + 1.0 + n as f32 * STEP;
-                voice_icons::draw(batch, &self.gui.atlas, glyph, ix, y, 0.5, col, off);
+            if p.in_front && p.on_screen && p.distance >= 0.5 {
+                let muted = !v.mic;
+                let talking = !muted && self.voice.self_talking();
+                let icon = if talking {
+                    (VoiceIcon::Mic, voice_icons::MIC_ON, false)
+                } else {
+                    (VoiceIcon::Mic, voice_icons::MIC_OFF, muted)
+                };
+                self.draw_name_icons(batch, p.screen_x, p.screen_y, vec![icon]);
             }
+        }
+    }
+
+    /// Tiny, like Simple Voice Chat's: 8 px icons on a thin plate, centred
+    /// just above a name tag so names and gameplay stay clear.
+    fn draw_name_icons(
+        &self,
+        batch: &mut HudBatch,
+        screen_x: f32,
+        screen_y: f32,
+        icons: Vec<(VoiceIcon, u32, bool)>,
+    ) {
+        const ICON: f32 = 8.0;
+        const STEP: f32 = 9.0;
+        let width = icons.len() as f32 * STEP + 1.0;
+        let x = (screen_x - width / 2.0).round();
+        let y = (screen_y - 14.0).round();
+        batch.fill(
+            &self.gui.atlas,
+            x,
+            y - 1.0,
+            width,
+            ICON + 2.0,
+            horizon_client::hud::rgba(0, 0, 0, 110),
+        );
+        for (n, (glyph, col, off)) in icons.into_iter().enumerate() {
+            let ix = x + 1.0 + n as f32 * STEP;
+            voice_icons::draw(batch, &self.gui.atlas, glyph, ix, y, 0.5, col, off);
         }
     }
 }
