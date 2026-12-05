@@ -1078,6 +1078,7 @@ where
     let mut up = Upsampler::default();
     let mut src: Vec<f32> = Vec::new();
     let mut dst: Vec<f32> = Vec::new();
+    let mut played = crate::echo::RefWriter::default();
     dev.build_output_stream(
         cfg,
         move |data: &mut [T], _| {
@@ -1098,6 +1099,7 @@ where
             dst.clear();
             dst.resize(n, 0.0);
             up.run(&src, rate, &mut dst);
+            played.push(&dst, 1, rate);
             for (o, s) in data.iter_mut().zip(&dst) {
                 *o = T::from_sample(*s);
             }
@@ -1141,6 +1143,8 @@ pub struct MicSink {
     rate: u32,
     down: Downsampler,
     mic: MicProcessor,
+    /// Takes what the speaker plays out of the microphone signal.
+    aec: crate::echo::EchoCanceller,
     pcm: Vec<i16>,
     enc: AdpcmEncoder,
     seq: u32,
@@ -1170,6 +1174,7 @@ impl MicSink {
             rate,
             down: Downsampler::default(),
             mic: MicProcessor::default(),
+            aec: crate::echo::EchoCanceller::default(),
             pcm: Vec::new(),
             enc: AdpcmEncoder::default(),
             seq: 0,
@@ -1181,6 +1186,8 @@ impl MicSink {
         self.down.run(samples, self.rate, &mut self.pcm);
         while self.pcm.len() >= FRAME_SAMPLES {
             let frame: Vec<i16> = self.pcm.drain(..FRAME_SAMPLES).collect();
+            // The frame ended where the samples still waiting begin.
+            let end = crate::echo::clock().saturating_sub(self.pcm.len() as u64);
             // Not on a voice server: nothing to send or measure, and no
             // reason to spend phone battery cleaning the room's noise.
             if !self.shared.connected.load(Ordering::Relaxed) {
@@ -1189,6 +1196,10 @@ impl MicSink {
                 self.shared.level.store(0, Ordering::Relaxed);
                 continue;
             }
+            // The game's sounds and the other players' voices that the
+            // speaker just played are not the player talking: take them out
+            // first, from the raw signal the filter learned the room on.
+            let frame = self.aec.process(&frame, end);
             let gain = self.shared.mic_percent.load(Ordering::Relaxed) as f32 / 100.0;
             let frame: Vec<i16> = frame
                 .iter()

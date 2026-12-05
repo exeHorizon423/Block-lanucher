@@ -28,6 +28,7 @@ pub mod containers;
 pub mod crash;
 pub mod datapack;
 pub mod dynamic_light;
+pub mod echo;
 pub mod effects;
 pub mod environment;
 pub mod extras;
