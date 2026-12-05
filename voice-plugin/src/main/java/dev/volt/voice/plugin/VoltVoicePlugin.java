@@ -376,5 +376,14 @@ public final class VoltVoicePlugin extends JavaPlugin implements Listener, Plugi
         sender.sendMessage(Component.text("VoltVoice: " + sessions.count() + " sessions (" + active
                 + " connected), " + groups.count() + " groups. UDP " + s.bindAddress() + ":"
                 + s.effectiveLocalPort() + " (public port " + s.udpPort() + ")."));
+        var d = s.processing();
+        sender.sendMessage(Component.text(d.enabled()
+                ? "Voice clean-up (V21): on. High-pass " + (d.highPassHz() > 0 ? d.highPassHz() + " Hz" : "off")
+                        + ", noise gate " + (d.gateEnabled() ? "on" : "off")
+                        + ", background voices " + (d.backgroundEnabled() ? "on" : "off")
+                        + ", loudness " + (d.normalizeEnabled() ? "on" : "off")
+                        + ". Frames cleaned: " + (udp == null ? 0 : udp.framesProcessed())
+                        + ", silence not sent: " + (udp == null ? 0 : udp.framesDropped()) + "."
+                : "Voice clean-up (V21): off, audio is relayed untouched."));
     }
 }

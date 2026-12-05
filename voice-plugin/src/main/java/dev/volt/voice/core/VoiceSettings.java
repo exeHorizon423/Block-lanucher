@@ -17,7 +17,28 @@ public record VoiceSettings(
         int maxGroups,
         int maxGroupSize,
         int maxNameLength,
-        Map<String, String> messages) {
+        Map<String, String> messages,
+        DspSettings processing) {
+
+    /** The settings of versions before V21: no server-side voice processing. */
+    public VoiceSettings(
+            String serverId,
+            String host,
+            int serverPort,
+            int udpPort,
+            String bindAddress,
+            int localPort,
+            int range,
+            boolean groupAlsoProximity,
+            int maxPacketRate,
+            boolean groupsEnabled,
+            int maxGroups,
+            int maxGroupSize,
+            int maxNameLength,
+            Map<String, String> messages) {
+        this(serverId, host, serverPort, udpPort, bindAddress, localPort, range, groupAlsoProximity,
+                maxPacketRate, groupsEnabled, maxGroups, maxGroupSize, maxNameLength, messages, DspSettings.OFF);
+    }
 
     /** Default texts of the MESSAGE toasts; config.yml can override every one of them. */
     public static final Map<String, String> DEFAULT_MESSAGES = Map.of(

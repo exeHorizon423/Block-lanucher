@@ -30,6 +30,7 @@ class UdpServerTest {
     final AtomicInteger firstContacts = new AtomicInteger();
     final UUID world = new UUID(5, 5);
     volatile int rate = 100;
+    volatile DspSettings processing = DspSettings.OFF;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -48,7 +49,7 @@ class UdpServerTest {
                 b.player, new Relay.Loc(world, 24, 0, 0));
         VoiceSettings vs = new VoiceSettings("t", "", 25565, 24454, "127.0.0.1", 0, 48, false, 0, true, 10, 10, 32, Map.of());
         server = new UdpServer(serverSock, reg, groups, () -> snap, () -> {
-            return new VoiceSettings("t", "", 25565, 24454, "127.0.0.1", 0, 48, false, rate, true, 10, 10, 32, Map.of());
+            return new VoiceSettings("t", "", 25565, 24454, "127.0.0.1", 0, 48, false, rate, true, 10, 10, 32, Map.of(), processing);
         }, s -> firstContacts.incrementAndGet(), 1);
         assertNotNull(vs);
     }
@@ -117,6 +118,44 @@ class UdpServerTest {
         assertEquals(90, r.u8()); // 24 of 48 blocks
         assertEquals(Protocol.MODE_NEARBY, r.u8());
         assertArrayEquals(frame, r.rest());
+    }
+
+    @Test
+    void v21CleansEachSendersAudioBeforeRelayAndKeepsTheProtocol() throws Exception {
+        processing = DspSettings.DEFAULT;
+        rate = 100_000;
+        clientSend(a, aSock, Protocol.UDP_PING, new byte[8]);
+        clientReceive(a, aSock);
+        clientSend(b, bSock, Protocol.UDP_PING, new byte[8]);
+        clientReceive(b, bSock);
+
+        // A quiet speaker: V21 must raise the level, keep the sequence and sender, and send a valid frame.
+        Adpcm.Encoder enc = new Adpcm.Encoder();
+        double lastIn = 0;
+        double lastOut = 0;
+        for (int f = 0; f < 120; f++) {
+            short[] pcm = new short[Adpcm.FRAME_SAMPLES];
+            for (int i = 0; i < pcm.length; i++) {
+                double t = (f * pcm.length + i) / 16000.0;
+                pcm[i] = (short) (1200 * (Math.sin(2 * Math.PI * 200 * t) + 0.5 * Math.sin(2 * Math.PI * 600 * t)));
+            }
+            lastIn = VoiceDspTest.rms(pcm);
+            clientSend(a, aSock, Protocol.UDP_AUDIO_UP, audio(1, 1000 + f, enc.encode(pcm)));
+            UdpCrypto.Opened got = clientReceive(b, bSock);
+            assertEquals(Protocol.UDP_AUDIO_DOWN, got.type());
+            Wire.Reader r = new Wire.Reader(got.plaintext());
+            assertEquals(a.player, r.uuid());
+            assertEquals(1, r.u8());
+            assertEquals(1000 + f, r.u32());
+            assertEquals(90, r.u8());
+            assertEquals(Protocol.MODE_NEARBY, r.u8());
+            byte[] out = r.rest();
+            assertEquals(Adpcm.FRAME_BYTES, out.length);
+            lastOut = VoiceDspTest.rms(VoiceDspTest.decode(out));
+        }
+        assertTrue(lastOut > lastIn * 1.8, "level " + lastIn + " -> " + lastOut);
+        assertTrue(server.framesProcessed() >= 120);
+        assertEquals(0, server.framesDropped());
     }
 
     @Test

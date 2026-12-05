@@ -1,5 +1,6 @@
 package dev.volt.voice.plugin;
 
+import dev.volt.voice.core.DspSettings;
 import dev.volt.voice.core.Protocol;
 import dev.volt.voice.core.VoiceSettings;
 import java.net.InetAddress;
@@ -39,6 +40,53 @@ final class ConfigLoader {
         int maxGroups = c.getInt("groups.max-groups", 50);
         int maxSize = c.getInt("groups.max-group-size", 32);
         int maxName = c.getInt("groups.max-name-length", 32);
+
+        String p = "voice.processing.";
+        DspSettings d = DspSettings.DEFAULT;
+        int hp = c.getInt(p + "high-pass-hz", d.highPassHz());
+        double snr = c.getDouble(p + "noise-gate.snr-db", d.snrDb());
+        double reduction = c.getDouble(p + "noise-gate.max-reduction-db", d.maxReductionDb());
+        int hangover = c.getInt(p + "noise-gate.hangover-ms", d.hangoverMs());
+        double dominance = c.getDouble(p + "background-voices.dominance-db", d.dominanceDb());
+        int targetRms = c.getInt(p + "normalize.target-rms", d.targetRms());
+        double boost = c.getDouble(p + "normalize.max-boost-db", d.maxBoostDb());
+        double cut = c.getDouble(p + "normalize.max-cut-db", d.maxCutDb());
+        if (hp < 0 || hp > 400) {
+            errors.add("voice.processing.high-pass-hz must be from 0 (off) to 400 (it is " + hp + "). 100 is a good value.");
+        }
+        if (snr < 1 || snr > 30) {
+            errors.add("voice.processing.noise-gate.snr-db must be from 1 to 30 (it is " + snr + "). 7 is a good value.");
+        }
+        if (reduction < 3 || reduction > 40) {
+            errors.add("voice.processing.noise-gate.max-reduction-db must be from 3 to 40 (it is " + reduction + ").");
+        }
+        if (hangover < 0 || hangover > 2000) {
+            errors.add("voice.processing.noise-gate.hangover-ms must be from 0 to 2000 (it is " + hangover + ").");
+        }
+        if (dominance < 6 || dominance > 40) {
+            errors.add("voice.processing.background-voices.dominance-db must be from 6 to 40 (it is " + dominance + ").");
+        }
+        if (targetRms < 500 || targetRms > 8000) {
+            errors.add("voice.processing.normalize.target-rms must be from 500 to 8000 (it is " + targetRms + "). 3000 is a good value.");
+        }
+        if (boost < 0 || boost > 24 || cut < 0 || cut > 24) {
+            errors.add("voice.processing.normalize.max-boost-db and max-cut-db must be from 0 to 24 (they are "
+                    + boost + " and " + cut + ").");
+        }
+        DspSettings processing = new DspSettings(
+                c.getBoolean(p + "enabled", d.enabled()),
+                hp,
+                c.getBoolean(p + "noise-gate.enabled", d.gateEnabled()),
+                snr,
+                reduction,
+                hangover,
+                c.getBoolean(p + "background-voices.enabled", d.backgroundEnabled()),
+                dominance,
+                c.getBoolean(p + "normalize.enabled", d.normalizeEnabled()),
+                targetRms,
+                boost,
+                cut,
+                c.getBoolean(p + "drop-silence", d.dropSilence()));
 
         if (udpPort < 1 || udpPort > 65535) {
             errors.add("udp.port must be a number from 1 to 65535 (it is " + udpPort + "). Fix it in " + FILE + ".");
@@ -93,7 +141,7 @@ final class ConfigLoader {
         return new Result(
                 new VoiceSettings(
                         serverId, host, serverPort, udpPort, bind, localPort, range, alsoProx, rate, groups,
-                        maxGroups, maxSize, maxName, Map.copyOf(messages)),
+                        maxGroups, maxSize, maxName, Map.copyOf(messages), processing),
                 errors);
     }
 }

@@ -50,7 +50,9 @@ silently. The server remembers each session's latest source address.
 | 0x10 AUDIO | C to S | `u8 codec`, `u32 seq`, frame bytes |
 | 0x11 AUDIO | S to C | `uuid sender`, `u8 codec`, `u32 seq`, `u8 gain` (0..255 is 0.0..1.0, computed by the server from distance), `u8 mode` (0 nearby, 1 group), frame bytes |
 
-The server never decodes audio. For a 0x10 packet from player P it picks the
+Up to V1 the server never decoded audio. V21 (optional, `voice.processing.enabled`) decodes each
+speaker's ADPCM frame, cleans it and encodes it again in the same format, so the wire format is
+unchanged and clients need no update; with it off the frame is relayed byte for byte. For a 0x10 packet from player P it picks the
 recipients and re-encrypts a 0x11 packet for each with its own session key:
 
 * P in a group: every other member of that group (mode 1, gain 255), plus

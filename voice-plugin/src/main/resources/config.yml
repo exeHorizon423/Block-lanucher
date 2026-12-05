@@ -28,6 +28,30 @@ voice:
   group-also-proximity: false  # true = people in a group ALSO hear (and are heard by) players nearby. false = group members only hear their group.
   max-packet-rate: 100       # most voice packets one player may send per second. Extra packets are ignored. 100 is fine.
 
+  # --- V21 Advanced Clear Voice ----------------------------------------------
+  # The server cleans each speaker's voice ONCE when it arrives, then relays the
+  # same clear audio to every listener (so the cost does not grow with listeners).
+  # It works on top of the noise removal the VOLT launcher already does on the phone
+  # and also helps players on older launcher builds.
+  # Set processing.enabled: false to relay audio untouched, exactly like older versions.
+  processing:
+    enabled: true
+    high-pass-hz: 100          # cuts wind, fan rumble and handling noise below this pitch. 0 = off.
+    noise-gate:                # turns down hiss and noise between words (never to total silence)
+      enabled: true
+      snr-db: 7                # how far above the speaker's own noise floor speech must be. Higher = stricter (try 9-12 for noisy rooms).
+      max-reduction-db: 22     # the most a noise frame is turned down. Lower = more natural, higher = quieter background.
+      hangover-ms: 200         # keep the voice open this long after a word ends, so word endings are not cut
+    background-voices:         # quiet voices behind the microphone, much softer than the main speaker
+      enabled: true
+      dominance-db: 15         # voices this far below the main speaker are turned down. Smaller = stricter (try 12), larger = safer for whispering (try 20).
+    normalize:                 # steady loudness for every speaker
+      enabled: true
+      target-rms: 3000         # the speech level aimed for (500-8000)
+      max-boost-db: 12         # most it raises a quiet speaker
+      max-cut-db: 6            # most it lowers a loud speaker
+    drop-silence: true         # do not send frames that stayed silent / background after the hang time (saves network)
+
 groups:
   enabled: true              # false = nobody can create or join voice groups
   max-groups: 50             # most groups that can exist at the same time

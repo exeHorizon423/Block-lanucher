@@ -13,6 +13,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -31,6 +32,18 @@ public final class UdpServer implements AutoCloseable {
     private final ThreadPoolExecutor workers;
     private final Thread receiver;
     private volatile boolean running = true;
+    private final LongAdder framesProcessed = new LongAdder();
+    private final LongAdder framesDropped = new LongAdder();
+
+    /** Frames the voice clean-up changed since start. */
+    public long framesProcessed() {
+        return framesProcessed.sum();
+    }
+
+    /** Frames the voice clean-up judged to be silence or background and did not relay. */
+    public long framesDropped() {
+        return framesDropped.sum();
+    }
 
     public UdpServer(
             DatagramSocket socket,
@@ -158,6 +171,19 @@ public final class UdpServer implements AutoCloseable {
         if ((sender.flags() & Protocol.FLAG_MUTED) != 0) {
             return;
         }
+        // V21: clean this speaker's frame once, here, so every listener gets the same clear voice.
+        byte[] frame = Arrays.copyOfRange(pt, 5, pt.length);
+        if (cfg.processing().enabled() && (pt[0] & 0xFF) == 1) {
+            byte[] cleaned = sender.dsp().process(frame, cfg.processing());
+            if (cleaned == null) {
+                framesDropped.increment();
+                return;
+            }
+            if (cleaned != frame) {
+                framesProcessed.increment();
+            }
+            frame = cleaned;
+        }
         List<UUID> members = groups.membersOf(sender.player);
         List<Relay.Target> targets = Relay.plan(
                 sender.player,
@@ -180,7 +206,7 @@ public final class UdpServer implements AutoCloseable {
                     .bytes(pt, 1, 4)
                     .u8(t.gain())
                     .u8(t.mode())
-                    .bytes(pt, 5, pt.length - 5);
+                    .bytes(frame, 0, frame.length);
             send(rs, Protocol.UDP_AUDIO_DOWN, w.toByteArray());
         }
     }

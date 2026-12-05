@@ -16,6 +16,7 @@ public final class Session {
     private final AtomicBoolean active = new AtomicBoolean();
     private volatile InetSocketAddress address;
     private volatile int flags;
+    private final VoiceDsp dsp = new VoiceDsp();
 
     // Rate limiting window (guarded by the instance lock).
     private long windowStartNanos;
@@ -40,6 +41,11 @@ public final class Session {
 
     public boolean isActive() {
         return active.get();
+    }
+
+    /** This speaker's own voice clean-up state. */
+    public VoiceDsp dsp() {
+        return dsp;
     }
 
     public InetSocketAddress address() {
