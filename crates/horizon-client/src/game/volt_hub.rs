@@ -168,17 +168,10 @@ const DIM: u32 = 0xFF9A8F96;
 const SCRIM: u32 = 0x8C000000;
 
 impl Game<'_> {
-    /// True when the logo must not draw or take touches: hidden by the
-    /// session switch, or by the saved Volt Settings switch. The saved
-    /// switch still shows the logo on menus, so it stays recoverable.
-    fn volt_badge_gone(&self, menu_open: bool) -> bool {
-        // "Turn off" in the badge menu hides it until the next launch.
-        if self.volt_hub.hidden {
-            return true;
-        }
-        // The saved switch (Volt Settings, V badge) hides it in world but
-        // leaves it on menus, so it can never be lost for good.
-        self.settings.extras.volt_badge_hidden && !menu_open
+    /// True when the logo must not draw or take touches.
+    fn volt_badge_gone(&self, _menu_open: bool) -> bool {
+        // The floating V chip is removed: it never draws and takes no touches.
+        true
     }
     /// F10 toggles the hub while playing.
     pub(super) fn volt_hub_key(&mut self, key: KeyCode) -> bool {

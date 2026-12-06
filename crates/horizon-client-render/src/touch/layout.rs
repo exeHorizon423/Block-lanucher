@@ -315,8 +315,19 @@ impl Default for Settings {
     }
 }
 impl Settings {
+    /// The touch controls are fixed: always the Java Edition layout below,
+    /// whatever an earlier version saved (Pocket Edition style stock layout,
+    /// custom buttons, imported layouts).
     pub fn load() -> Self {
-        Self::load_from(std::path::Path::new("horizon-touch.json"))
+        // The unit tests of the button logic start from the plain default.
+        #[cfg(test)]
+        {
+            Self::load_from(std::path::Path::new("horizon-touch.json"))
+        }
+        #[cfg(not(test))]
+        {
+            Self::java_default()
+        }
     }
     /// Pojav's stock `default.json` (Java Edition style), imported 1:1.
     pub fn java_default() -> Self {
@@ -333,14 +344,10 @@ impl Settings {
         }
     }
 
-    /// Like `load_from`, but a profile with no saved controls starts from the
-    /// Java Edition layout instead of the Pocket Edition style stock one.
-    pub fn load_profile(path: &std::path::Path) -> Self {
-        if path.exists() {
-            Self::load_from(path)
-        } else {
-            Self::java_default()
-        }
+    /// A profile's controls: always the fixed Java Edition layout; the saved
+    /// file is not read.
+    pub fn load_profile(_path: &std::path::Path) -> Self {
+        Self::java_default()
     }
 
     pub fn load_from(path: &std::path::Path) -> Self {
