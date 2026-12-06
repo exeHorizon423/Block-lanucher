@@ -11,7 +11,7 @@ pub(crate) mod theme {
     #![allow(non_snake_case)]
     use horizon_client::ui_theme::color::{hex, lerp};
     use std::cell::Cell;
-    thread_local! { static ACCENT: Cell<u32> = const { Cell::new(horizon_client::volt_world::GRASS) }; }
+    thread_local! { static ACCENT: Cell<u32> = const { Cell::new(horizon_client::volt_world::VIOLET) }; }
     pub fn set(accent: u32) {
         ACCENT.with(|cell| cell.set(accent & 0xffffff));
     }
@@ -165,6 +165,8 @@ pub(crate) enum Action {
     ElyRegister,
     ToggleSlimModel,
     ToggleServerSkinSync,
+    ChooseWallpaper,
+    ResetWallpaper,
     ImportSkinPng,
     ImportCapePng,
     FetchSkinByUsername,
@@ -750,6 +752,11 @@ fn draw_account_chip(
     targets.push((rect, Action::Page(Page::Account)));
 }
 
+/// Where the launcher keeps the wallpaper the player picked.
+fn wallpaper_path(home: &std::path::Path) -> std::path::PathBuf {
+    home.join("launcher-wallpaper.png")
+}
+
 /// What each home and hotbar destination does.
 fn hot_action(hot: horizon_client::volt_world::Hot) -> Action {
     use horizon_client::volt_world::Hot;
@@ -763,15 +770,8 @@ fn hot_action(hot: horizon_client::volt_world::Hot) -> Action {
         Hot::Shaders => Action::Page(Page::Shaders),
         Hot::Controls => Action::Page(Page::Controls),
         Hot::Mouse => Action::Page(Page::Mouse),
-        Hot::Files => Action::Page(Page::Installed),
         Hot::Settings => Action::Page(Page::Settings),
         Hot::Worlds => Action::HomeTab(HomeTab::Worlds),
-        Hot::Servers => Action::HomeTab(HomeTab::Multiplayer),
-        Hot::Shots => Action::HomeTab(HomeTab::Screenshots),
-        Hot::Logs => Action::HomeTab(HomeTab::Console),
-        Hot::Boost => Action::OpenVoltBoost,
-        Hot::VoltTools => Action::Page(Page::VoltSettings),
-        Hot::PatchNotes => Action::PatchNotes,
     }
 }
 
@@ -867,7 +867,7 @@ impl DrawCtx<'_> {
         let selected = match self.catalog.page {
             Page::Play => Hot::Home,
             Page::Mods => Hot::Mods,
-            Page::Installed => Hot::Files,
+            Page::Installed => Hot::Home,
             Page::Packs => Hot::Packs,
             Page::Shaders => Hot::Shaders,
             Page::Controls => Hot::Controls,
@@ -921,9 +921,7 @@ impl DrawCtx<'_> {
             let tx = 10.0 + i as f32 * tab_w;
             let prox = (1.0 - (self.sidebar_anim - i as f32).abs()).clamp(0.0, 1.0);
             let label = match page {
-                Page::Installed => "Files",
-                Page::VoltSettings => "Volt",
-                Page::Settings => "Setup",
+                Page::Account => "Accounts",
                 _ => page.name(),
             };
             let rect = [tx + 1.0, 56.0, tab_w - 2.0, 32.0];
@@ -1021,21 +1019,24 @@ impl DrawCtx<'_> {
         };
         let layout = world::home(ui, w, h, self.idle_phase,
             self.catalog.config.launcher_accent, &view);
-        let default_uuid = self.volt_accounts.active().map(|a| a.uuid_u128()).unwrap_or(0);
-        crate::skin_preview::draw_player_3d(
-            ui,
-            layout.avatar,
-            self.preview_yaw,
-            self.preview_pitch,
-            self.idle_phase,
-            self.preview_vel_yaw,
-            2,
-            3,
-            self.volt_accounts.active_skin_preview(),
-            self.volt_accounts.active_cape_preview(),
-            default_uuid,
-        );
-        *self.preview_rect = Some(layout.avatar);
+        // The menu has no player model: the wallpaper carries the picture.
+        if let Some(avatar) = layout.avatar {
+            let default_uuid = self.volt_accounts.active().map(|a| a.uuid_u128()).unwrap_or(0);
+            crate::skin_preview::draw_player_3d(
+                ui,
+                avatar,
+                self.preview_yaw,
+                self.preview_pitch,
+                self.idle_phase,
+                self.preview_vel_yaw,
+                2,
+                3,
+                self.volt_accounts.active_skin_preview(),
+                self.volt_accounts.active_cape_preview(),
+                default_uuid,
+            );
+            *self.preview_rect = Some(avatar);
+        }
         for (rect, hot) in layout.targets {
             let target = (rect, hot_action(hot));
             flash_pressed(ui, rect, target.1);
@@ -3265,13 +3266,32 @@ impl DrawCtx<'_> {
             ),
         ];
 
-        let right_items: [(&str, String, Action, Option<bool>, bool); 12] = [
+        let wallpaper_val = if wallpaper_path(self.home).is_file() {
+            "Custom picture"
+        } else {
+            "Default scene"
+        };
+        let right_items: [(&str, String, Action, Option<bool>, bool); 14] = [
             (
                 "Profile",
                 format!("Profile {}", c.profile),
                 Action::Profile,
                 None,
                 true,
+            ),
+            (
+                "Wallpaper",
+                wallpaper_val.to_owned(),
+                Action::ChooseWallpaper,
+                None,
+                false,
+            ),
+            (
+                "Reset wallpaper",
+                "Back to default".to_owned(),
+                Action::ResetWallpaper,
+                None,
+                false,
             ),
             (
                 "Reset GPU driver",
@@ -5216,7 +5236,7 @@ impl Launcher {
         if self.preview_target_yaw.is_some() || self.preview_vel_yaw.abs() > 0.4 {
             return true;
         }
-        if self.worker.is_some() || self.catalog.animating_icons_or_cards() {
+        if self.launch_anim.is_some() || self.worker.is_some() || self.catalog.animating_icons_or_cards() {
             return true;
         }
         has_active_toggle_anims()
@@ -5335,6 +5355,36 @@ impl Launcher {
                 shade: if home_screen { 0 } else { 150 },
             },
         );
+        // The picked wallpaper covers the whole surface; the voxel scene stays
+        // underneath until it has decoded (and when none is set).
+        let wallpaper = wallpaper_path(&self.home);
+        if wallpaper.is_file() {
+            use crate::photo_cache::{Fit, Source};
+            let key = crate::photo_cache::file_key(&wallpaper);
+            if let Some(photo) = self.photos.get(&key, &Source::File(wallpaper), Fit::Wallpaper) {
+                let (cw, ch) = Fit::Wallpaper.canvas();
+                let cover = (full_w / cw as f32).max(full_h / ch as f32);
+                let (dw, dh) = (cw as f32 * cover, ch as f32 * cover);
+                let fade = (photo.loaded_at.elapsed().as_secs_f32() / 0.35).clamp(0.0, 1.0);
+                ui.draw_dynamic_rgba(
+                    30,
+                    photo.hash,
+                    cw,
+                    ch,
+                    &photo.rgba,
+                    (full_w - dw) * 0.5,
+                    (full_h - dh) * 0.5,
+                    dw,
+                    dh,
+                    (ease_out_cubic(fade) * 255.0).round() as u8,
+                );
+                if !home_screen {
+                    // Dense pages stay readable over the picture.
+                    ui.rounded(0.0, 0.0, full_w, full_h, 0.0,
+                        horizon_client::ui_theme::color::hex(0x07050d, 176));
+                }
+            }
+        }
         // Every panel, button and toggle after the world is a block.
         ui.blocky = true;
         let scene_end = ui.batch_mut().vertices.len();
@@ -5537,6 +5587,23 @@ impl Launcher {
             self.list_targets.clear();
             self.list_view = None;
             draw_photo_viewer(&mut ui, &mut self.targets, &mut self.photos, &view, w, h);
+        }
+        if let Some(start) = self.launch_anim {
+            // The launch screen covers everything and swallows taps.
+            let elapsed = start.elapsed().as_secs_f32();
+            let ready = crate::engine_data_ready();
+            horizon_client::volt_world::launch_overlay(
+                &mut ui,
+                w,
+                h,
+                elapsed,
+                horizon_client::volt_world::launch_progress(elapsed, ready),
+                ready,
+                self.catalog.config.launcher_accent,
+            );
+            self.targets.clear();
+            self.list_targets.clear();
+            self.list_view = None;
         }
         if let Some([top, bottom, maximum]) = self.list_view
             && maximum > 0.0
@@ -5742,9 +5809,9 @@ impl Launcher {
                 self.catalog.config.save(&self.home)?;
             }
             Some(Action::CycleAccent) => {
-                // Grass green first (the Minecraft launcher's colour); the rest
-                // are there for players who want another accent.
-                const COLORS: [u32; 8] = [0x4fae5a, 0x2fbf71, 0x8bc34a, 0x2aa198, 0xe0a030, 0xd0793a, 0xd05050, 0x8a929a];
+                // VOLT violet first; the rest are there for players who want
+                // another accent.
+                const COLORS: [u32; 8] = [0x8e5bff, 0x3d8bff, 0x2fbf71, 0x2aa198, 0xe0a030, 0xd0793a, 0xd05050, 0x8a929a];
                 let current = self.catalog.config.launcher_accent;
                 let index = COLORS.iter().position(|&c| c == current).map_or(0, |i| (i + 1) % COLORS.len());
                 self.catalog.config.launcher_accent = COLORS[index];
@@ -6171,6 +6238,20 @@ impl Launcher {
             Some(Action::ToggleServerSkinSync) => {
                 self.volt_accounts.toggle_server_sync();
             }
+            Some(Action::ChooseWallpaper) => {
+                if let Err(e) = crate::documents::begin_wallpaper(wallpaper_path(&self.home)) {
+                    self.catalog.status = e;
+                }
+            }
+            Some(Action::ResetWallpaper) => {
+                self.catalog.status = match std::fs::remove_file(wallpaper_path(&self.home)) {
+                    Ok(()) => "Wallpaper removed.".into(),
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        "No custom wallpaper is set.".into()
+                    }
+                    Err(e) => format!("Could not remove the wallpaper: {e}"),
+                };
+            }
             Some(Action::ImportSkinPng) => {
                 if let Some(id) = self.volt_accounts.active().map(|a| a.id.clone()) {
                     let dest = self.volt_accounts.skin_png_path(&id);
@@ -6360,6 +6441,10 @@ impl Launcher {
                     self.catalog.config.save(&self.home)?;
                 }
                 self.pending_play = true;
+                // The launch screen only when the game is installed: a first
+                // install shows its own progress on the Play button.
+                self.launch_anim = horizon_client::official_install::ready(&self.home)
+                    .then(std::time::Instant::now);
                 self.needs_redraw = true;
             }
             Some(Action::Search) => {

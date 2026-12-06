@@ -19,15 +19,8 @@ pub enum Hot {
     Shaders,
     Controls,
     Mouse,
-    Files,
     Settings,
     Worlds,
-    Servers,
-    Shots,
-    Logs,
-    Boost,
-    VoltTools,
-    PatchNotes,
 }
 
 /// A tappable rectangle `[x, y, w, h]` in dp.
@@ -53,13 +46,10 @@ pub struct HomeView<'a> {
     pub error: Option<&'a str>,
 }
 
-pub const GRASS: u32 = 0x4fae5a;
+pub const VIOLET: u32 = 0x8e5bff;
 const TEXT: u32 = 0xf2f4f3;
 const MUTED: u32 = 0xb6bdb9;
-const DIM: u32 = 0x848b88;
-const PANEL: u32 = 0x1a1c1e;
 const PANEL_EDGE: u32 = 0x070808;
-const PANEL_LIGHT: u32 = 0x3b4247;
 
 fn rgb(c: u32) -> u32 {
     hex(c, 255)
@@ -351,16 +341,6 @@ pub fn block(ui: &mut Ui, r: [f32; 4], face: u32, light: u32, dark: u32) {
     fill(ui, x + w - 4.0, y + 4.0, 2.0, h - 9.0, dark);
 }
 
-fn panel(ui: &mut Ui, r: [f32; 4]) {
-    block(
-        ui,
-        r,
-        hex(PANEL, 232),
-        hex(PANEL_LIGHT, 255),
-        hex(0x0a100c, 255),
-    );
-}
-
 /// Original 8×8 pixel icons, one byte per row.
 fn icon_rows(hot: Hot) -> [u8; 8] {
     match hot {
@@ -373,22 +353,22 @@ fn icon_rows(hot: Hot) -> [u8; 8] {
         Hot::Shaders => [0x18, 0x99, 0x7e, 0x3c, 0x3c, 0x7e, 0x99, 0x18],
         Hot::Controls => [0x00, 0x7e, 0xdb, 0x81, 0xdb, 0xff, 0xc3, 0x00],
         Hot::Mouse => [0x3c, 0x5a, 0x5a, 0x7e, 0x42, 0x42, 0x42, 0x3c],
-        Hot::Files => [0x70, 0x88, 0xfe, 0x81, 0x81, 0x81, 0x81, 0xff],
         Hot::Settings => [0x18, 0xdb, 0x7e, 0x66, 0x66, 0x7e, 0xdb, 0x18],
         Hot::Worlds => [0x3c, 0x6a, 0xf5, 0xf1, 0x8f, 0xcf, 0x66, 0x3c],
-        Hot::Servers => [0xff, 0xb1, 0xff, 0x00, 0xff, 0xb1, 0xff, 0x24],
-        Hot::Shots => [0x18, 0x7e, 0xc3, 0x99, 0xbd, 0x99, 0xc3, 0xff],
-        Hot::Logs => [0x7e, 0x42, 0x5a, 0x42, 0x5e, 0x42, 0x5a, 0x7e],
-        Hot::Boost => [0x1c, 0x38, 0x70, 0xfe, 0x1c, 0x38, 0x60, 0x40],
-        Hot::VoltTools => [0xc3, 0xc3, 0x66, 0x66, 0x3c, 0x3c, 0x18, 0x18],
-        Hot::PatchNotes => [0xfc, 0x86, 0xbb, 0x81, 0xbd, 0x81, 0xbd, 0xff],
     }
 }
 
 /// Draw `hot`'s icon in a square of `size` dp centred on `(cx, cy)`.
 pub fn icon(ui: &mut Ui, hot: Hot, cx: f32, cy: f32, size: f32, color: u32) {
+    icon_bits(ui, icon_rows(hot), cx, cy, size, color);
+}
+
+/// The lightning bolt of the VOLT mark.
+const BOLT: [u8; 8] = [0x1c, 0x38, 0x70, 0xfe, 0x1c, 0x38, 0x60, 0x40];
+
+fn icon_bits(ui: &mut Ui, rows: [u8; 8], cx: f32, cy: f32, size: f32, color: u32) {
     let p = size / 8.0;
-    for (row, bits) in icon_rows(hot).into_iter().enumerate() {
+    for (row, bits) in rows.into_iter().enumerate() {
         for col in 0..8 {
             if bits & (0x80 >> col) != 0 {
                 fill(
@@ -434,6 +414,15 @@ fn glyph(ch: char) -> [u8; 7] {
         'V' => [0x11, 0x11, 0x11, 0x0a, 0x0a, 0x04, 0x04],
         'W' => [0x11, 0x11, 0x11, 0x15, 0x15, 0x1b, 0x11],
         'Y' => [0x11, 0x11, 0x0a, 0x04, 0x04, 0x04, 0x04],
+        'B' => [0x1e, 0x11, 0x11, 0x1e, 0x11, 0x11, 0x1e],
+        'C' => [0x0e, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0e],
+        'F' => [0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x10],
+        'G' => [0x0e, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0f],
+        'H' => [0x11, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11],
+        'I' => [0x0e, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0e],
+        'M' => [0x11, 0x1b, 0x15, 0x15, 0x11, 0x11, 0x11],
+        'S' => [0x0f, 0x10, 0x10, 0x0e, 0x01, 0x01, 0x1e],
+        'U' => [0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e],
         _ => [0; 7],
     }
 }
@@ -461,18 +450,157 @@ fn left(ui: &mut Ui, face: Face, size: f32, x: f32, y: f32, width: f32, color: u
     ui.text(face, size, x, y, color, &fitted);
 }
 
+// ------------------------------------------------------------ pixel widgets
+
+/// The deep violet-black every VOLT surface is mixed from.
+const INK: u32 = 0x120d1f;
+
+/// `color` (`0xRRGGBB`) at `alpha`.
+fn tint(color: u32, alpha: u32) -> u32 {
+    (rgb(color) & 0x00ff_ffff) | (alpha.min(255) << 24)
+}
+
+/// Fill a rectangle with its four corners cut by `p` dp: pixel-art rounding.
+fn notched(ui: &mut Ui, x: f32, y: f32, w: f32, h: f32, p: f32, color: u32) {
+    if w <= 2.0 * p || h <= 2.0 * p {
+        fill(ui, x, y, w, h, color);
+        return;
+    }
+    fill(ui, x + p, y, w - 2.0 * p, h, color);
+    fill(ui, x, y + p, p, h - 2.0 * p, color);
+    fill(ui, x + w - p, y + p, p, h - 2.0 * p, color);
+}
+
+/// VOLT's reusable pixel surface: a glow, a stepped pixel border, a dark
+/// translucent violet face with a lit top and shaded bottom edge, and a
+/// sparse pixel texture. `lit` (0..=1) raises the face towards the accent;
+/// `glow` (0..=1) is the halo. Every button, card and bar uses it, so the
+/// look needs no image assets.
+pub fn pixel_surface(ui: &mut Ui, r: [f32; 4], accent: u32, lit: f32, glow: f32) {
+    let [x, y, w, h] = r;
+    let p = 3.0;
+    if glow > 0.0 {
+        for k in (1..=3).rev() {
+            let g = k as f32 * 2.0;
+            let alpha = (glow * 52.0 / k as f32) as u32;
+            notched(
+                ui,
+                x - g,
+                y - g,
+                w + 2.0 * g,
+                h + 2.0 * g,
+                p + g,
+                tint(accent, alpha),
+            );
+        }
+    }
+    let edge = lerp(rgb(accent), rgb(0xffffff), 0.18 + 0.30 * lit);
+    let face = lerp(rgb(INK), rgb(accent), 0.12 + 0.45 * lit);
+    let alpha = 205 + (40.0 * lit) as u32;
+    notched(
+        ui,
+        x + 2.0,
+        y + 2.0,
+        w - 4.0,
+        h - 4.0,
+        p,
+        (face & 0x00ff_ffff) | (alpha << 24),
+    );
+    // Stepped border.
+    fill(ui, x + p, y, w - 2.0 * p, 2.0, edge);
+    fill(ui, x + p, y + h - 2.0, w - 2.0 * p, 2.0, edge);
+    fill(ui, x, y + p, 2.0, h - 2.0 * p, edge);
+    fill(ui, x + w - 2.0, y + p, 2.0, h - 2.0 * p, edge);
+    for (cx, cy) in [
+        (x + 1.0, y + 1.0),
+        (x + w - 3.0, y + 1.0),
+        (x + 1.0, y + h - 3.0),
+        (x + w - 3.0, y + h - 3.0),
+    ] {
+        fill(ui, cx, cy, 2.0, 2.0, edge);
+    }
+    // Lit top, shaded bottom.
+    let light = lerp(rgb(accent), rgb(0xffffff), 0.55);
+    fill(
+        ui,
+        x + p + 2.0,
+        y + 2.0,
+        w - 2.0 * p - 4.0,
+        2.0,
+        (light & 0x00ff_ffff) | ((70 + (70.0 * lit) as u32) << 24),
+    );
+    fill(
+        ui,
+        x + p + 2.0,
+        y + h - 4.0,
+        w - 2.0 * p - 4.0,
+        2.0,
+        hex(0x000000, 96),
+    );
+    // Pixel texture, different on every surface.
+    let seed = 0x9a1 ^ (x as u32).wrapping_mul(31) ^ (y as u32).wrapping_mul(17);
+    let dots = ((w * h / 700.0) as i32).clamp(4, 24);
+    for i in 0..dots {
+        let gx = x + 6.0 + noise(i, seed) * (w - 14.0);
+        let gy = y + 6.0 + noise(i, seed ^ 0x3b7) * (h - 14.0);
+        fill(
+            ui,
+            (gx / 2.0).floor() * 2.0,
+            (gy / 2.0).floor() * 2.0,
+            2.0,
+            2.0,
+            (light & 0x00ff_ffff) | (26 << 24),
+        );
+    }
+}
+
+/// One menu button: the pixel surface, a pixel icon and a short label.
+pub fn pixel_button(ui: &mut Ui, r: [f32; 4], hot: Hot, label: &str, accent: u32) {
+    pixel_surface(ui, r, accent, 0.0, 0.0);
+    let [x, y, w, h] = r;
+    let size = 13.0;
+    let with_icon = w >= 104.0;
+    let icon_w = if with_icon { 24.0 } else { 0.0 };
+    let fitted = ui.fit_text(
+        Face::LauncherMedium,
+        size,
+        label,
+        (w - 20.0 - icon_w).max(8.0),
+    );
+    let text_w = ui.measure(Face::LauncherMedium, size, &fitted);
+    let start = x + (w - icon_w - text_w) / 2.0;
+    if with_icon {
+        icon(
+            ui,
+            hot,
+            start + 8.0,
+            y + h / 2.0,
+            16.0,
+            lerp(rgb(accent), rgb(0xffffff), 0.65),
+        );
+    }
+    let line = (size * 1.45).round();
+    ui.text(
+        Face::LauncherMedium,
+        size,
+        start + icon_w,
+        y + (h - line) / 2.0,
+        rgb(TEXT),
+        &fitted,
+    );
+}
+
 // ------------------------------------------------------------------ hotbar
 
-/// The nine hotbar slots, the launcher's main navigation.
-pub const HOTBAR: [(Hot, &str); 9] = [
-    (Hot::Home, "Home"),
-    (Hot::Instances, "Worldset"),
+/// The hotbar: the launcher's secondary navigation under every page.
+pub const HOTBAR: [(Hot, &str); 8] = [
+    (Hot::Home, "Menu"),
     (Hot::Mods, "Mods"),
     (Hot::Packs, "Packs"),
     (Hot::Shaders, "Shaders"),
     (Hot::Controls, "Controls"),
     (Hot::Mouse, "Mouse"),
-    (Hot::Files, "Files"),
+    (Hot::Account, "Accounts"),
     (Hot::Settings, "Settings"),
 ];
 
@@ -481,31 +609,16 @@ pub const HOTBAR_H: f32 = 60.0;
 
 /// Draw the hotbar centred in `width` with its top at `y`.
 pub fn hotbar(ui: &mut Ui, width: f32, y: f32, selected: Hot, accent: u32, out: &mut Vec<Target>) {
-    let slot = ((width - 20.0) / HOTBAR.len() as f32).min(74.0);
+    let slot = ((width - 20.0) / HOTBAR.len() as f32).min(78.0);
     let total = slot * HOTBAR.len() as f32 + 8.0;
     let x = (width - total) / 2.0;
-    block(
-        ui,
-        [x, y, total, HOTBAR_H],
-        hex(0x0b120d, 238),
-        hex(0x4d6b54, 255),
-        rgb(0x040604),
-    );
+    pixel_surface(ui, [x, y, total, HOTBAR_H], accent, 0.0, 0.0);
     for (i, (hot, label)) in HOTBAR.into_iter().enumerate() {
         let r = [x + 4.0 + i as f32 * slot, y + 4.0, slot, HOTBAR_H - 8.0];
         let on = hot == selected;
-        let inner = [r[0] + 1.0, r[1], r[2] - 2.0, r[3]];
-        block(
-            ui,
-            inner,
-            if on {
-                lerp(rgb(PANEL), rgb(accent), 0.55)
-            } else {
-                hex(0x1b281e, 255)
-            },
-            if on { rgb(0xedf8f0) } else { rgb(0x0a100c) },
-            if on { rgb(0xc0e5c9) } else { rgb(0x364b3b) },
-        );
+        if on {
+            pixel_surface(ui, [r[0] + 1.0, r[1], r[2] - 2.0, r[3]], accent, 1.0, 0.0);
+        }
         let labelled = slot >= 54.0;
         let color = if on { rgb(TEXT) } else { rgb(MUTED) };
         let cy = r[1] + if labelled { 19.0 } else { r[3] / 2.0 };
@@ -534,30 +647,24 @@ pub fn hotbar(ui: &mut Ui, width: f32, y: f32, selected: Hot, accent: u32, out: 
 // -------------------------------------------------------------------- home
 
 fn brand(ui: &mut Ui, x: f32, y: f32, accent: u32) {
-    block(
-        ui,
-        [x, y, 46.0, 46.0],
-        rgb(accent),
-        rgb(0xdbf0e0),
-        rgb(0x40754d),
-    );
-    icon(ui, Hot::Boost, x + 23.0, y + 23.0, 26.0, rgb(0xffffff));
-    block_text(ui, "VOLT", x + 60.0, y + 5.0, 3.0, rgb(0x40754d));
+    pixel_surface(ui, [x, y, 46.0, 46.0], accent, 0.85, 0.5);
+    icon_bits(ui, BOLT, x + 23.0, y + 23.0, 26.0, rgb(0xffffff));
+    block_text(ui, "VOLT", x + 60.0, y + 5.0, 3.0, tint(INK, 255));
     block_text(ui, "VOLT", x + 58.0, y + 3.0, 3.0, rgb(TEXT));
     ui.text(
         Face::Medium,
         11.0,
         x + 58.0,
         y + 31.0,
-        rgb(0xbee5c8),
-        "BYPASS UI EDITION",
+        lerp(rgb(accent), rgb(0xffffff), 0.6),
+        "UI BYPASS EDITION",
     );
 }
 
 fn player_card(ui: &mut Ui, r: [f32; 4], view: &HomeView, accent: u32, out: &mut Vec<Target>) {
-    panel(ui, r);
+    pixel_surface(ui, r, accent, 0.0, 0.0);
     let head = [r[0] + 7.0, r[1] + 7.0, r[3] - 14.0, r[3] - 14.0];
-    block(ui, head, rgb(accent), rgb(0xdbf0e0), rgb(0x40754d));
+    pixel_surface(ui, head, accent, 0.8, 0.0);
     let initial = view
         .player
         .chars()
@@ -585,95 +692,20 @@ fn player_card(ui: &mut Ui, r: [f32; 4], view: &HomeView, accent: u32, out: &mut
         x,
         r[1] + 29.0,
         width,
-        rgb(0xbee5c8),
+        lerp(rgb(accent), rgb(0xffffff), 0.6),
         &kind,
     );
     out.push((r, Hot::Account));
 }
 
-fn quest_card(ui: &mut Ui, r: [f32; 4], hot: Hot, title: &str, sub: &str, accent: u32) {
-    panel(ui, r);
-    let side = (r[3] - 14.0).min(40.0);
-    let tile = [r[0] + 8.0, r[1] + (r[3] - side) / 2.0, side, side];
-    block(
-        ui,
-        tile,
-        lerp(rgb(PANEL), rgb(accent), 0.40),
-        rgb(0x87b793),
-        rgb(0x162319),
-    );
-    icon(
-        ui,
-        hot,
-        tile[0] + side / 2.0,
-        tile[1] + side / 2.0,
-        side * 0.55,
-        rgb(TEXT),
-    );
-    let x = tile[0] + side + 10.0;
-    let width = r[0] + r[2] - x - 8.0;
-    if r[3] >= 52.0 {
-        let top = r[1] + (r[3] - 38.0) / 2.0;
-        left(ui, Face::Display, 15.0, x, top, width, rgb(TEXT), title);
-        left(
-            ui,
-            Face::LauncherRegular,
-            11.0,
-            x,
-            top + 22.0,
-            width,
-            rgb(DIM),
-            sub,
-        );
-    } else {
-        left(
-            ui,
-            Face::Display,
-            14.0,
-            x,
-            r[1] + (r[3] - 20.0) / 2.0,
-            width,
-            rgb(TEXT),
-            title,
-        );
-    }
-}
-
-fn tile(ui: &mut Ui, r: [f32; 4], hot: Hot, label: &str) {
-    panel(ui, r);
-    let labelled = r[3] >= 44.0;
-    let cy = r[1]
-        + if labelled {
-            r[3] / 2.0 - 7.0
-        } else {
-            r[3] / 2.0
-        };
-    icon(
-        ui,
-        hot,
-        r[0] + r[2] / 2.0,
-        cy,
-        18.0_f32.min(r[3] - 12.0),
-        rgb(0xc8e9d0),
-    );
-    if labelled {
-        centered(
-            ui,
-            Face::LauncherMedium,
-            11.0,
-            [r[0], cy + 11.0, r[2], 16.0],
-            rgb(TEXT),
-            label,
-        );
-    }
-}
-
+/// The big button: VOLT's block lettering on a glowing pixel surface, or the
+/// install progress while the game files download.
 fn play_button(ui: &mut Ui, r: [f32; 4], view: &HomeView, accent: u32, t: f32) {
     let [x, y, w, h] = r;
     if let PlayState::Installing(fraction) = view.play {
         let fraction = fraction.clamp(0.0, 1.0);
-        panel(ui, r);
-        let text = format!("BUILDING WORLD  {:.0}%", fraction * 100.0);
+        pixel_surface(ui, r, accent, 0.3, 0.3);
+        let text = format!("INSTALLING  {:.0}%", fraction * 100.0);
         centered(
             ui,
             Face::Display,
@@ -682,7 +714,7 @@ fn play_button(ui: &mut Ui, r: [f32; 4], view: &HomeView, accent: u32, t: f32) {
             rgb(TEXT),
             &text,
         );
-        // Progress as a row of blocks being placed.
+        // Progress as a row of pixel cells.
         let cells = 20;
         let cell = (w - 28.0) / cells as f32;
         for i in 0..cells {
@@ -693,35 +725,20 @@ fn play_button(ui: &mut Ui, r: [f32; 4], view: &HomeView, accent: u32, t: f32) {
                 y + h - 20.0,
                 cell - 2.0,
                 9.0,
-                if done { rgb(accent) } else { rgb(0x293c2e) },
+                if done { rgb(accent) } else { tint(INK, 255) },
             );
         }
         return;
     }
     let pulse = (t * 2.0).sin() * 0.5 + 0.5;
-    let grow = 3.0 + 3.0 * pulse;
-    fill(
-        ui,
-        x - grow,
-        y - grow,
-        w + 2.0 * grow,
-        h + 2.0 * grow,
-        (rgb(accent) & 0x00ff_ffff) | ((40 + (30.0 * pulse) as u32) << 24),
-    );
-    block(ui, r, rgb(accent), rgb(0xcfecd6), rgb(0x40724c));
-    // Block grain on the button face.
-    for i in 0..26 {
-        let gx = x + 8.0 + noise(i, 0x9a1) * (w - 22.0);
-        let gy = y + 8.0 + noise(i, 0x3b7) * (h - 22.0);
-        fill(ui, gx, gy, 6.0, 6.0, hex(0x254b2e, 46));
-    }
+    pixel_surface(ui, r, accent, 0.75, 0.55 + 0.45 * pulse);
     let label = match view.play {
         PlayState::Ready => "PLAY",
         PlayState::Download => "DOWNLOAD",
         PlayState::Retry => "RETRY",
         PlayState::Installing(_) => unreachable!("drawn above"),
     };
-    let p = 4.0;
+    let p = if w >= 260.0 { 4.0 } else { 3.0 };
     let tw = block_width(label, p);
     let start = x + (w - tw - 36.0) / 2.0;
     let text_y = y + (h - 7.0 * p) / 2.0;
@@ -733,72 +750,76 @@ fn play_button(ui: &mut Ui, r: [f32; 4], view: &HomeView, accent: u32, t: f32) {
         24.0,
         rgb(0xffffff),
     );
-    block_text(ui, label, start + 38.0, text_y + 3.0, p, rgb(0x315b3c));
+    block_text(ui, label, start + 38.0, text_y + 2.0, p, tint(INK, 255));
     block_text(ui, label, start + 36.0, text_y, p, rgb(0xffffff));
 }
 
-/// A grass block platform for the player to stand on.
-fn platform(ui: &mut Ui, cx: f32, y: f32, accent: u32) {
-    let s = 26.0;
-    let x = cx - s * 2.5;
-    for i in 0..5 {
-        let bx = x + i as f32 * s;
-        fill(ui, bx, y, s, s, rgb(PANEL_EDGE));
-        fill(ui, bx + 1.0, y + 1.0, s - 2.0, s - 2.0, rgb(0x283c2d));
-        fill(ui, bx + 1.0, y + 1.0, s - 2.0, 7.0, rgb(accent));
-        fill(ui, bx + 1.0, y + 1.0, s - 2.0, 2.0, rgb(0xcfecd6));
+/// The main menu, in the order the launcher shows it under Play.
+pub const MENU: [(Hot, &str); 10] = [
+    (Hot::Worlds, "Worlds"),
+    (Hot::Instances, "Create Profile"),
+    (Hot::Mods, "Mods"),
+    (Hot::Wardrobe, "Skins"),
+    (Hot::Shaders, "Shaders"),
+    (Hot::Packs, "Resource Packs"),
+    (Hot::Controls, "Controls"),
+    (Hot::Mouse, "Virtual Mouse"),
+    (Hot::Account, "Accounts"),
+    (Hot::Settings, "Settings"),
+];
+
+/// Darken the part of the picture the menu sits on so text stays readable,
+/// leaving the rest of the wallpaper untouched.
+fn scrim(ui: &mut Ui, w: f32, h: f32, portrait: bool) {
+    const BANDS: usize = 12;
+    for i in 0..BANDS {
+        let f = i as f32 / BANDS as f32;
+        let alpha = (150.0 * (1.0 - f) * (1.0 - f)) as u32;
+        if portrait {
+            let band = h * 0.7 / BANDS as f32;
+            fill(
+                ui,
+                0.0,
+                h - (i as f32 + 1.0) * band,
+                w,
+                band + 1.0,
+                tint(INK, alpha),
+            );
+        } else {
+            let band = w * 0.5 / BANDS as f32;
+            fill(ui, i as f32 * band, 0.0, band + 1.0, h, tint(INK, alpha));
+        }
+    }
+    for i in 0..6 {
+        let f = i as f32 / 6.0;
         fill(
             ui,
-            bx + 6.0 + (i % 3) as f32 * 4.0,
-            y + 15.0,
-            4.0,
-            4.0,
-            rgb(0x45624c),
+            0.0,
+            i as f32 * 12.0,
+            w,
+            13.0,
+            tint(INK, (110.0 * (1.0 - f)) as u32),
         );
     }
 }
 
-/// The cards down the left side and the tiles down the right.
-const CARDS: [Hot; 4] = [Hot::Instances, Hot::Mods, Hot::Wardrobe, Hot::Shaders];
-const TILES: [(Hot, &str); 7] = [
-    (Hot::Worlds, "Worlds"),
-    (Hot::Servers, "Servers"),
-    (Hot::Shots, "Shots"),
-    (Hot::Logs, "Logs"),
-    (Hot::Boost, "Boost"),
-    (Hot::VoltTools, "Volt+ Tools"),
-    (Hot::PatchNotes, "Patch notes"),
-];
-
-fn card_text(hot: Hot, view: &HomeView) -> (&'static str, String) {
-    match hot {
-        Hot::Instances => (
-            "WORLDSET",
-            if view.profile == 0 {
-                "Main profile".to_owned()
-            } else {
-                format!("Profile {}", view.profile)
-            },
-        ),
-        Hot::Mods => ("MOD FORGE", "Built-in and added".to_owned()),
-        Hot::Wardrobe => ("WARDROBE", "Skin and cape".to_owned()),
-        _ => ("SHADER SKIES", "Light and water".to_owned()),
-    }
-}
-
-/// Where the home screen left room for the player model, and what was tappable.
+/// Where the home screen put its controls.
 pub struct HomeLayout {
-    pub avatar: [f32; 4],
+    /// Reserved for a player model; the menu has none.
+    pub avatar: Option<[f32; 4]>,
     pub targets: Vec<Target>,
 }
 
-/// Draw the home screen over the world. The caller draws the player model into
-/// [`HomeLayout::avatar`] afterwards.
+/// Draw the main menu over the wallpaper (or the voxel world when there is
+/// none): the brand and account chip on top, then Play and the ten menu
+/// buttons in one column of the screen.
 pub fn home(ui: &mut Ui, w: f32, h: f32, t: f32, accent: u32, view: &HomeView) -> HomeLayout {
     let mut out = Vec::new();
     let m = 12.0;
+    let g = 6.0;
     let portrait = w < 620.0;
 
+    scrim(ui, w, h, portrait);
     brand(ui, m, m, accent);
     let card_w = if portrait {
         (w - 190.0 - 2.0 * m).clamp(150.0, 230.0)
@@ -813,116 +834,205 @@ pub fn home(ui: &mut Ui, w: f32, h: f32, t: f32, accent: u32, view: &HomeView) -
         &mut out,
     );
 
-    let hotbar_y = h - HOTBAR_H - 8.0;
-    hotbar(ui, w, hotbar_y, Hot::Home, accent, &mut out);
-
-    let play_w = if portrait {
-        (w - 2.0 * m).min(360.0)
+    let mw = if portrait {
+        w - 2.0 * m
     } else {
-        (w * 0.30).clamp(240.0, 340.0)
+        (w * 0.40).clamp(280.0, 400.0)
     };
-    let play_h = 62.0;
     let top = m + 62.0;
-
-    let (play_y, avatar_bottom) = if portrait {
-        // Cards and tiles stack under the button.
-        let tiles_h = 2.0 * 46.0 + 6.0;
-        let cards_h = 2.0 * 48.0 + 6.0;
-        let tiles_y = hotbar_y - 10.0 - tiles_h;
-        let cards_y = tiles_y - 8.0 - cards_h;
-        let half = (w - 2.0 * m - 6.0) / 2.0;
-        for (i, hot) in CARDS.into_iter().enumerate() {
-            let r = [
-                m + (i % 2) as f32 * (half + 6.0),
-                cards_y + (i / 2) as f32 * 54.0,
-                half,
-                48.0,
-            ];
-            let (title, sub) = card_text(hot, view);
-            quest_card(ui, r, hot, title, &sub, accent);
-            out.push((r, hot));
-        }
-        let quarter = (w - 2.0 * m - 18.0) / 4.0;
-        for (i, (hot, label)) in TILES.into_iter().enumerate() {
-            let r = [
-                m + (i % 4) as f32 * (quarter + 6.0),
-                tiles_y + (i / 4) as f32 * 52.0,
-                quarter,
-                46.0,
-            ];
-            tile(ui, r, hot, label);
-            out.push((r, hot));
-        }
-        let play_y = cards_y - 24.0 - play_h;
-        (play_y, play_y - 8.0)
+    let bottom = h - m;
+    let note_h = 16.0;
+    let avail = bottom - top - note_h;
+    let ph = (avail * 0.19).clamp(46.0, 64.0);
+    let rh = ((avail - ph - 5.0 * g) / 5.0).clamp(30.0, 46.0);
+    let block_h = ph + 5.0 * g + 5.0 * rh;
+    let y0 = if portrait {
+        bottom - note_h - block_h
     } else {
-        let side = ((w - play_w) / 2.0 - m - 20.0).clamp(150.0, 236.0);
-        let region = hotbar_y - 10.0 - top;
-        let card_h = ((region - 3.0 * 8.0) / 4.0).clamp(36.0, 66.0);
-        for (i, hot) in CARDS.into_iter().enumerate() {
-            let r = [m, top + i as f32 * (card_h + 8.0), side, card_h];
-            let (title, sub) = card_text(hot, view);
-            quest_card(ui, r, hot, title, &sub, accent);
-            out.push((r, hot));
-        }
-        let tile_w = ((side - 6.0) / 2.0).min(104.0);
-        let tile_h = ((region - 3.0 * 6.0) / 4.0).clamp(32.0, 62.0);
-        let grid_x = w - m - 2.0 * tile_w - 6.0;
-        for (i, (hot, label)) in TILES.into_iter().enumerate() {
-            let r = [
-                grid_x + (i % 2) as f32 * (tile_w + 6.0),
-                top + (i / 2) as f32 * (tile_h + 6.0),
-                tile_w,
-                tile_h,
-            ];
-            tile(ui, r, hot, label);
-            out.push((r, hot));
-        }
-        let play_y = hotbar_y - 22.0 - play_h;
-        (play_y, play_y - 8.0)
+        top
     };
 
-    // The player stands on a block above the button.
-    let platform_y = avatar_bottom - 30.0;
-    platform(ui, w / 2.0, platform_y, accent);
-    let avatar_top = top + 2.0;
-    let avatar_w = (w * 0.30).clamp(150.0, 300.0);
-    let avatar = [
-        (w - avatar_w) / 2.0,
-        avatar_top,
-        avatar_w,
-        (platform_y - avatar_top + 2.0).max(40.0),
-    ];
-
-    let play = [(w - play_w) / 2.0, play_y, play_w, play_h];
+    let play = [m, y0, mw, ph];
     play_button(ui, play, view, accent, t);
+    let cw = (mw - g) / 2.0;
+    for (i, (hot, label)) in MENU.into_iter().enumerate() {
+        let r = [
+            m + (i % 2) as f32 * (cw + g),
+            y0 + ph + g + (i / 2) as f32 * (rh + g),
+            cw,
+            rh,
+        ];
+        pixel_button(ui, r, hot, label, accent);
+        out.push((r, hot));
+    }
     if !matches!(view.play, PlayState::Installing(_)) {
         // First, so it wins any overlap.
         out.insert(0, (play, Hot::Play));
-        let note = format!("Native build 26.3  •  {} played", view.played);
-        centered(
-            ui,
-            Face::LauncherRegular,
-            11.0,
-            [play[0], play_y + play_h + 3.0, play_w, 15.0],
-            rgb(MUTED),
-            &note,
-        );
     }
+    let note = format!("Native build 26.3  \u{2022}  {} played", view.played);
+    centered(
+        ui,
+        Face::LauncherRegular,
+        11.0,
+        [m, y0 + block_h + 1.0, mw, note_h],
+        rgb(MUTED),
+        &note,
+    );
 
     if let Some(error) = view.error
         && !matches!(view.play, PlayState::Installing(_))
     {
-        let width = (w * 0.62).max(260.0).min(w - 2.0 * m);
-        let r = [(w - width) / 2.0, play_y - 52.0, width, 42.0];
-        panel(ui, r);
-        centered(ui, Face::LauncherRegular, 12.0, r, rgb(0xff8f9f), error);
+        let (ex, ey, ew) = if portrait {
+            (m, y0 - 52.0, w - 2.0 * m)
+        } else {
+            let ew = (w - mw - 3.0 * m).min(380.0);
+            (w - m - ew, bottom - 42.0, ew)
+        };
+        let r = [ex, ey, ew, 42.0];
+        pixel_surface(ui, r, 0xd05050, 0.0, 0.0);
+        centered(ui, Face::LauncherRegular, 12.0, r, rgb(0xffb4b4), error);
     }
 
     HomeLayout {
-        avatar,
+        avatar: None,
         targets: out,
     }
+}
+
+// ------------------------------------------------------------ launch screen
+
+/// The least time the launch screen stays up, so the animation always reads.
+pub const LAUNCH_MIN_SECS: f32 = 1.6;
+
+/// How far the launch has come, 0..=1. It follows the clock up to the
+/// minimum time but holds back at 85% until the game engine is really ready,
+/// so the bar never claims more than the launcher knows.
+pub fn launch_progress(elapsed: f32, engine_ready: bool) -> f32 {
+    let t = (elapsed / LAUNCH_MIN_SECS).clamp(0.0, 1.0);
+    let eased = 1.0 - (1.0 - t) * (1.0 - t);
+    if engine_ready { eased } else { eased.min(0.85) }
+}
+
+/// The launch screen over the whole launcher: a fade to violet-black, rising
+/// pixel particles, a pulsing glow, the two titles and a pixel progress bar.
+/// Cheap by design: about 40 rectangles of particles and one bar.
+pub fn launch_overlay(
+    ui: &mut Ui,
+    w: f32,
+    h: f32,
+    elapsed: f32,
+    progress: f32,
+    engine_ready: bool,
+    accent: u32,
+) {
+    let fade = (elapsed / 0.3).clamp(0.0, 1.0);
+    fill(ui, 0.0, 0.0, w, h, tint(INK, (fade * 244.0) as u32));
+    // A soft glow behind the titles.
+    let pulse = (elapsed * 2.4).sin() * 0.5 + 0.5;
+    let (cx, cy) = (w / 2.0, h * 0.42);
+    for k in 0..5 {
+        let r = 70.0 + k as f32 * 34.0 + 10.0 * pulse;
+        let alpha = ((18.0 - k as f32 * 3.0) * fade) as u32;
+        notched(
+            ui,
+            cx - r * 1.6,
+            cy - r * 0.55,
+            r * 3.2,
+            r * 1.1,
+            8.0,
+            tint(accent, alpha),
+        );
+    }
+    // Purple pixel particles drifting up.
+    for i in 0..36 {
+        let speed = 0.10 + noise(i, 0x51) * 0.22;
+        let phase = noise(i, 0x77);
+        let y = h * (1.0 - (elapsed * speed + phase).fract());
+        let x = w * noise(i, 0xa3) + (elapsed * 1.7 + i as f32).sin() * 6.0;
+        let size = if i % 5 == 0 { 6.0 } else { 3.0 };
+        let twinkle = 0.45 + 0.55 * (elapsed * 3.0 + i as f32 * 1.9).sin().abs();
+        let colour = lerp(rgb(accent), rgb(0xffffff), noise(i, 0x19) * 0.5);
+        fill(
+            ui,
+            (x / 3.0).floor() * 3.0,
+            (y / 3.0).floor() * 3.0,
+            size,
+            size,
+            (colour & 0x00ff_ffff) | (((150.0 * twinkle * fade) as u32) << 24),
+        );
+    }
+    // Titles in block lettering.
+    let title = "LAUNCHING MINECRAFT";
+    let p = ((w - 40.0) / (title.chars().count() as f32 * 6.0)).clamp(1.5, 4.0);
+    let tx = (w - block_width(title, p)) / 2.0;
+    let ty = cy - 7.0 * p - 6.0;
+    let slide = (1.0 - fade) * 12.0;
+    block_text(
+        ui,
+        title,
+        tx + p * 0.5,
+        ty + p * 0.5 + slide,
+        p,
+        tint(accent, (210.0 * fade) as u32),
+    );
+    block_text(
+        ui,
+        title,
+        tx,
+        ty + slide,
+        p,
+        tint(0xffffff, (255.0 * fade) as u32),
+    );
+    let sub = "VOLT UI BYPASS EDITION";
+    let sp = (p * 0.55).max(1.5);
+    let sx = (w - block_width(sub, sp)) / 2.0;
+    block_text(
+        ui,
+        sub,
+        sx,
+        ty + 7.0 * p + 14.0 + slide,
+        sp,
+        (lerp(rgb(accent), rgb(0xffffff), 0.55) & 0x00ff_ffff) | (((255.0 * fade) as u32) << 24),
+    );
+    // Progress bar: a pixel frame with cells filling left to right.
+    let bw = (w - 64.0).clamp(160.0, 420.0);
+    let bar = [(w - bw) / 2.0, cy + 7.0 * p + 40.0, bw, 22.0];
+    pixel_surface(ui, bar, accent, 0.0, 0.25 * fade);
+    let cells = 24;
+    let cell = (bar[2] - 12.0) / cells as f32;
+    let progress = progress.clamp(0.0, 1.0);
+    for i in 0..cells {
+        let lit = (i as f32 + 0.5) / cells as f32 <= progress;
+        let sheen = ((elapsed * 14.0 - i as f32).rem_euclid(cells as f32) < 2.0) as u32;
+        let colour = if lit {
+            lerp(rgb(accent), rgb(0xffffff), 0.25 * sheen as f32)
+        } else {
+            tint(accent, 36)
+        };
+        fill(
+            ui,
+            bar[0] + 6.0 + i as f32 * cell,
+            bar[1] + 6.0,
+            cell - 2.0,
+            bar[3] - 12.0,
+            colour,
+        );
+    }
+    let status = if progress >= 1.0 {
+        "Starting Minecraft".to_owned()
+    } else if engine_ready {
+        format!("Starting the game  {:.0}%", progress * 100.0)
+    } else {
+        format!("Preparing the game engine  {:.0}%", progress * 100.0)
+    };
+    centered(
+        ui,
+        Face::LauncherRegular,
+        12.0,
+        [bar[0], bar[1] + bar[3] + 8.0, bar[2], 18.0],
+        rgb(MUTED),
+        &status,
+    );
 }
 
 #[cfg(test)]
@@ -946,7 +1056,7 @@ mod tests {
         let mut batch = HudBatch::new(size);
         let mut ui = Ui::mobile(&atlas, &mut batch, (0.0, 0.0));
         let (w, h) = (ui.w, ui.h);
-        (home(&mut ui, w, h, 0.0, GRASS, &view(play)), w, h)
+        (home(&mut ui, w, h, 0.0, VIOLET, &view(play)), w, h)
     }
 
     /// Landscape phones, a tablet, a small screen and portrait.
@@ -963,7 +1073,6 @@ mod tests {
         let all = [
             Hot::Play,
             Hot::Account,
-            Hot::Home,
             Hot::Instances,
             Hot::Mods,
             Hot::Wardrobe,
@@ -971,15 +1080,8 @@ mod tests {
             Hot::Shaders,
             Hot::Controls,
             Hot::Mouse,
-            Hot::Files,
             Hot::Settings,
             Hot::Worlds,
-            Hot::Servers,
-            Hot::Shots,
-            Hot::Logs,
-            Hot::Boost,
-            Hot::VoltTools,
-            Hot::PatchNotes,
         ];
         for size in SIZES {
             let (layout, w, h) = layout(size, PlayState::Ready);
@@ -989,6 +1091,8 @@ mod tests {
                     "{size:?} lacks {hot:?}"
                 );
             }
+            // Play, the account chip and exactly the ten menu entries: no more.
+            assert_eq!(layout.targets.len(), 2 + MENU.len(), "{size:?}");
             for (i, (a, ah)) in layout.targets.iter().enumerate() {
                 assert!(
                     a[0] >= 0.0 && a[1] >= 0.0 && a[0] + a[2] <= w + 0.5 && a[1] + a[3] <= h + 0.5,
@@ -1009,5 +1113,31 @@ mod tests {
     fn play_cannot_be_tapped_while_installing() {
         let (layout, ..) = layout([2400, 1080], PlayState::Installing(0.4));
         assert!(layout.targets.iter().all(|(_, hot)| *hot != Hot::Play));
+    }
+
+    #[test]
+    fn launch_progress_is_monotone_and_waits_for_the_engine() {
+        let mut last = 0.0;
+        for i in 0..=40 {
+            let p = launch_progress(i as f32 * 0.05, true);
+            assert!(p >= last && p <= 1.0);
+            last = p;
+        }
+        assert_eq!(launch_progress(LAUNCH_MIN_SECS, true), 1.0);
+        assert!(launch_progress(10.0, false) <= 0.85);
+    }
+
+    #[test]
+    fn launch_overlay_draws_at_every_size() {
+        let atlas = HudAtlas::build(std::path::Path::new("/nonexistent/volt-test")).unwrap();
+        for size in SIZES {
+            let mut batch = HudBatch::new(size);
+            let mut ui = Ui::mobile(&atlas, &mut batch, (0.0, 0.0));
+            let (w, h) = (ui.w, ui.h);
+            for t in [0.0, 0.4, 1.0, 2.0] {
+                launch_overlay(&mut ui, w, h, t, launch_progress(t, true), true, VIOLET);
+            }
+            assert!(!ui.batch_mut().vertices.is_empty());
+        }
     }
 }

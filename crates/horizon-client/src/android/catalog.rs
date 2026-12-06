@@ -52,7 +52,7 @@ impl RendererMode {
 }
 
 fn default_launcher_dark() -> bool { true }
-fn default_launcher_accent() -> u32 { 0x4fae5a }
+fn default_launcher_accent() -> u32 { 0x8e5bff }
 fn default_launcher_liquid() -> bool { true }
 
 fn default_pack_source() -> crate::shader_catalog::Origin {
@@ -175,10 +175,10 @@ impl Config {
         if value.get("launcher_liquid").is_none() { config.launcher_liquid = default_launcher_liquid(); }
         config.launcher_accent &= 0x00ff_ffff;
         // Installs still on an earlier stock accent (the old violets and the
-        // first green) move to the calm Minecraft green.
+        // charcoal-theme green) move to VOLT violet.
         if matches!(
             config.launcher_accent,
-            0x9b4dff | 0x6b4bff | 0x5b67f2 | 0x79e59c | 0x81cb93
+            0x4fae5a | 0x9b4dff | 0x6b4bff | 0x5b67f2 | 0x79e59c | 0x81cb93
         ) {
             config.launcher_accent = default_launcher_accent();
         }
@@ -247,7 +247,9 @@ pub enum Page {
     Settings,
 }
 impl Page {
-    pub const ALL: [Self; 10] = [
+    /// The pages the launcher's navigation offers. Files and the Volt tools
+    /// page keep their code but are no longer part of the menu.
+    pub const ALL: [Self; 8] = [
         Self::Play,
         Self::Account,
         Self::Mods,
@@ -255,14 +257,12 @@ impl Page {
         Self::Shaders,
         Self::Controls,
         Self::Mouse,
-        Self::Installed,
-        Self::VoltSettings,
         Self::Settings,
     ];
     pub fn name(self) -> &'static str {
         match self {
             Self::Play => "Play",
-            Self::Account => "Account",
+            Self::Account => "Accounts",
             Self::Mods => "Mods",
             Self::Packs => "Packs",
             Self::Shaders => "Shaders",

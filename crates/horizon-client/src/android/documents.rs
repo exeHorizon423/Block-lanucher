@@ -40,6 +40,11 @@ enum Target {
     VulkanDriver {
         home: PathBuf,
     },
+    /// A picture picked as the launcher wallpaper; it is decoded, scaled
+    /// down and saved as `launcher-wallpaper.png` in the launcher home.
+    Wallpaper {
+        dest_path: PathBuf,
+    },
 }
 struct Request {
     target: Target,
@@ -258,6 +263,26 @@ pub fn begin_button_image(dest_dir: PathBuf) -> std::result::Result<(), String> 
     notice("Choose a PNG image for the button", false);
     Ok(())
 }
+pub fn begin_wallpaper(dest_path: PathBuf) -> std::result::Result<(), String> {
+    if busy() {
+        return Err("Finish or cancel the current import first".into());
+    }
+    CANCEL.store(false, Ordering::Relaxed);
+    crate::platform::hide();
+    let cache = crate::platform::cache_dir()
+        .ok_or("Could not access the Android import cache")?
+        .join("content-imports");
+    STATE.lock().unwrap_or_else(|e| e.into_inner()).request = Some(Request {
+        target: Target::Wallpaper { dest_path },
+        cache,
+    });
+    if !crate::native_ime::pick_document() {
+        picker_failed("Android document picker is unavailable");
+        return Err("Android document picker is unavailable".into());
+    }
+    notice("Choose a picture (PNG or JPEG) for the launcher wallpaper", false);
+    Ok(())
+}
 pub fn begin_cosmetic(is_cape: bool, dest_path: PathBuf) -> std::result::Result<(), String> {
     if busy() {
         return Err("Finish or cancel the current import first".into());
@@ -363,6 +388,7 @@ pub extern "system" fn document_result(
                     Target::Cosmetic { is_cape: false, .. } => "skin.png",
                     Target::ButtonImage { .. } => "button.png",
                     Target::VulkanDriver { .. } => "driver.zip",
+                    Target::Wallpaper { .. } => "wallpaper.png",
                 };
                 let opened =
                     crate::document_bridge::open(&mut env, activity.as_obj(), &uri, fallback);
@@ -408,6 +434,9 @@ fn stage(request: Request, mut input: std::fs::File, name: String) -> Result<()>
     }
     if let Target::Cosmetic { is_cape, dest_path } = request.target {
         return stage_cosmetic(is_cape, &dest_path, input, &name);
+    }
+    if let Target::Wallpaper { dest_path } = request.target {
+        return stage_wallpaper(&dest_path, input, &name);
     }
     if let Target::ButtonImage { dest_dir } = request.target {
         return stage_button_image(&dest_dir, input, &name);
@@ -918,6 +947,49 @@ fn stage_button_image(
         format!("Imported {file_name} - pick it under Background image."),
         false,
     );
+    Ok(())
+}
+
+/// Decode the picked picture, keep it at most 1920 px on a side and save it
+/// as the launcher wallpaper.
+fn stage_wallpaper(
+    dest_path: &std::path::Path,
+    mut input: std::fs::File,
+    name: &str,
+) -> Result<()> {
+    use std::io::Read as _;
+    const MAX_BYTES: u64 = 16 * 1024 * 1024;
+    let mut bytes = Vec::new();
+    input.by_ref().take(MAX_BYTES + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err("Picture is too large (max 16 MB)".into());
+    }
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|_| "Selected file is not a valid image")?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(8192);
+    limits.max_image_height = Some(8192);
+    limits.max_alloc = Some(256 << 20);
+    reader.limits(limits);
+    let decoded = reader
+        .decode()
+        .map_err(|_| "Selected file is not a valid image")?;
+    let decoded = if decoded.width().max(decoded.height()) > 1920 {
+        decoded.resize(1920, 1920, image::imageops::FilterType::Lanczos3)
+    } else {
+        decoded
+    };
+    if let Some(parent) = dest_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let tmp = dest_path.with_extension("png.tmp");
+    decoded
+        .to_rgba8()
+        .save_with_format(&tmp, image::ImageFormat::Png)
+        .map_err(|e| format!("Could not save the wallpaper: {e}"))?;
+    std::fs::rename(&tmp, dest_path)?;
+    notice(format!("Wallpaper set from {name}"), false);
     Ok(())
 }
 

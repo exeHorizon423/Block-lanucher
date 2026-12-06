@@ -2504,8 +2504,9 @@ pub fn apply_to_all_profiles(root_home: &Path, settings: &Settings) -> Result<us
     Ok(count)
 }
 
+/// Restores the default controls: the Java Edition layout.
 pub fn reset_profile(profile_home: &Path) -> Result<(), String> {
-    apply_to_profile(profile_home, &Settings::default())
+    apply_to_profile(profile_home, &Settings::java_default())
 }
 
 #[cfg(test)]
@@ -2513,6 +2514,24 @@ mod tests {
     use super::*;
     use crate::touch::TouchControls;
     use std::io::Write;
+
+    #[test]
+    fn reset_restores_the_java_edition_default_layout() {
+        let dir = std::env::temp_dir().join(format!("volt-reset-{}", std::process::id()));
+        let mut custom = Settings::java_default();
+        custom.layouts[0][0].center = [0.9, 0.1];
+        custom.custom_buttons.clear();
+        apply_to_profile(&dir, &custom).unwrap();
+        reset_profile(&dir).unwrap();
+        let back = Settings::load_from(&dir.join("horizon-touch.json"));
+        let stock = Settings::java_default();
+        assert_eq!(back.layouts[0][0].center, stock.layouts[0][0].center);
+        assert_eq!(
+            back.imported_from.as_ref().map(|m| m.name.as_str()),
+            Some("Java Edition Default")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn pojav_v8_layout_expressions_macros_drawers_and_joystick_import_cleanly() {

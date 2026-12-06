@@ -58,6 +58,8 @@ pub(crate) enum StudioAction {
     /// A row in the Load / Select-default list.
     PickPreset(usize),
     SavePreset,
+    /// Top bar "Reset": puts the default (Java Edition) controls back.
+    ResetLayout,
     ExportJson,
     /// DELETE / CLONE chips on the selected button.
     DuplicateSelected,
@@ -1564,6 +1566,26 @@ impl ControlsStudio {
                 }
                 None
             }
+            StudioAction::ResetLayout => {
+                // Only the layout goes back to the default; sensitivities and
+                // the virtual-mouse options stay as the player set them.
+                let default = Settings::java_default();
+                self.settings.layouts = default.layouts;
+                self.settings.custom_buttons = default.custom_buttons;
+                self.settings.button_visibility = default.button_visibility;
+                self.settings.imported_from = default.imported_from;
+                self.close_overlays();
+                self.selected = None;
+                self.dragging = None;
+                self.resizing = false;
+                self.slider_drag = None;
+                self.settings.sanitize();
+                self.status_hint = match apply_to_profile(profile_home, &self.settings) {
+                    Ok(()) => "Default controls restored.".into(),
+                    Err(e) => format!("Could not restore the default controls: {e}"),
+                };
+                None
+            }
             StudioAction::ExportJson => {
                 self.settings.sanitize();
                 let out_path = profile_home.join("volt-controls-export.json");
@@ -1585,6 +1607,7 @@ impl ControlsStudio {
 
     pub fn draw(&mut self, ui: &mut Ui, targets: &mut Vec<([f32; 4], Action)>) {
         let (w, h) = (ui.w, ui.h);
+        let narrow = w < 620.0;
         let scale = ui.density / ui.batch.scale;
         ui.batch
             .fill(ui.atlas, 0.0, 0.0, w * scale, h * scale, hex(0x0B0D13, 255));
@@ -1623,8 +1646,9 @@ impl ControlsStudio {
             let l2 = l2.as_str();
             let w1 = ui.measure(Face::LauncherRegular, 12.0, l1);
             let w2 = ui.measure(Face::LauncherRegular, 11.0, l2);
-            ui.text(Face::LauncherRegular, 12.0, (w - w1) / 2.0, 10.0, hex(0xE8E8F0, 220), l1);
-            ui.text(Face::LauncherRegular, 11.0, (w - w2) / 2.0, 26.0, hex(0xB8B8C4, 190), l2);
+            let hint_y = if narrow { 70.0 } else { 40.0 };
+            ui.text(Face::LauncherRegular, 12.0, (w - w1) / 2.0, hint_y, hex(0xE8E8F0, 220), l1);
+            ui.text(Face::LauncherRegular, 11.0, (w - w2) / 2.0, hint_y + 16.0, hex(0xB8B8C4, 190), l2);
         }
 
         // Top-right MOUSE pill (the virtual mouse, like Pojav's editor).
@@ -1642,6 +1666,31 @@ impl ControlsStudio {
         draw_label_centered(ui, back_r, 12.0, theme::TEXT(), "\u{2039}");
         t_main.push((back_r, Action::Studio(StudioAction::ApplyAndClose)));
         self.chrome_rects.push(back_r);
+
+        // Top bar: Save, Reset, Add Button and Add Joystick. On a narrow
+        // screen the bar drops to a second row under Back and MOUSE.
+        let bar = [
+            ("Save", StudioAction::SavePreset),
+            ("Reset", StudioAction::ResetLayout),
+            ("Add Button", StudioAction::AddButton),
+            ("Add Joystick", StudioAction::AddJoystick),
+        ];
+        let (bar_x, bar_y, bar_w) = if narrow {
+            (8.0, 38.0, w - 16.0)
+        } else {
+            (46.0, 8.0, (w - 46.0 - 84.0).min(460.0))
+        };
+        let gap = 6.0;
+        let slot = (bar_w - gap * 3.0) / 4.0;
+        for (i, (label, action)) in bar.into_iter().enumerate() {
+            let r = [bar_x + i as f32 * (slot + gap), bar_y, slot, 24.0];
+            let accent = if i == 0 { theme::CRIMSON() } else { hex(0x1E202C, 220) };
+            ui.rounded(r[0], r[1], r[2], r[3], 12.0, accent);
+            ui.border(r[0], r[1], r[2], r[3], 12.0, hex(0xFFFFFF, 90));
+            draw_label_centered(ui, r, 10.5, theme::TEXT(), label);
+            t_main.push((r, Action::Studio(action)));
+            self.chrome_rects.push(r);
+        }
 
         // The floating cogwheel, vertically centered at the left edge.
         let cog_r = [10.0, h * 0.5 - 18.0, 36.0, 36.0];

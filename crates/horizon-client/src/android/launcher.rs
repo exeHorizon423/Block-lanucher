@@ -84,6 +84,8 @@ pub(super) struct Launcher {
     update_download: Option<mpsc::Receiver<crate::volt_updater::DownloadUpdate>>,
     pub(super) controls_studio: controls_studio::ControlsStudio,
     pub(super) pending_play: bool,
+    /// When the launch screen started; set only for a launch that has no download to wait for.
+    pub(super) launch_anim: Option<Instant>,
     pub(super) pending_activate: Option<(f64, f64, Option<usize>)>,
     pub(super) pending_escape: bool,
     pub(super) transition_guard_until: Option<Instant>,
@@ -216,6 +218,7 @@ impl Launcher {
             update_download: None,
             controls_studio: Default::default(),
             pending_play: false,
+            launch_anim: None,
             pending_activate: None,
             pending_escape: false,
             transition_guard_until: None,
@@ -272,6 +275,7 @@ impl Launcher {
         self.focus = None;
         self.pending_focus = None;
         self.pending_play = false;
+        self.launch_anim = None;
         self.pending_activate = None;
         self.pending_escape = false;
         self.transition_guard_until = None;
@@ -312,6 +316,7 @@ impl Launcher {
         log::error!("{error}");
         crate::diagnostics::record_error(&error.to_string());
         self.error = Some(error.to_string());
+        self.launch_anim = None;
         let _ = std::fs::write(self.home.join("android-error.txt"), error.to_string());
     }
 
@@ -906,8 +911,15 @@ impl ApplicationHandler for Launcher {
             if horizon_client::official_install::ready(&self.home) && !crate::engine_data_ready() {
                 self.catalog.status = "Preparing bundled Minecraft 26.3 engine...".into();
                 self.needs_redraw = true;
+            } else if self
+                .launch_anim
+                .is_some_and(|start| start.elapsed().as_secs_f32() < horizon_client::volt_world::LAUNCH_MIN_SECS)
+            {
+                // Let the launch screen play out before handing over to the game.
+                self.needs_redraw = true;
             } else {
                 self.pending_play = false;
+                self.launch_anim = None;
                 if let Err(error) = self.action(events) {
                     self.fail(error);
                 }
