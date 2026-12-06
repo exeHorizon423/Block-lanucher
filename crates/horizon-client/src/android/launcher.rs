@@ -86,6 +86,12 @@ pub(super) struct Launcher {
     pub(super) pending_play: bool,
     /// When the launch screen started; set only for a launch that has no download to wait for.
     pub(super) launch_anim: Option<Instant>,
+    /// The first-run "custom background?" question has not been answered yet.
+    pub(super) bg_setup_pending: bool,
+    /// Wallpaper parallax: the tilt target and the smoothed value shown, each -1..=1.
+    pub(super) parallax: [f32; 2],
+    pub(super) parallax_shown: [f32; 2],
+    pub(super) parallax_at: Instant,
     pub(super) pending_activate: Option<(f64, f64, Option<usize>)>,
     pub(super) pending_escape: bool,
     pub(super) transition_guard_until: Option<Instant>,
@@ -157,6 +163,7 @@ impl Launcher {
         horizon_client::android_runtime::configure_graphics_api(
             catalog.config.renderer.graphics_api(),
         );
+        let bg_setup_pending = !home.join(pages::BACKGROUND_SETUP_MARKER).exists();
         let update_check_rx = Some(crate::volt_updater::spawn_startup_check(home.clone()));
         crate::configure_input_mode(catalog.config.input_host);
         crate::device_runtime::configure(catalog.config.device);
@@ -219,6 +226,10 @@ impl Launcher {
             controls_studio: Default::default(),
             pending_play: false,
             launch_anim: None,
+            bg_setup_pending,
+            parallax: [0.0; 2],
+            parallax_shown: [0.0; 2],
+            parallax_at: Instant::now(),
             pending_activate: None,
             pending_escape: false,
             transition_guard_until: None,
@@ -1032,10 +1043,11 @@ impl ApplicationHandler for Launcher {
                 }
                 Ok(None) => {
                     self.manual_check_rx = None;
-                    self.catalog.status = "You're on the latest version.".into();
+                    self.catalog.status = "Update Not Found".into();
                 }
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.manual_check_rx = None;
+                    self.catalog.status = "Could not reach GitHub to check for updates.".into();
                 }
                 Err(mpsc::TryRecvError::Empty) => {}
             }

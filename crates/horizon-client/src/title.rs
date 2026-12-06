@@ -91,17 +91,6 @@ fn recover_issues(dir: &Path) -> [Option<crate::save::DatIssue>; 2] {
 /// `LogoRenderer.extractRenderState`: the logo's top 44 of 64 rows, then the
 /// edition banner's top 14 of 16 rows overlapping its bottom by 7.
 fn draw_logo(atlas: &HudAtlas, batch: &mut HudBatch, w: f32) {
-    // The maker's credit over the logo, in the vanilla menu's small print.
-    let credit = "MADE BY exeHorizon423";
-    let tw = HudBatch::text_width(atlas, credit);
-    batch.text(
-        atlas,
-        credit,
-        (w / 2.0).floor() - (tw.ceil() / 2.0).floor(),
-        18.0,
-        rgba(255, 255, 85, 255),
-        true,
-    );
     batch.sprite_region(
         atlas,
         "gui/title/minecraft",
@@ -110,8 +99,8 @@ fn draw_logo(atlas: &HudAtlas, batch: &mut HudBatch, w: f32) {
         64.0,
     );
     // The edition line under the logo. The banner texture only knows
-    // "VOLT EDITION", so the longer name is set as text in the same spot.
-    let edition = "VOLT UI BYPASS EDITION";
+    // "VOLT EDITION", so the name is set as text in the same spot.
+    let edition = "JAVA EDITION";
     let ew = HudBatch::text_width(atlas, edition);
     batch.text(
         atlas,
@@ -1976,14 +1965,14 @@ impl Title {
                         ];
                     }
                 }
-                let version = format!("Volt {} (Rust)", horizon_core::VANILLA_VERSION);
+                let version = format!("Minecraft Java Edition {}", horizon_core::VANILLA_VERSION);
                 batch.text(atlas, &version, 2.0, h - 10.0, u32::MAX, true);
                 // A nightly names its build in the top-left corner, the one spot no button reaches at any GUI
                 // scale, so screenshots and reports say which build they come from.
                 if let Some(nightly) = horizon_core::release::nightly_label() {
                     batch.text(atlas, &nightly, 2.0, 2.0, u32::MAX, true);
                 }
-                let notice = "Not affiliated with Mojang or Microsoft";
+                let notice = "Copyright Mojang AB. Do not distribute!";
                 // TitleScreen.init's `PlainTextButton`: the text's width wide, 10
                 // high at `height - 10`; `extractContents` underlines it while
                 // hovered or focused, and its press opens the credits.

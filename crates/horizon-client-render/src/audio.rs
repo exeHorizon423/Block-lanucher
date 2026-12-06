@@ -631,6 +631,20 @@ fn mix(mixer: &mut Mixer, data: &mut [f32], channels: usize, rate: u32) {
     }
     tap::feed(data, channels as u32, rate);
 }
+/// Menu click and navigation sounds are authored very quiet (vanilla plays
+/// them at 0.25). Raise only those to a clear level; the mixer clamps a
+/// voice's gain to 1.0 and its limiter keeps the sum from clipping, and no
+/// other category (music, blocks, mobs) is touched.
+fn ui_click_volume(volume: f32) -> f32 {
+    (volume * 3.0).min(0.9)
+}
+fn ui_click_volume_for(event: &str, volume: f32) -> f32 {
+    if event.starts_with("minecraft:ui.") {
+        ui_click_volume(volume)
+    } else {
+        volume
+    }
+}
 /// Volt Recorder's game-audio tap: while installed, every mixed output
 /// buffer is copied to the recorder (interleaved `f32`, with the channel
 /// count and sample rate). One relaxed atomic read per callback when off —
@@ -1304,7 +1318,7 @@ impl Audio {
             SoundInstance::for_ui(
                 "minecraft:ui.button.click",
                 1.0,
-                0.25,
+                ui_click_volume(0.25),
                 SoundEngine::unseeded(),
             ),
             false,
@@ -1337,7 +1351,7 @@ impl Audio {
         let source = self
             .source_override
             .unwrap_or_else(|| crate::settings::sound_source(&event));
-        let volume = volume * self.volt_muffle_gain(&event);
+        let volume = ui_click_volume_for(&event, volume) * self.volt_muffle_gain(&event);
         let random = LegacyRandom::new(seed);
         let instance = match at {
             Some(at) => SoundInstance::at(&event, source, volume, pitch, random, at),
@@ -1478,7 +1492,7 @@ mod tests {
         let instance = audio.engine.instance(1).expect("click reached the engine");
         assert_eq!(instance.identifier, "minecraft:ui.button.click");
         assert_eq!(instance.source, crate::sound_engine::UI);
-        assert_eq!(instance.volume, 0.25);
+        assert_eq!(instance.volume, ui_click_volume(0.25));
         assert_eq!(instance.pitch, 1.0);
         assert_eq!(instance.attenuation, Attenuation::None);
         assert_eq!(instance.position, [0.0; 3]);
@@ -1547,6 +1561,12 @@ mod tests {
         assert!(
             output_disabled(env(&[("HORIZON_NO_AUDIO", "1"), ("HORIZON_AUDIO", "1")])).is_some()
         );
+    }
+    #[test]
+    fn ui_sounds_are_louder_but_other_sounds_are_untouched() {
+        assert_eq!(ui_click_volume_for("minecraft:ui.button.click", 0.25), 0.75);
+        assert!(ui_click_volume(1.0) <= 0.9);
+        assert_eq!(ui_click_volume_for("minecraft:block.stone.hit", 0.25), 0.25);
     }
     #[test]
     fn linear_attenuation_reaches_zero_at_the_max_distance() {

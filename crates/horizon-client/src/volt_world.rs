@@ -805,7 +805,7 @@ fn scrim(ui: &mut Ui, w: f32, h: f32, portrait: bool) {
 
 /// Where the home screen put its controls.
 pub struct HomeLayout {
-    /// Reserved for a player model; the menu has none.
+    /// Where the 3D player model is drawn: beside the menu, or above it on a narrow screen.
     pub avatar: Option<[f32; 4]>,
     pub targets: Vec<Target>,
 }
@@ -885,18 +885,87 @@ pub fn home(ui: &mut Ui, w: f32, h: f32, t: f32, accent: u32, view: &HomeView) -
         let (ex, ey, ew) = if portrait {
             (m, y0 - 52.0, w - 2.0 * m)
         } else {
-            let ew = (w - mw - 3.0 * m).min(380.0);
-            (w - m - ew, bottom - 42.0, ew)
+            // Under the menu, clear of the player model on the right.
+            (m, (y0 + block_h + note_h + 6.0).min(bottom - 42.0), mw)
         };
         let r = [ex, ey, ew, 42.0];
         pixel_surface(ui, r, 0xd05050, 0.0, 0.0);
         centered(ui, Face::LauncherRegular, 12.0, r, rgb(0xffb4b4), error);
     }
 
+    // The player model takes the free space beside (or above) the menu.
+    let avatar = if portrait {
+        let free = y0 - 8.0 - top - if view.error.is_some() { 52.0 } else { 0.0 };
+        let ah = free.min(460.0);
+        let aw = (ah * 0.55).min(w - 2.0 * m);
+        (ah >= 120.0).then_some([(w - aw) / 2.0, top, aw, ah])
+    } else {
+        let aw = (w * 0.22).clamp(150.0, 280.0);
+        let ah = (h - top - m).min(aw * 2.0);
+        Some([w - m - aw - 10.0, top + (h - top - m - ah) / 2.0, aw, ah])
+    };
+
     HomeLayout {
-        avatar: None,
+        avatar,
         targets: out,
     }
+}
+
+// ------------------------------------------------------------ first-run setup
+
+/// The first-run question about a custom background, over a dimmed launcher.
+/// Returns the rectangles of "Select Custom Background" and "I'm not
+/// interested", in that order.
+pub fn background_setup(ui: &mut Ui, w: f32, h: f32, accent: u32) -> [[f32; 4]; 2] {
+    fill(ui, 0.0, 0.0, w, h, tint(INK, 215));
+    let cw = (w - 32.0).clamp(240.0, 440.0);
+    let ch = 214.0;
+    let card = [(w - cw) / 2.0, (h - ch) / 2.0, cw, ch];
+    pixel_surface(ui, card, accent, 0.1, 0.35);
+    let title = ui.fit_text(
+        Face::Display,
+        18.0,
+        "Do you support a custom background?",
+        cw - 32.0,
+    );
+    centered(
+        ui,
+        Face::Display,
+        18.0,
+        [card[0], card[1] + 20.0, cw, 28.0],
+        rgb(TEXT),
+        &title,
+    );
+    centered(
+        ui,
+        Face::LauncherRegular,
+        12.0,
+        [card[0], card[1] + 52.0, cw, 18.0],
+        rgb(MUTED),
+        "You can change it later in Settings.",
+    );
+    let bw = cw - 40.0;
+    let pick = [card[0] + 20.0, card[1] + 88.0, bw, 46.0];
+    let skip = [card[0] + 20.0, card[1] + 146.0, bw, 46.0];
+    pixel_surface(ui, pick, accent, 0.8, 0.5);
+    centered(
+        ui,
+        Face::LauncherMedium,
+        14.0,
+        pick,
+        rgb(0xffffff),
+        "Select Custom Background",
+    );
+    pixel_surface(ui, skip, accent, 0.0, 0.0);
+    centered(
+        ui,
+        Face::LauncherMedium,
+        14.0,
+        skip,
+        rgb(TEXT),
+        "I'm not interested",
+    );
+    [pick, skip]
 }
 
 // ------------------------------------------------------------ launch screen
@@ -911,6 +980,84 @@ pub fn launch_progress(elapsed: f32, engine_ready: bool) -> f32 {
     let t = (elapsed / LAUNCH_MIN_SECS).clamp(0.0, 1.0);
     let eased = 1.0 - (1.0 - t) * (1.0 - t);
     if engine_ready { eased } else { eased.min(0.85) }
+}
+
+/// A pixel-art rocket with a flickering exhaust, a glow and smoke, centred on
+/// `cx` with its nose at `y`. A few dozen rectangles, no texture.
+fn rocket(ui: &mut Ui, cx: f32, y: f32, t: f32, px: f32, fade: f32) {
+    let a = |v: f32| (v * fade).clamp(0.0, 255.0) as u32;
+    let x0 = (cx - 3.5 * px + (t * 0.9).sin() * 5.0).floor();
+    let y0 = (y + (t * 2.0).sin() * 3.0).floor();
+    let pulse = (t * 6.0).sin() * 0.5 + 0.5;
+    for k in 0..4 {
+        let r = 10.0 + k as f32 * 9.0 + pulse * 3.0;
+        notched(
+            ui,
+            x0 + 3.5 * px - r,
+            y0 + 13.0 * px - r * 0.5,
+            r * 2.0,
+            r * 1.4,
+            3.0,
+            tint(0xff9628, a(46.0 - k as f32 * 10.0)),
+        );
+    }
+    for i in 0..8 {
+        let age = (t * 0.9 + i as f32 / 8.0).fract();
+        let size = (3.0 + age * 9.0).floor();
+        let drift = ((i * 7 % 5) as f32 - 2.0) * age * 5.0;
+        fill(
+            ui,
+            (x0 + 3.5 * px - size / 2.0 + drift).floor(),
+            (y0 + 14.0 * px + age * 38.0).floor(),
+            size,
+            size,
+            tint(0xc8c8cd, a((1.0 - age) * 110.0)),
+        );
+    }
+    let flick = |phase: f32| 0.7 + 0.3 * (t * 17.0 + phase).sin().abs();
+    for (col, len, phase) in [(2.0, 4.0, 0.0), (3.0, 6.0, 1.3), (4.0, 4.0, 2.1)] {
+        let l = (len * flick(phase)).round();
+        fill(
+            ui,
+            x0 + col * px,
+            y0 + 12.0 * px,
+            px,
+            l * px * 0.8,
+            tint(0xffbe28, a(255.0)),
+        );
+        fill(
+            ui,
+            x0 + col * px + 1.0,
+            y0 + 12.0 * px,
+            px - 2.0,
+            l * px * 0.45,
+            tint(0xfff5be, a(255.0)),
+        );
+    }
+    const BODY: [&str; 12] = [
+        "...R...", "..RRR..", "..WWW..", "..WBW..", "..WWW..", "..WWW..", ".RWWWR.", "RRWWWRR",
+        "R.WWW.R", "..WWW..", "..GGG..", "..G.G..",
+    ];
+    for (row, line) in BODY.iter().enumerate() {
+        for (col, ch) in line.bytes().enumerate() {
+            let c = match ch {
+                b'R' => 0xe03030,
+                b'W' => 0xf0f0f4,
+                b'B' => 0x4fc3f7,
+                b'G' => 0x787882,
+                _ => continue,
+            };
+            let c = if ch == b'W' && col == 4 { 0xbec0cd } else { c };
+            fill(
+                ui,
+                x0 + col as f32 * px,
+                y0 + row as f32 * px,
+                px,
+                px,
+                tint(c, a(255.0)),
+            );
+        }
+    }
 }
 
 /// The launch screen over the whole launcher: a fade to violet-black, rising
@@ -961,6 +1108,7 @@ pub fn launch_overlay(
             (colour & 0x00ff_ffff) | (((150.0 * twinkle * fade) as u32) << 24),
         );
     }
+    rocket(ui, cx, (cy - 175.0).max(8.0), elapsed, 4.0, fade);
     // Titles in block lettering.
     let title = "LAUNCHING MINECRAFT";
     let p = ((w - 40.0) / (title.chars().count() as f32 * 6.0)).clamp(1.5, 4.0);
@@ -1018,13 +1166,11 @@ pub fn launch_overlay(
             colour,
         );
     }
-    let status = if progress >= 1.0 {
-        "Starting Minecraft".to_owned()
-    } else if engine_ready {
-        format!("Starting the game  {:.0}%", progress * 100.0)
-    } else {
-        format!("Preparing the game engine  {:.0}%", progress * 100.0)
-    };
+    let status = format!(
+        "Please wait, Minecraft Java Edition is running...  {:.0}%",
+        progress * 100.0
+    );
+    let _ = engine_ready;
     centered(
         ui,
         Face::LauncherRegular,
@@ -1138,6 +1284,21 @@ mod tests {
                 launch_overlay(&mut ui, w, h, t, launch_progress(t, true), true, VIOLET);
             }
             assert!(!ui.batch_mut().vertices.is_empty());
+        }
+    }
+
+    #[test]
+    fn background_setup_has_two_buttons_on_screen() {
+        let atlas = HudAtlas::build(std::path::Path::new("/nonexistent/volt-test")).unwrap();
+        for size in SIZES {
+            let mut batch = HudBatch::new(size);
+            let mut ui = Ui::mobile(&atlas, &mut batch, (0.0, 0.0));
+            let (w, h) = (ui.w, ui.h);
+            let [pick, skip] = background_setup(&mut ui, w, h, VIOLET);
+            for r in [pick, skip] {
+                assert!(r[0] >= 0.0 && r[1] >= 0.0 && r[0] + r[2] <= w && r[1] + r[3] <= h);
+            }
+            assert!(pick[1] + pick[3] <= skip[1], "buttons overlap at {size:?}");
         }
     }
 }

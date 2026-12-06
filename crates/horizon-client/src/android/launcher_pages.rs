@@ -167,6 +167,8 @@ pub(crate) enum Action {
     ToggleServerSkinSync,
     ChooseWallpaper,
     ResetWallpaper,
+    SetupPickBackground,
+    SetupSkipBackground,
     ImportSkinPng,
     ImportCapePng,
     FetchSkinByUsername,
@@ -751,6 +753,12 @@ fn draw_account_chip(
     );
     targets.push((rect, Action::Page(Page::Account)));
 }
+
+/// Present once the first-run background question has been answered.
+pub(super) const BACKGROUND_SETUP_MARKER: &str = "background-setup.done";
+
+/// The wallpaper the launcher ships with.
+const DEFAULT_WALLPAPER: &[u8] = include_bytes!("default-wallpaper.jpg");
 
 /// Where the launcher keeps the wallpaper the player picked.
 fn wallpaper_path(home: &std::path::Path) -> std::path::PathBuf {
@@ -2246,8 +2254,25 @@ impl DrawCtx<'_> {
         let [cx, cy, cw, ch] = area;
         ui.text(Face::LauncherMedium, 18.0, cx, cy, theme::TEXT(), "Mods");
 
+        // Information only: the mod loaders this launcher does not run.
+        let notice = [cx, cy + 28.0, cw, 48.0];
+        ui.rounded(notice[0], notice[1], notice[2], notice[3], 8.0, theme::CARD_INNER());
+        ui.border(notice[0], notice[1], notice[2], notice[3], 8.0, theme::BORDER());
+        let lines = [
+            "Fabric: Not Supported",
+            "Forge: Not Supported",
+            "NeoForge: Not Supported",
+            "Mod Support: Not Available",
+        ];
+        for (i, line) in lines.into_iter().enumerate() {
+            let x = notice[0] + 12.0 + (i % 2) as f32 * (notice[2] - 24.0) / 2.0;
+            let y = notice[1] + 7.0 + (i / 2) as f32 * 18.0;
+            let fitted = ui.fit_text(Face::LauncherRegular, 11.5, line, (notice[2] - 24.0) / 2.0 - 6.0);
+            ui.text(Face::LauncherRegular, 11.5, x, y, theme::MUTED(), &fitted);
+        }
+
         // Toolbar: search field + All on / All off / Sort.
-        let bar_y = cy + 28.0;
+        let bar_y = cy + 28.0 + 56.0;
         let bar_h = 40.0;
         let btn_w = 76.0;
         let sort_w = 104.0;
@@ -3269,7 +3294,7 @@ impl DrawCtx<'_> {
         let wallpaper_val = if wallpaper_path(self.home).is_file() {
             "Custom picture"
         } else {
-            "Default scene"
+            "Default"
         };
         let right_items: [(&str, String, Action, Option<bool>, bool); 14] = [
             (
@@ -3280,15 +3305,15 @@ impl DrawCtx<'_> {
                 true,
             ),
             (
-                "Wallpaper",
+                "Change Custom Background",
                 wallpaper_val.to_owned(),
                 Action::ChooseWallpaper,
                 None,
                 false,
             ),
             (
-                "Reset wallpaper",
-                "Back to default".to_owned(),
+                "Restore Default Background",
+                "Default".to_owned(),
                 Action::ResetWallpaper,
                 None,
                 false,
@@ -3363,7 +3388,7 @@ impl DrawCtx<'_> {
                 false,
             ),
             (
-                "Check for updates",
+                "Check for App Updates",
                 format!("v{}", crate::native_ime::app_version_name()),
                 Action::CheckUpdates,
                 None,
@@ -5236,7 +5261,9 @@ impl Launcher {
         if self.preview_target_yaw.is_some() || self.preview_vel_yaw.abs() > 0.4 {
             return true;
         }
-        if self.launch_anim.is_some() || self.worker.is_some() || self.catalog.animating_icons_or_cards() {
+        if self.launch_anim.is_some()
+            || self.parallax.iter().chain(&self.parallax_shown).any(|v| v.abs() > 0.004)
+            || self.worker.is_some() || self.catalog.animating_icons_or_cards() {
             return true;
         }
         has_active_toggle_anims()
@@ -5355,16 +5382,43 @@ impl Launcher {
                 shade: if home_screen { 0 } else { 150 },
             },
         );
-        // The picked wallpaper covers the whole surface; the voxel scene stays
-        // underneath until it has decoded (and when none is set).
-        let wallpaper = wallpaper_path(&self.home);
-        if wallpaper.is_file() {
+        // The wallpaper (the player's own picture, else the bundled one)
+        // covers the whole surface and drifts with the phone's tilt; the voxel
+        // scene stays underneath until it has decoded.
+        {
             use crate::photo_cache::{Fit, Source};
-            let key = crate::photo_cache::file_key(&wallpaper);
-            if let Some(photo) = self.photos.get(&key, &Source::File(wallpaper), Fit::Wallpaper) {
+            static BUNDLED: std::sync::OnceLock<Source> = std::sync::OnceLock::new();
+            let now = std::time::Instant::now();
+            let dt = now
+                .duration_since(self.parallax_at)
+                .as_secs_f32()
+                .clamp(0.0, 0.1);
+            self.parallax_at = now;
+            let tilt = crate::device_runtime::gyro(true, 1.0, crate::platform::display_rotation());
+            for i in 0..2 {
+                // Tilting pushes the target; standing still lets it decay to zero.
+                self.parallax[i] =
+                    ((self.parallax[i] + tilt[i] * 0.05) * (-dt / 1.4).exp()).clamp(-1.0, 1.0);
+                self.parallax_shown[i] +=
+                    (self.parallax[i] - self.parallax_shown[i]) * (1.0 - (-dt * 6.0).exp());
+            }
+            let custom = wallpaper_path(&self.home);
+            let custom_source;
+            let (key, source): (String, &Source) = if custom.is_file() {
+                custom_source = Source::File(custom.clone());
+                (crate::photo_cache::file_key(&custom), &custom_source)
+            } else {
+                (
+                    "bundled-wallpaper".to_owned(),
+                    BUNDLED.get_or_init(|| Source::Bytes(DEFAULT_WALLPAPER.to_vec())),
+                )
+            };
+            if let Some(photo) = self.photos.get(&key, source, Fit::Wallpaper) {
                 let (cw, ch) = Fit::Wallpaper.canvas();
-                let cover = (full_w / cw as f32).max(full_h / ch as f32);
+                // Cover the surface with 7% to spare for the parallax shift.
+                let cover = (full_w / cw as f32).max(full_h / ch as f32) * 1.07;
                 let (dw, dh) = (cw as f32 * cover, ch as f32 * cover);
+                let (mx, my) = ((dw - full_w) * 0.5, (dh - full_h) * 0.5);
                 let fade = (photo.loaded_at.elapsed().as_secs_f32() / 0.35).clamp(0.0, 1.0);
                 ui.draw_dynamic_rgba(
                     30,
@@ -5372,16 +5426,22 @@ impl Launcher {
                     cw,
                     ch,
                     &photo.rgba,
-                    (full_w - dw) * 0.5,
-                    (full_h - dh) * 0.5,
+                    -mx + self.parallax_shown[0] * mx * 0.9,
+                    -my + self.parallax_shown[1] * my * 0.9,
                     dw,
                     dh,
                     (ease_out_cubic(fade) * 255.0).round() as u8,
                 );
                 if !home_screen {
                     // Dense pages stay readable over the picture.
-                    ui.rounded(0.0, 0.0, full_w, full_h, 0.0,
-                        horizon_client::ui_theme::color::hex(0x07050d, 176));
+                    ui.rounded(
+                        0.0,
+                        0.0,
+                        full_w,
+                        full_h,
+                        0.0,
+                        horizon_client::ui_theme::color::hex(0x07050d, 176),
+                    );
                 }
             }
         }
@@ -5587,6 +5647,20 @@ impl Launcher {
             self.list_targets.clear();
             self.list_view = None;
             draw_photo_viewer(&mut ui, &mut self.targets, &mut self.photos, &view, w, h);
+        }
+        if self.bg_setup_pending && self.launch_anim.is_none() {
+            // First run: ask about a custom background before anything else.
+            let [pick, skip] = horizon_client::volt_world::background_setup(
+                &mut ui,
+                w,
+                h,
+                self.catalog.config.launcher_accent,
+            );
+            self.targets.clear();
+            self.list_targets.clear();
+            self.list_view = None;
+            self.targets.push((pick, Action::SetupPickBackground));
+            self.targets.push((skip, Action::SetupSkipBackground));
         }
         if let Some(start) = self.launch_anim {
             // The launch screen covers everything and swallows taps.
@@ -6150,7 +6224,7 @@ impl Launcher {
             }
             Some(Action::CheckUpdates) => {
                 if self.manual_check_rx.is_none() {
-                    self.catalog.status = "Checking for updates…".into();
+                    self.catalog.status = "Checking for app updates…".into();
                     self.manual_check_rx =
                         Some(crate::volt_updater::spawn_manual_check(self.home.clone()));
                 }
@@ -6238,6 +6312,17 @@ impl Launcher {
             Some(Action::ToggleServerSkinSync) => {
                 self.volt_accounts.toggle_server_sync();
             }
+            Some(Action::SetupPickBackground) => {
+                self.bg_setup_pending = false;
+                let _ = std::fs::write(self.home.join(BACKGROUND_SETUP_MARKER), b"picked");
+                if let Err(e) = crate::documents::begin_wallpaper(wallpaper_path(&self.home)) {
+                    self.catalog.status = e;
+                }
+            }
+            Some(Action::SetupSkipBackground) => {
+                self.bg_setup_pending = false;
+                let _ = std::fs::write(self.home.join(BACKGROUND_SETUP_MARKER), b"skipped");
+            }
             Some(Action::ChooseWallpaper) => {
                 if let Err(e) = crate::documents::begin_wallpaper(wallpaper_path(&self.home)) {
                     self.catalog.status = e;
@@ -6245,9 +6330,9 @@ impl Launcher {
             }
             Some(Action::ResetWallpaper) => {
                 self.catalog.status = match std::fs::remove_file(wallpaper_path(&self.home)) {
-                    Ok(()) => "Wallpaper removed.".into(),
+                    Ok(()) => "Default background restored.".into(),
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                        "No custom wallpaper is set.".into()
+                        "The default background is already in use.".into()
                     }
                     Err(e) => format!("Could not remove the wallpaper: {e}"),
                 };

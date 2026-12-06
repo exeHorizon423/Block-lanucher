@@ -1194,7 +1194,13 @@ impl Game<'_> {
     /// Chat lines over the HUD (focused while the chat screen is open).
     pub(super) fn draw_chat(&mut self, batch: &mut HudBatch) {
         // A plain wrapper keeps this hookable by compile-time mixins.
+        #[cfg(target_os = "android")]
+        let start = batch.vertices.len();
         self.draw_chat_impl(batch);
+        #[cfg(target_os = "android")]
+        if self.screen == Screen::Chat {
+            lift_above_keyboard(batch, start);
+        }
     }
     fn draw_chat_impl(&mut self, batch: &mut HudBatch) {
         let focused = self.screen == Screen::Chat;
@@ -1300,6 +1306,13 @@ impl Game<'_> {
         Some(horizon_protocol::crypto::uuid_string(bits))
     }
     pub(super) fn draw_chat_screen(&mut self, batch: &mut HudBatch) {
+        #[cfg(target_os = "android")]
+        let start = batch.vertices.len();
+        self.draw_chat_screen_impl(batch);
+        #[cfg(target_os = "android")]
+        lift_above_keyboard(batch, start);
+    }
+    fn draw_chat_screen_impl(&mut self, batch: &mut HudBatch) {
         let Some(mut screen) = self.ui.chat_screen.take() else {
             return;
         };
@@ -1800,5 +1813,24 @@ mod tests {
             vanilla.parse("help", &reg).executable().map(|e| e.1)
         );
         assert_eq!(shared.nodes.len(), vanilla.nodes.len());
+    }
+}
+
+/// While the Android keyboard is up the window's visible part ends above it:
+/// slide what was just drawn up by the covered height so the chat box, its
+/// lines and the command being typed stay in view. With the keyboard closed
+/// nothing is covered and everything stays where it was.
+#[cfg(target_os = "android")]
+fn lift_above_keyboard(batch: &mut HudBatch, from: usize) {
+    let Some(bottom) = crate::native_ime::viewport_bottom() else {
+        return;
+    };
+    let covered = batch.height - bottom as f32 / batch.scale;
+    if covered <= 4.0 {
+        return;
+    }
+    let lift = covered.min(batch.height * 0.6);
+    for v in &mut batch.vertices[from..] {
+        v.pos[1] -= lift;
     }
 }

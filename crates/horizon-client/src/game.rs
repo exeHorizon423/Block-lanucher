@@ -13950,7 +13950,7 @@ impl Game<'_> {
                     );
                     return renderer.render(&loading_frame(&hud));
                 }
-                horizon_client::level_loading::draw_progress(
+                horizon_client::level_loading::draw_launch_progress(
                     &mut hud,
                     &self.gui.atlas,
                     if loader.cancelled {
@@ -13967,7 +13967,7 @@ impl Game<'_> {
         if self.pending_entry.is_some() {
             if let (Some(renderer), Some(loader)) = (&mut self.renderer, &self.rest_loader) {
                 let mut hud = HudBatch::new([renderer.config.width, renderer.config.height]);
-                horizon_client::level_loading::draw_progress(
+                horizon_client::level_loading::draw_launch_progress(
                     &mut hud,
                     &self.gui.atlas,
                     loader.progress.line(),
