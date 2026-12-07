@@ -82,13 +82,13 @@ pub fn draw_player_3d(
     });
 
     // Character stands 32 model units tall (y = 0 at feet, y = 32 at top of head; center y = 16).
-    let unit = (bh / 33.5).min(bw / 18.5);
+    let unit = (bh / 42.0).min(bw / 24.0);
     // Animations fade out while the model is being spun by hand.
     let gate = (1.0 - spin_vel.abs() / 40.0).clamp(0.0, 1.0);
     let pose = Pose::at(idle_phase, gate);
     let cx = ui.to_batch(bx + bw * 0.5);
     let scale = ui.to_batch(unit);
-    let cy = ui.to_batch(by + bh * 0.52) - scale * pose.lift;
+    let cy = ui.to_batch(by + bh * 0.58) - scale * pose.lift;
 
     let clip = [
         ui.to_batch(bx),
@@ -101,6 +101,8 @@ pub fn draw_player_3d(
     // +Y = up, +Z = character front (toward viewer at yaw=0), -Z = character back.
     let root_rot = Mat3::from_rotation_x(pitch_deg.clamp(-32.0, 32.0).to_radians())
         * Mat3::from_rotation_y(yaw_deg.to_radians() + pose.body_yaw);
+    // A flip tumbles the whole body about its centre, before the view tilts.
+    let root_rot = root_rot * Mat3::from_rotation_x(-pose.body_pitch);
 
     let breathe = (idle_phase * 1.7).sin();
 
@@ -447,6 +449,8 @@ pub struct Pose {
     pub lift: f32,
     /// Extra turn of the body about its own axis, in radians.
     pub body_yaw: f32,
+    /// Extra tumble of the body end over end (a flip), in radians.
+    pub body_pitch: f32,
 }
 
 /// The idle animations the player strikes now and then.
@@ -457,14 +461,32 @@ pub enum Move {
     LookAround,
     Sway,
     Dance,
+    Jump,
+    Spin,
+    Backflip,
+    Sit,
+    Punch,
+    Clap,
+    Cheer,
+    Kick,
+    Headbang,
 }
 
-const MOVES: [Move; 5] = [
+const MOVES: [Move; 14] = [
     Move::Wave,
     Move::Walk,
     Move::LookAround,
     Move::Sway,
     Move::Dance,
+    Move::Jump,
+    Move::Spin,
+    Move::Backflip,
+    Move::Sit,
+    Move::Punch,
+    Move::Clap,
+    Move::Cheer,
+    Move::Kick,
+    Move::Headbang,
 ];
 const SLOT_SECS: f32 = 7.0;
 
@@ -481,16 +503,16 @@ fn mix(mut n: u32) -> u32 {
 /// slot).
 fn slot_move(n: u32) -> Option<(Move, f32, f32)> {
     let h = mix(n);
-    if h % 100 >= 72 {
+    if h % 100 >= 82 {
         return None;
     }
-    let mut kind = ((h >> 8) % 5) as usize;
+    let mut kind = ((h >> 8) as usize) % MOVES.len();
     // Never the move the slot before actually plays.
     if n > 0
         && let Some((prev, _, _)) = slot_move(n - 1)
         && prev == MOVES[kind]
     {
-        kind = (kind + 1 + ((h >> 16) % 4) as usize) % 5;
+        kind = (kind + 1 + ((h >> 16) % 4) as usize) % MOVES.len();
     }
     let start = 0.4 + (h >> 20) as f32 % 1500.0 / 1000.0;
     let len = 2.6 + (h >> 4) as f32 % 1600.0 / 1000.0;
@@ -517,6 +539,7 @@ impl Pose {
             l_leg: Mat3::IDENTITY,
             lift: 0.0,
             body_yaw: 0.0,
+            body_pitch: 0.0,
         }
     }
 
@@ -580,6 +603,72 @@ impl Pose {
                 to.body_yaw = (beat * 0.5).sin() * 0.38;
                 to.head_pitch = beat.sin() * 0.08;
             }
+            Move::Jump => {
+                // Three hops, arms thrown up, knees tucking in the air.
+                let hop = (p * std::f32::consts::PI * 3.0).sin().abs();
+                to.lift = hop * 5.0;
+                to.r_arm = rz(-(2.5 + hop * 0.3));
+                to.l_arm = rz(2.5 + hop * 0.3);
+                to.r_leg = rx(-hop * 0.5);
+                to.l_leg = rx(-hop * 0.5);
+            }
+            Move::Spin => {
+                to.r_arm = rz(-1.45);
+                to.l_arm = rz(1.45);
+                to.lift = (p * std::f32::consts::PI).sin() * 1.2;
+            }
+            Move::Backflip => {
+                let q = smooth(0.2, 0.8, p);
+                to.lift = (q * std::f32::consts::PI).sin() * 7.0;
+                to.r_arm = rz(-2.6);
+                to.l_arm = rz(2.6);
+                to.r_leg = rx(-0.35);
+                to.l_leg = rx(-0.35);
+            }
+            Move::Sit => {
+                to.lift = -4.0;
+                to.r_leg = rx(-1.45);
+                to.l_leg = rx(-1.45);
+                to.r_arm = rx(-0.7) * rz(-0.05);
+                to.l_arm = rx(-0.7) * rz(0.05);
+                to.head_pitch = 0.1;
+                to.head_yaw = (p * tau).sin() * 0.3;
+            }
+            Move::Punch => {
+                let pump = (t * 12.0).sin() * 0.3;
+                to.r_arm = rx(-1.45 - pump);
+                to.l_arm = rx(-1.45 + pump);
+                to.body_yaw = (t * 6.0).sin() * 0.2;
+                to.lift = (t * 12.0).sin().abs() * 0.6;
+            }
+            Move::Clap => {
+                let c = 0.3 + (t * 14.0).sin() * 0.14;
+                to.r_arm = rz(c) * rx(-1.35);
+                to.l_arm = rz(-c) * rx(-1.35);
+                to.head_pitch = 0.1;
+            }
+            Move::Cheer => {
+                let bounce = (t * 8.0).sin().abs();
+                to.lift = bounce * 1.8;
+                to.r_arm = rz(-(2.7 + (t * 8.0).sin() * 0.2));
+                to.l_arm = rz(2.7 + (t * 8.0).cos() * 0.2);
+                to.head_pitch = -0.2;
+            }
+            Move::Kick => {
+                let k = (t * 6.0).sin();
+                to.r_leg = rx(-(k.max(0.0)) * 1.3);
+                to.l_leg = rx(-((-k).max(0.0)) * 1.3);
+                to.r_arm = rz(-0.9);
+                to.l_arm = rz(0.9);
+                to.body_yaw = k * 0.15;
+            }
+            Move::Headbang => {
+                let b = (t * 10.0).sin();
+                to.head_pitch = b * 0.55;
+                to.lift = b.abs() * 0.5;
+                to.r_arm = rx(-0.4 + b * 0.2);
+                to.l_arm = rx(-0.4 - b * 0.2);
+            }
         }
         let lerp = |a: f32, b: f32| a + (b - a) * e;
         let blend =
@@ -592,6 +681,13 @@ impl Pose {
         pose.l_leg = blend(idle.l_leg, to.l_leg);
         pose.lift = lerp(idle.lift, to.lift);
         pose.body_yaw = lerp(idle.body_yaw, to.body_yaw);
+        // Whole turns look like standing at both ends, so they are not
+        // blended: the model turns a full circle, or somersaults, in between.
+        match kind {
+            Move::Spin => pose.body_yaw = tau * smooth(0.12, 0.88, p) * e.signum(),
+            Move::Backflip => pose.body_pitch = tau * smooth(0.2, 0.8, p) * e.signum(),
+            _ => {}
+        }
         pose
     }
 }
@@ -818,7 +914,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(kinds.len(), 5, "every move is used");
+        assert_eq!(kinds.len(), MOVES.len(), "every move is used");
         assert!(idle_slots > 5, "there are quiet stretches too");
     }
 
