@@ -968,6 +968,65 @@ pub fn background_setup(ui: &mut Ui, w: f32, h: f32, accent: u32) -> [[f32; 4]; 
     [pick, skip]
 }
 
+/// First entry into the launcher: say plainly what this game is. Returns the
+/// OK button.
+pub fn edition_notice(ui: &mut Ui, w: f32, h: f32, accent: u32) -> [f32; 4] {
+    fill(ui, 0.0, 0.0, w, h, tint(INK, 225));
+    let cw = (w - 32.0).clamp(260.0, 460.0);
+    let ch = 262.0;
+    let card = [(w - cw) / 2.0, (h - ch) / 2.0, cw, ch];
+    pixel_surface(ui, card, accent, 0.1, 0.35);
+    centered(
+        ui,
+        Face::Display,
+        18.0,
+        [card[0], card[1] + 18.0, cw, 28.0],
+        rgb(TEXT),
+        "Important notice",
+    );
+    let lines = [
+        "This is NOT the real Minecraft Java Edition.",
+        "This is Minecraft RUST Edition.",
+        "Only the names and the screen layout were",
+        "changed to feel like Java Edition.",
+        "The game itself runs on the Rust engine.",
+    ];
+    for (i, line) in lines.iter().enumerate() {
+        let strong = i < 2;
+        let face = if strong {
+            Face::LauncherMedium
+        } else {
+            Face::LauncherRegular
+        };
+        let size = if strong { 14.0 } else { 12.5 };
+        let text = ui.fit_text(face, size, line, cw - 24.0);
+        centered(
+            ui,
+            face,
+            size,
+            [
+                card[0] + 12.0,
+                card[1] + 62.0 + i as f32 * 22.0,
+                cw - 24.0,
+                20.0,
+            ],
+            rgb(if strong { 0xffffff } else { MUTED }),
+            &text,
+        );
+    }
+    let ok = [card[0] + 20.0, card[1] + ch - 66.0, cw - 40.0, 46.0];
+    pixel_surface(ui, ok, accent, 0.8, 0.5);
+    centered(
+        ui,
+        Face::LauncherMedium,
+        14.0,
+        ok,
+        rgb(0xffffff),
+        "OK, I understand",
+    );
+    ok
+}
+
 // ------------------------------------------------------------ launch screen
 
 /// The least time the launch screen stays up, so the animation always reads.
@@ -1299,6 +1358,18 @@ mod tests {
                 assert!(r[0] >= 0.0 && r[1] >= 0.0 && r[0] + r[2] <= w && r[1] + r[3] <= h);
             }
             assert!(pick[1] + pick[3] <= skip[1], "buttons overlap at {size:?}");
+        }
+    }
+
+    #[test]
+    fn edition_notice_button_is_on_screen() {
+        let atlas = HudAtlas::build(std::path::Path::new("/nonexistent/volt-test")).unwrap();
+        for size in SIZES {
+            let mut batch = HudBatch::new(size);
+            let mut ui = Ui::mobile(&atlas, &mut batch, (0.0, 0.0));
+            let (w, h) = (ui.w, ui.h);
+            let ok = edition_notice(&mut ui, w, h, VIOLET);
+            assert!(ok[0] >= 0.0 && ok[1] >= 0.0 && ok[0] + ok[2] <= w && ok[1] + ok[3] <= h);
         }
     }
 }

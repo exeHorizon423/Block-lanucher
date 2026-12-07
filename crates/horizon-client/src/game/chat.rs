@@ -984,8 +984,19 @@ impl Game<'_> {
             self.mod_player_chat(super::server_mods::Who::Local, message);
         }
     }
+    /// The pointer in the chat's own coordinates: while the Android keyboard
+    /// lifts the chat, what is drawn sits higher than where it was laid out,
+    /// so a touch must be moved up the same way to hit what is under it.
+    fn chat_cursor(&self) -> (f32, f32) {
+        #[cfg(target_os = "android")]
+        if let Some(r) = self.renderer.as_ref() {
+            let b = HudBatch::new([r.config.width, r.config.height]);
+            return (self.cursor.0, self.cursor.1 + keyboard_lift_for(&b));
+        }
+        self.cursor
+    }
     pub(super) fn chat_scroll(&mut self, amount: f32) {
-        let cursor = self.cursor;
+        let cursor = self.chat_cursor();
         let height = self.renderer.as_ref().map_or(720.0, |r| {
             HudBatch::new([r.config.width, r.config.height]).height
         });
@@ -1002,7 +1013,7 @@ impl Game<'_> {
         self.ui.chat.scroll_by(amount as i32, true);
     }
     pub(super) fn chat_click(&mut self) {
-        let cursor = self.cursor;
+        let cursor = self.chat_cursor();
         let height = self.renderer.as_ref().map_or(720.0, |r| {
             HudBatch::new([r.config.width, r.config.height]).height
         });
@@ -1148,7 +1159,7 @@ impl Game<'_> {
             Text::translate("gui.no", &[]),
         ];
         self.link_prompt_layout(url, (w, h))
-            .draw(batch, atlas, self.cursor, &labels);
+            .draw(batch, atlas, self.chat_cursor(), &labels);
     }
     /// The prompt's answer: the link opens on yes; either way the chat is back.
     pub(super) fn answer_link_prompt(&mut self, yes: bool) {
@@ -1164,7 +1175,7 @@ impl Game<'_> {
         };
         let pressed = self
             .link_prompt_layout(&url, self.gui_size())
-            .pressed_at(self.cursor);
+            .pressed_at(self.chat_cursor());
         if let Some(button) = pressed {
             self.audio.play_button_click();
             if button == LINK_COPY {
@@ -1328,7 +1339,10 @@ impl Game<'_> {
         } else {
             self.settings.text_background(0.0) as i32
         };
-        let mouse = (self.cursor.0.floor() as i32, self.cursor.1.floor() as i32);
+        let mouse = (
+            self.chat_cursor().0.floor() as i32,
+            self.chat_cursor().1.floor() as i32,
+        );
         let blink = self
             .ui
             .chat_opened
@@ -1390,7 +1404,10 @@ impl Game<'_> {
         // The hovered message part's tooltip (`renderComponentHoverEffect`),
         // or the text of the message tag under the cursor.
         let height = batch.height as i32;
-        let (cx, cy) = (f64::from(self.cursor.0), f64::from(self.cursor.1));
+        let (cx, cy) = (
+            f64::from(self.chat_cursor().0),
+            f64::from(self.chat_cursor().1),
+        );
         let wrap = (batch.width as i32 / 2).max(200);
         // handleTagIcon: the chat-modified icons over the cursor or its message.
         let (tag_tooltip, tag_icons) =
@@ -1408,14 +1425,14 @@ impl Game<'_> {
             }
             if let Some(hover) = style.hover {
                 let lines = self.wrapped_rows(&hover, wrap);
-                self.draw_tooltip_lines(batch, &lines, self.cursor.0, self.cursor.1);
+                self.draw_tooltip_lines(batch, &lines, self.chat_cursor().0, self.chat_cursor().1);
             } else if let Some(stack) = style
                 .hover_item
                 .as_deref()
                 .and_then(horizon_client::item_data::stack_from_hover)
                 .filter(|s| self.items().get(&s.item).is_some())
             {
-                self.draw_stack_tooltip(batch, &stack, self.cursor.0, self.cursor.1);
+                self.draw_stack_tooltip(batch, &stack, self.chat_cursor().0, self.chat_cursor().1);
             } else if let Some(entity) = style
                 .hover_entity
                 .as_deref()
@@ -1423,12 +1440,12 @@ impl Game<'_> {
             {
                 // ChatScreen: a ShowEntity tooltip only with advanced tooltips on.
                 let lines = Self::entity_tooltip_lines(entity);
-                self.draw_tooltip_lines(batch, &lines, self.cursor.0, self.cursor.1);
+                self.draw_tooltip_lines(batch, &lines, self.chat_cursor().0, self.chat_cursor().1);
             }
         } else if let Some(tag) = &tag_tooltip {
             // The message tag's text, split at 210.
             let lines = self.wrapped_rows(tag, 210);
-            self.draw_tooltip_lines(batch, &lines, self.cursor.0, self.cursor.1);
+            self.draw_tooltip_lines(batch, &lines, self.chat_cursor().0, self.chat_cursor().1);
         }
     }
     /// `Font.split`: a tooltip text wrapped at `width`, one white row per line.
@@ -1821,15 +1838,22 @@ mod tests {
 /// lines and the command being typed stay in view. With the keyboard closed
 /// nothing is covered and everything stays where it was.
 #[cfg(target_os = "android")]
-fn lift_above_keyboard(batch: &mut HudBatch, from: usize) {
+fn keyboard_lift_for(batch: &HudBatch) -> f32 {
     let Some(bottom) = crate::native_ime::viewport_bottom() else {
-        return;
+        return 0.0;
     };
     let covered = batch.height - bottom as f32 / batch.scale;
     if covered <= 4.0 {
+        return 0.0;
+    }
+    covered.min(batch.height * 0.6)
+}
+#[cfg(target_os = "android")]
+fn lift_above_keyboard(batch: &mut HudBatch, from: usize) {
+    let lift = keyboard_lift_for(batch);
+    if lift <= 0.0 {
         return;
     }
-    let lift = covered.min(batch.height * 0.6);
     for v in &mut batch.vertices[from..] {
         v.pos[1] -= lift;
     }

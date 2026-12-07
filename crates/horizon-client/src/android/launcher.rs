@@ -88,6 +88,7 @@ pub(super) struct Launcher {
     pub(super) launch_anim: Option<Instant>,
     /// The first-run "custom background?" question has not been answered yet.
     pub(super) bg_setup_pending: bool,
+    pub(super) edition_notice_pending: bool,
     /// Wallpaper parallax: the tilt target and the smoothed value shown, each -1..=1.
     pub(super) parallax: [f32; 2],
     pub(super) parallax_shown: [f32; 2],
@@ -164,6 +165,7 @@ impl Launcher {
             catalog.config.renderer.graphics_api(),
         );
         let bg_setup_pending = !home.join(pages::BACKGROUND_SETUP_MARKER).exists();
+        let edition_notice_pending = !home.join(pages::EDITION_NOTICE_MARKER).exists();
         let update_check_rx = Some(crate::volt_updater::spawn_startup_check(home.clone()));
         crate::configure_input_mode(catalog.config.input_host);
         crate::device_runtime::configure(catalog.config.device);
@@ -227,6 +229,7 @@ impl Launcher {
             pending_play: false,
             launch_anim: None,
             bg_setup_pending,
+            edition_notice_pending,
             parallax: [0.0; 2],
             parallax_shown: [0.0; 2],
             parallax_at: Instant::now(),

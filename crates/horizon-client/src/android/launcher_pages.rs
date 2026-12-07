@@ -168,6 +168,7 @@ pub(crate) enum Action {
     ChooseWallpaper,
     ResetWallpaper,
     SetupPickBackground,
+    AckEditionNotice,
     SetupSkipBackground,
     ImportSkinPng,
     ImportCapePng,
@@ -756,6 +757,7 @@ fn draw_account_chip(
 
 /// Present once the first-run background question has been answered.
 pub(super) const BACKGROUND_SETUP_MARKER: &str = "background-setup.done";
+pub(super) const EDITION_NOTICE_MARKER: &str = "rust-edition-notice.done";
 
 /// The wallpaper the launcher ships with.
 const DEFAULT_WALLPAPER: &[u8] = include_bytes!("default-wallpaper.jpg");
@@ -5648,7 +5650,19 @@ impl Launcher {
             self.list_view = None;
             draw_photo_viewer(&mut ui, &mut self.targets, &mut self.photos, &view, w, h);
         }
-        if self.bg_setup_pending && self.launch_anim.is_none() {
+        if self.edition_notice_pending && self.launch_anim.is_none() {
+            // First entry: state plainly that this is the Rust edition.
+            let ok = horizon_client::volt_world::edition_notice(
+                &mut ui,
+                w,
+                h,
+                self.catalog.config.launcher_accent,
+            );
+            self.targets.clear();
+            self.list_targets.clear();
+            self.list_view = None;
+            self.targets.push((ok, Action::AckEditionNotice));
+        } else if self.bg_setup_pending && self.launch_anim.is_none() {
             // First run: ask about a custom background before anything else.
             let [pick, skip] = horizon_client::volt_world::background_setup(
                 &mut ui,
@@ -6311,6 +6325,10 @@ impl Launcher {
             }
             Some(Action::ToggleServerSkinSync) => {
                 self.volt_accounts.toggle_server_sync();
+            }
+            Some(Action::AckEditionNotice) => {
+                self.edition_notice_pending = false;
+                let _ = std::fs::write(self.home.join(EDITION_NOTICE_MARKER), b"seen");
             }
             Some(Action::SetupPickBackground) => {
                 self.bg_setup_pending = false;
