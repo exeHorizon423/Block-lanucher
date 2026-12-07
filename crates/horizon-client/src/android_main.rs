@@ -63,8 +63,7 @@ mod search_queue;
 mod secure_store;
 #[path = "android/shader_catalog.rs"]
 mod shader_catalog;
-#[path = "android/skin_preview.rs"]
-mod skin_preview;
+use horizon_client::skin_preview;
 #[path = "android/volt_accounts.rs"]
 mod volt_accounts;
 #[path = "android/volt_updater.rs"]

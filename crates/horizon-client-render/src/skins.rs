@@ -755,6 +755,56 @@ pub fn set_offline_runtime(
     }
 }
 
+/// The player the main menus show as a 3D model: the launcher's active
+/// account, with the skin and cape it has equipped (`None` skin: the default
+/// Steve or Alex for `uuid`). The launcher sets it, the game's title reads it,
+/// so both always show the same character.
+#[derive(Clone)]
+pub struct MenuPlayer {
+    pub name: String,
+    pub uuid: u128,
+    /// 64x64 RGBA, whether the arms are slim, and a hash of the pixels.
+    pub skin: Option<(Vec<u8>, bool, u64)>,
+    /// 64x64 RGBA and a hash of the pixels.
+    pub cape: Option<(Vec<u8>, u64)>,
+}
+
+static MENU_PLAYER: std::sync::RwLock<Option<MenuPlayer>> = std::sync::RwLock::new(None);
+
+/// Record the active account's look; the pixels are only copied when
+/// something changed, so this is cheap to call every frame.
+pub fn set_menu_player(
+    name: &str,
+    uuid: u128,
+    skin: Option<(&[u8], bool, u64)>,
+    cape: Option<(&[u8], u64)>,
+) {
+    let same = MENU_PLAYER.read().ok().is_some_and(|g| {
+        g.as_ref().is_some_and(|p| {
+            p.name == name
+                && p.uuid == uuid
+                && p.skin.as_ref().map(|s| (s.1, s.2)) == skin.map(|s| (s.1, s.2))
+                && p.cape.as_ref().map(|c| c.1) == cape.map(|c| c.1)
+        })
+    });
+    if same {
+        return;
+    }
+    if let Ok(mut guard) = MENU_PLAYER.write() {
+        *guard = Some(MenuPlayer {
+            name: name.to_owned(),
+            uuid,
+            skin: skin.map(|(b, slim, h)| (b.to_vec(), slim, h)),
+            cape: cape.map(|(b, h)| (b.to_vec(), h)),
+        });
+    }
+}
+
+/// Run `f` on the menu player, if the launcher has set one.
+pub fn with_menu_player<R>(f: impl FnOnce(&MenuPlayer) -> R) -> Option<R> {
+    MENU_PLAYER.read().ok()?.as_ref().map(f)
+}
+
 pub fn current_offline_skin() -> Option<(Vec<u8>, bool, u64)> {
     if let Ok(guard) = OFFLINE_RT.read()
         && let Some(rt) = guard.as_ref()

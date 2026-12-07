@@ -804,6 +804,15 @@ fn scrim(ui: &mut Ui, w: f32, h: f32, portrait: bool) {
     }
 }
 
+/// The player's name on a small pixel plate, centred over the 3D model.
+fn name_plate(ui: &mut Ui, r: [f32; 4], name: &str, accent: u32) {
+    let text = ui.fit_text(Face::LauncherMedium, 14.0, name, r[2] - 16.0);
+    let tw = (text.chars().count() as f32 * 8.0 + 20.0).clamp(60.0, r[2]);
+    let plate = [r[0] + (r[2] - tw) / 2.0, r[1], tw, r[3]];
+    pixel_surface(ui, plate, accent, 0.0, 0.15);
+    centered(ui, Face::LauncherMedium, 14.0, plate, rgb(0xffffff), &text);
+}
+
 /// Where the home screen put its controls.
 pub struct HomeLayout {
     /// Where the 3D player model is drawn: beside the menu, or above it on a narrow screen.
@@ -894,17 +903,28 @@ pub fn home(ui: &mut Ui, w: f32, h: f32, t: f32, accent: u32, view: &HomeView) -
         centered(ui, Face::LauncherRegular, 12.0, r, rgb(0xffb4b4), error);
     }
 
-    // The player model takes the free space beside (or above) the menu.
+    // The player model takes the free space beside (or above) the menu, with
+    // the player's name on a plate above it.
+    let tag_h = 26.0;
     let avatar = if portrait {
-        let free = y0 - 8.0 - top - if view.error.is_some() { 52.0 } else { 0.0 };
+        let free = y0 - 8.0 - top - tag_h - if view.error.is_some() { 52.0 } else { 0.0 };
         let ah = free.min(460.0);
         let aw = (ah * 0.55).min(w - 2.0 * m);
-        (ah >= 120.0).then_some([(w - aw) / 2.0, top, aw, ah])
+        (ah >= 120.0).then_some([(w - aw) / 2.0, top + tag_h, aw, ah])
     } else {
         let aw = (w * 0.22).clamp(150.0, 280.0);
-        let ah = (h - top - m).min(aw * 2.0);
-        Some([w - m - aw - 10.0, top + (h - top - m - ah) / 2.0, aw, ah])
+        let room = h - top - m - tag_h;
+        let ah = room.min(aw * 2.0);
+        Some([w - m - aw - 10.0, top + tag_h + (room - ah) / 2.0, aw, ah])
     };
+    if let Some([ax, ay, aw, _]) = avatar {
+        name_plate(
+            ui,
+            [ax, ay - tag_h + 2.0, aw, tag_h - 6.0],
+            view.player,
+            accent,
+        );
+    }
 
     HomeLayout {
         avatar,

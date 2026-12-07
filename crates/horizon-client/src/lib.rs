@@ -126,6 +126,7 @@ pub mod subtle_effects;
 pub mod text_display;
 pub mod tick_chunk_membership;
 pub mod ticket_levels;
+pub mod skin_preview;
 pub mod title;
 pub mod toasts;
 pub mod ui_text;

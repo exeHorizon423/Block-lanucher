@@ -1029,7 +1029,20 @@ impl DrawCtx<'_> {
         };
         let layout = world::home(ui, w, h, self.idle_phase,
             self.catalog.config.launcher_accent, &view);
-        // The menu has no player model: the wallpaper carries the picture.
+        // The game's own main menu shows this same player and skin.
+        {
+            let uuid = self.volt_accounts.active().map(|a| a.uuid_u128()).unwrap_or(0);
+            let skin = self.volt_accounts.active_skin_preview();
+            let cape = self.volt_accounts.active_cape_preview();
+            horizon_client::skins::set_menu_player(
+                view.player,
+                uuid,
+                skin.filter(|s| s.rgba.len() == 64 * 64 * 4)
+                    .map(|s| (s.rgba.as_slice(), s.slim, s.hash)),
+                cape.filter(|c| c.rgba.len() == 64 * 64 * 4)
+                    .map(|c| (c.rgba.as_slice(), c.hash)),
+            );
+        }
         if let Some(avatar) = layout.avatar {
             let default_uuid = self.volt_accounts.active().map(|a| a.uuid_u128()).unwrap_or(0);
             crate::skin_preview::draw_player_3d(

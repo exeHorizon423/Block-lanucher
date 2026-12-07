@@ -1,5 +1,5 @@
+use crate::{hud::Rect as AtlasRect, ui_theme::Ui};
 use glam::{Mat3, Vec3};
-use horizon_client::{hud::Rect as AtlasRect, ui_theme::Ui};
 
 #[derive(Clone)]
 pub struct SkinPreviewTexture {
@@ -51,7 +51,7 @@ pub fn draw_player_3d(
     {
         (r, s.slim)
     } else {
-        let sprite_name = horizon_client::tab_list::default_skin(default_uuid);
+        let sprite_name = crate::tab_list::default_skin(default_uuid);
         let fallback = ui
             .atlas_ref()
             .sprites
@@ -305,7 +305,7 @@ struct DrawCtx {
 
 #[allow(clippy::too_many_arguments)]
 fn emit_part(
-    batch: &mut horizon_client::hud::HudBatch,
+    batch: &mut crate::hud::HudBatch,
     ctx: &DrawCtx,
     atlas_rect: AtlasRect,
     pivot: Vec3,
@@ -415,9 +415,102 @@ fn emit_part(
         let pts = corners.map(|c| {
             let model_pos = pivot + local_rot * (box_offset + c) - Vec3::new(0.0, 16.0, 0.0);
             let v = ctx.root_rot * model_pos;
-            [ctx.cx + v.x * ctx.scale, ctx.cy - v.y * ctx.scale, v.z * ctx.scale]
+            [
+                ctx.cx + v.x * ctx.scale,
+                ctx.cy - v.y * ctx.scale,
+                v.z * ctx.scale,
+            ]
         });
 
         batch.quad_3d(pts, uv, color);
+    }
+}
+
+/// The 3D player on the game's own main menu, beside the buttons, with the
+/// name above: the same model and the same skin the launcher shows (`None`
+/// when the launcher has not set a player, as on a desktop run). `w` and `h`
+/// are the menu's GUI size, `t` the seconds since it opened.
+pub fn draw_menu_player(
+    atlas: &crate::hud::HudAtlas,
+    batch: &mut crate::hud::HudBatch,
+    w: f32,
+    h: f32,
+    t: f32,
+) {
+    use crate::hud::{HudBatch, rgba};
+    // Beside the 200-wide button column, clear of the splash text.
+    let bx = (w / 2.0 + 108.0).floor();
+    let bw = (w - 6.0 - bx).min(120.0);
+    let by = 100.0;
+    let bh = (h - 26.0 - by).min(bw * 2.1);
+    if bw < 40.0 || bh < 60.0 {
+        return;
+    }
+    let Some(()) = crate::skins::with_menu_player(|p| {
+        let tw = HudBatch::text_width(atlas, &p.name);
+        batch.text(
+            atlas,
+            &p.name,
+            (bx + (bw - tw) / 2.0).floor(),
+            by - 12.0,
+            rgba(255, 255, 255, 255),
+            true,
+        );
+        let mut ui = Ui::new(atlas, batch, (0.0, 0.0));
+        let k = ui.batch.scale / ui.density;
+        let skin = p
+            .skin
+            .as_ref()
+            .map(|(rgba, slim, hash)| SkinPreviewTexture {
+                hash: *hash,
+                rgba: rgba.clone(),
+                slim: *slim,
+            });
+        let cape = p.cape.as_ref().map(|(rgba, hash)| CapePreviewTexture {
+            hash: *hash,
+            rgba: rgba.clone(),
+        });
+        draw_player_3d(
+            &mut ui,
+            [bx * k, by * k, bw * k, bh * k],
+            -16.0 + (t * 0.55).sin() * 14.0,
+            0.0,
+            t,
+            0.0,
+            2,
+            3,
+            skin.as_ref(),
+            cape.as_ref(),
+            p.uuid,
+        );
+        ui.finish();
+    }) else {
+        return;
+    };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hud::{HudAtlas, HudBatch};
+
+    #[test]
+    fn the_game_menu_draws_the_launchers_player() {
+        let atlas = HudAtlas::build(std::path::Path::new("/nonexistent/volt-test")).unwrap();
+        let mut rgba = vec![0u8; 64 * 64 * 4];
+        for px in rgba.chunks_mut(4) {
+            px.copy_from_slice(&[200, 120, 60, 255]);
+        }
+        crate::skins::set_menu_player("Tester", 7, Some((&rgba, false, 1)), None);
+        let mut batch = HudBatch::new([1280, 720]);
+        let before = batch.vertices.len();
+        draw_menu_player(&atlas, &mut batch, 427.0, 240.0, 0.5);
+        // The name plus six faces for each of the twelve body boxes.
+        assert!(batch.vertices.len() - before >= 12 * 6 * 4);
+        assert!(!batch.patches.is_empty(), "the skin is uploaded");
+        // Too narrow a menu leaves it out.
+        let mut narrow = HudBatch::new([300, 400]);
+        draw_menu_player(&atlas, &mut narrow, 100.0, 133.0, 0.0);
+        assert!(narrow.vertices.is_empty());
     }
 }

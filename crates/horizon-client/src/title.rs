@@ -1965,6 +1965,13 @@ impl Title {
                         ];
                     }
                 }
+                crate::skin_preview::draw_menu_player(
+                    atlas,
+                    batch,
+                    w,
+                    h,
+                    self.started.elapsed().as_secs_f32(),
+                );
                 let version = format!("Minecraft Java Edition {}", horizon_core::VANILLA_VERSION);
                 batch.text(atlas, &version, 2.0, h - 10.0, u32::MAX, true);
                 // A nightly names its build in the top-left corner, the one spot no button reaches at any GUI
