@@ -97,7 +97,7 @@ fn render(path: &str, size: [u32; 2], play: PlayState) {
             Scene {
                 night: true,
                 gate: true,
-                accent: world::VIOLET,
+                accent: world::GOLD,
                 shade: 0,
             },
         );
@@ -110,9 +110,9 @@ fn render(path: &str, size: [u32; 2], play: PlayState) {
             play,
             error: None,
         };
-        let layout = world::home(&mut ui, w, h, 0.8, world::VIOLET, &view);
+        let layout = world::home(&mut ui, w, h, 0.8, world::GOLD, &view);
         // Stand-in for the Android 3D player model.
-        let [x, y, aw, ah] = layout.avatar;
+        let [x, y, aw, ah] = layout.avatar.unwrap_or([0.0; 4]);
         let u = (ah / 34.0).min(7.0);
         let (cx, base) = (x + aw / 2.0, y + ah);
         for (dx, dy, bw, bh, c) in [

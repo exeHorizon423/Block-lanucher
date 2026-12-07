@@ -3517,7 +3517,6 @@ impl OptionsUi {
                     ("options.accessibility", Some(Page::Accessibility)),
                     ("horizon.pages.mods", Some(Page::Mods)),
                     ("horizon.pages.open.horizon_settings", Some(Page::VoltGlass)),
-                    ("options.credits_and_attribution", Some(Page::Credits)),
                 ];
                 let rows = entries.len().div_ceil(2) as f32;
                 let gy = (61.0 + 30.0f32).min(h - 33.0 - rows * 24.0);
@@ -7792,10 +7791,7 @@ mod tests {
         // Vanilla's Options surfaces Mod Menu, Volt Settings (frosted-glass hub), and Credits.
         let main = pushes(&mut ui);
         assert!(main.contains(&Page::Graphics));
-        assert_eq!(
-            &main[main.len() - 3..],
-            [Page::Mods, Page::VoltGlass, Page::Credits]
-        );
+        assert_eq!(&main[main.len() - 2..], [Page::Mods, Page::VoltGlass]);
         ui.push(Page::Horizon);
         assert_eq!(
             pushes(&mut ui),

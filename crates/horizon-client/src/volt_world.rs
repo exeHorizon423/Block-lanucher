@@ -46,7 +46,7 @@ pub struct HomeView<'a> {
     pub error: Option<&'a str>,
 }
 
-pub const VIOLET: u32 = 0x8e5bff;
+pub const GOLD: u32 = 0xf2b632;
 const TEXT: u32 = 0xf2f4f3;
 const MUTED: u32 = 0xb6bdb9;
 const PANEL_EDGE: u32 = 0x070808;
@@ -410,6 +410,7 @@ fn glyph(ch: char) -> [u8; 7] {
         'O' => [0x0e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e],
         'P' => [0x1e, 0x11, 0x11, 0x1e, 0x10, 0x10, 0x10],
         'R' => [0x1e, 0x11, 0x11, 0x1e, 0x14, 0x12, 0x11],
+        'J' => [0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0c],
         'T' => [0x1f, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04],
         'V' => [0x11, 0x11, 0x11, 0x0a, 0x0a, 0x04, 0x04],
         'W' => [0x11, 0x11, 0x11, 0x15, 0x15, 0x1b, 0x11],
@@ -452,8 +453,8 @@ fn left(ui: &mut Ui, face: Face, size: f32, x: f32, y: f32, width: f32, color: u
 
 // ------------------------------------------------------------ pixel widgets
 
-/// The deep violet-black every VOLT surface is mixed from.
-const INK: u32 = 0x120d1f;
+/// The deep gold-black every VOLT surface is mixed from.
+const INK: u32 = 0x1a1409;
 
 /// `color` (`0xRRGGBB`) at `alpha`.
 fn tint(color: u32, alpha: u32) -> u32 {
@@ -1169,7 +1170,7 @@ pub fn launch_overlay(
     }
     rocket(ui, cx, (cy - 175.0).max(8.0), elapsed, 4.0, fade);
     // Titles in block lettering.
-    let title = "LAUNCHING MINECRAFT";
+    let title = "PLEASE WAIT";
     let p = ((w - 40.0) / (title.chars().count() as f32 * 6.0)).clamp(1.5, 4.0);
     let tx = (w - block_width(title, p)) / 2.0;
     let ty = cy - 7.0 * p - 6.0;
@@ -1190,7 +1191,7 @@ pub fn launch_overlay(
         p,
         tint(0xffffff, (255.0 * fade) as u32),
     );
-    let sub = "VOLT UI BYPASS EDITION";
+    let sub = "JAVA EDITION RUNNING";
     let sp = (p * 0.55).max(1.5);
     let sx = (w - block_width(sub, sp)) / 2.0;
     block_text(
@@ -1261,7 +1262,7 @@ mod tests {
         let mut batch = HudBatch::new(size);
         let mut ui = Ui::mobile(&atlas, &mut batch, (0.0, 0.0));
         let (w, h) = (ui.w, ui.h);
-        (home(&mut ui, w, h, 0.0, VIOLET, &view(play)), w, h)
+        (home(&mut ui, w, h, 0.0, GOLD, &view(play)), w, h)
     }
 
     /// Landscape phones, a tablet, a small screen and portrait.
@@ -1340,7 +1341,7 @@ mod tests {
             let mut ui = Ui::mobile(&atlas, &mut batch, (0.0, 0.0));
             let (w, h) = (ui.w, ui.h);
             for t in [0.0, 0.4, 1.0, 2.0] {
-                launch_overlay(&mut ui, w, h, t, launch_progress(t, true), true, VIOLET);
+                launch_overlay(&mut ui, w, h, t, launch_progress(t, true), true, GOLD);
             }
             assert!(!ui.batch_mut().vertices.is_empty());
         }
@@ -1353,7 +1354,7 @@ mod tests {
             let mut batch = HudBatch::new(size);
             let mut ui = Ui::mobile(&atlas, &mut batch, (0.0, 0.0));
             let (w, h) = (ui.w, ui.h);
-            let [pick, skip] = background_setup(&mut ui, w, h, VIOLET);
+            let [pick, skip] = background_setup(&mut ui, w, h, GOLD);
             for r in [pick, skip] {
                 assert!(r[0] >= 0.0 && r[1] >= 0.0 && r[0] + r[2] <= w && r[1] + r[3] <= h);
             }
@@ -1368,7 +1369,7 @@ mod tests {
             let mut batch = HudBatch::new(size);
             let mut ui = Ui::mobile(&atlas, &mut batch, (0.0, 0.0));
             let (w, h) = (ui.w, ui.h);
-            let ok = edition_notice(&mut ui, w, h, VIOLET);
+            let ok = edition_notice(&mut ui, w, h, GOLD);
             assert!(ok[0] >= 0.0 && ok[1] >= 0.0 && ok[0] + ok[2] <= w && ok[1] + ok[3] <= h);
         }
     }

@@ -52,7 +52,7 @@ impl RendererMode {
 }
 
 fn default_launcher_dark() -> bool { true }
-fn default_launcher_accent() -> u32 { 0x8e5bff }
+fn default_launcher_accent() -> u32 { 0xf2b632 }
 fn default_launcher_liquid() -> bool { true }
 
 fn default_pack_source() -> crate::shader_catalog::Origin {
@@ -175,10 +175,10 @@ impl Config {
         if value.get("launcher_liquid").is_none() { config.launcher_liquid = default_launcher_liquid(); }
         config.launcher_accent &= 0x00ff_ffff;
         // Installs still on an earlier stock accent (the old violets and the
-        // charcoal-theme green) move to VOLT violet.
+        // charcoal-theme green) move to VOLT gold.
         if matches!(
             config.launcher_accent,
-            0x4fae5a | 0x9b4dff | 0x6b4bff | 0x5b67f2 | 0x79e59c | 0x81cb93
+            0x8e5bff | 0x4fae5a | 0x9b4dff | 0x6b4bff | 0x5b67f2 | 0x79e59c | 0x81cb93
         ) {
             config.launcher_accent = default_launcher_accent();
         }

@@ -382,6 +382,18 @@ pub fn draw(
         batch.fill(atlas, left, top, 200.0, 2.0, opaque(0));
         let done = (progress * 200.0).round();
         batch.fill(atlas, left, top, done, 2.0, opaque(0x00FF00));
+        // The loaded share as a number, climbing as chunks arrive.
+        let percent = (progress.clamp(0.0, 1.0) * 100.0).floor() as i32;
+        let label = Text::literal(&format!("{percent}%"));
+        let lw = atlas.font.width_text(&label) as i32;
+        batch.text_styled(
+            atlas,
+            &label,
+            (x_center - lw / 2) as f32,
+            top + 8.0,
+            u32::MAX,
+            true,
+        );
     }
 }
 
@@ -407,7 +419,7 @@ pub fn draw_loading_overlay(
 }
 
 /// The line the rocket loading screen shows under the rocket.
-pub const LAUNCH_MESSAGE: &str = "Please wait, Minecraft Java Edition is running...";
+pub const LAUNCH_MESSAGE: &str = "Please wait, loading world assets...";
 
 /// The startup loading screen with a launching rocket: the rocket (pixel art
 /// from a few dozen filled rectangles, so no texture), its flickering

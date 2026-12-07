@@ -11,7 +11,7 @@ pub(crate) mod theme {
     #![allow(non_snake_case)]
     use horizon_client::ui_theme::color::{hex, lerp};
     use std::cell::Cell;
-    thread_local! { static ACCENT: Cell<u32> = const { Cell::new(horizon_client::volt_world::VIOLET) }; }
+    thread_local! { static ACCENT: Cell<u32> = const { Cell::new(horizon_client::volt_world::GOLD) }; }
     pub fn set(accent: u32) {
         ACCENT.with(|cell| cell.set(accent & 0xffffff));
     }
@@ -5899,7 +5899,7 @@ impl Launcher {
             Some(Action::CycleAccent) => {
                 // VOLT violet first; the rest are there for players who want
                 // another accent.
-                const COLORS: [u32; 8] = [0x8e5bff, 0x3d8bff, 0x2fbf71, 0x2aa198, 0xe0a030, 0xd0793a, 0xd05050, 0x8a929a];
+                const COLORS: [u32; 8] = [0xf2b632, 0x3d8bff, 0x2fbf71, 0x2aa198, 0xe0a030, 0xd0793a, 0xd05050, 0x8a929a];
                 let current = self.catalog.config.launcher_accent;
                 let index = COLORS.iter().position(|&c| c == current).map_or(0, |i| (i + 1) % COLORS.len());
                 self.catalog.config.launcher_accent = COLORS[index];
