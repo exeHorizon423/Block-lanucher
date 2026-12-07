@@ -153,8 +153,6 @@ pub(crate) enum Action {
     ExportPerformance,
     ExportDiagnostics,
     Account,
-    AboutWebsite,
-    AboutOwner,
     CheckUpdates,
     AccountProviderTab(crate::volt_accounts::AccountProvider),
     SelectVoltAccount(usize),
@@ -3380,28 +3378,6 @@ impl DrawCtx<'_> {
                 None,
                 false,
             ),
-            // --- About ---
-            (
-                "About · Website",
-                "Volt project site".to_owned(),
-                Action::AboutWebsite,
-                None,
-                false,
-            ),
-            (
-                "About · Source",
-                "Open on GitHub".to_owned(),
-                Action::Repository,
-                None,
-                false,
-            ),
-            (
-                "About · Original author",
-                "entitybrian".to_owned(),
-                Action::AboutOwner,
-                None,
-                false,
-            ),
             (
                 "Check for App Updates",
                 format!("v{}", crate::native_ime::app_version_name()),
@@ -6233,22 +6209,6 @@ impl Launcher {
                     "Volt Launcher GitHub opened in browser."
                 } else {
                     "No browser available to open GitHub."
-                }
-                .into();
-            }
-            Some(Action::AboutWebsite) => {
-                self.catalog.status = if crate::platform::open_website() {
-                    "Volt Launcher website opened in browser."
-                } else {
-                    "No browser available to open the website."
-                }
-                .into();
-            }
-            Some(Action::AboutOwner) => {
-                self.catalog.status = if crate::platform::open_owner_page() {
-                    "Owner page opened in browser."
-                } else {
-                    "No browser available to open the owner page."
                 }
                 .into();
             }

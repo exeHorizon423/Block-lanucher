@@ -905,7 +905,7 @@ pub struct Columns {
 }
 
 /// Where the settings window sits: how far the player has dragged it from
-/// its home beside the right edge, and where the finger took hold. Both
+/// its home in the middle of the screen, and where the finger took hold. Both
 /// settings screens share it, so they open where the last one was left.
 struct Window {
     dx: f32,
@@ -918,6 +918,15 @@ static WINDOW: std::sync::Mutex<Window> = std::sync::Mutex::new(Window {
     dy: 0.0,
     grab: None,
 });
+
+/// Put the window back in the middle of the screen.
+pub fn window_center() {
+    if let Ok(mut w) = WINDOW.lock() {
+        w.dx = 0.0;
+        w.dy = 0.0;
+        w.grab = None;
+    }
+}
 
 /// Take hold of the window by its title strip at `at`.
 pub fn window_grab(at: (f32, f32)) {
@@ -951,14 +960,14 @@ pub fn window_drop() -> bool {
 }
 
 impl Columns {
-    /// The settings window: well under the full screen, on its right-hand
-    /// side, and movable by its title strip (`window_grab`).
+    /// The settings window: well under the full screen, centred like
+    /// vanilla's, and movable by its title strip (`window_grab`).
     pub fn of(w: f32, h: f32) -> Self {
         let gap = 8.0;
-        let total = (w * 0.62).clamp(300.0, 420.0).min((w - 8.0).max(200.0));
+        let total = (w * 0.8).clamp(320.0, 480.0).min((w - 8.0).max(200.0));
         let ph = ((h - 16.0) * 0.88).max(150.0).min((h - 8.0).max(120.0));
         let (dx, dy) = WINDOW.lock().map(|w| (w.dx, w.dy)).unwrap_or((0.0, 0.0));
-        let ox = (w - total - 8.0 + dx)
+        let ox = ((w - total) / 2.0 + dx)
             .clamp(4.0, (w - total - 4.0).max(4.0))
             .floor();
         let oy = ((h - ph) / 2.0 + dy)
@@ -967,7 +976,7 @@ impl Columns {
         if let Ok(mut win) = WINDOW.lock() {
             // Keep the stored offset where the window really is, so a drag
             // past the screen's edge does not pile up out of sight.
-            win.dx = ox - (w - total - 8.0);
+            win.dx = ox - (w - total) / 2.0;
             win.dy = oy - (h - ph) / 2.0;
         }
         let side_x = ox;
@@ -1126,6 +1135,7 @@ impl GraphicsUi {
     }
 
     pub fn open(&mut self, page: Page) {
+        window_center();
         *self = Self {
             page,
             ..Self::default()
@@ -1989,5 +1999,22 @@ mod tests {
             assert!(Item::Horizon(H::Hdr).blocked(&s).is_some());
         }
         assert!(Item::Horizon(H::HdrPeak).blocked(&s).is_some());
+    }
+
+    #[test]
+    fn the_settings_window_is_centred_on_every_screen_shape() {
+        window_center();
+        for (w, h) in [
+            (427.0, 240.0),
+            (320.0, 180.0),
+            (640.0, 360.0),
+            (360.0, 800.0),
+        ] {
+            let c = Columns::of(w, h);
+            let right = c.plate[0] + c.plate[2];
+            let mid = (c.side_x + right) / 2.0;
+            assert!((mid - w / 2.0).abs() <= 2.0, "{w}x{h}: middle at {mid}");
+            assert!(c.side_x >= 0.0 && right <= w && c.dock[1] + c.dock[3] <= h);
+        }
     }
 }

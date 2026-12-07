@@ -410,6 +410,7 @@ fn glyph(ch: char) -> [u8; 7] {
         'O' => [0x0e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e],
         'P' => [0x1e, 0x11, 0x11, 0x1e, 0x10, 0x10, 0x10],
         'R' => [0x1e, 0x11, 0x11, 0x1e, 0x14, 0x12, 0x11],
+        'K' => [0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11],
         'J' => [0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0c],
         'T' => [0x1f, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04],
         'V' => [0x11, 0x11, 0x11, 0x0a, 0x0a, 0x04, 0x04],
@@ -650,16 +651,14 @@ pub fn hotbar(ui: &mut Ui, width: f32, y: f32, selected: Hot, accent: u32, out: 
 fn brand(ui: &mut Ui, x: f32, y: f32, accent: u32) {
     pixel_surface(ui, [x, y, 46.0, 46.0], accent, 0.85, 0.5);
     icon_bits(ui, BOLT, x + 23.0, y + 23.0, 26.0, rgb(0xffffff));
-    block_text(ui, "VOLT", x + 60.0, y + 5.0, 3.0, tint(INK, 255));
-    block_text(ui, "VOLT", x + 58.0, y + 3.0, 3.0, rgb(TEXT));
-    ui.text(
-        Face::Medium,
-        11.0,
-        x + 58.0,
-        y + 31.0,
-        lerp(rgb(accent), rgb(0xffffff), 0.6),
-        "UI BYPASS EDITION",
-    );
+    // The launcher's name on two lines in the block font, with the shadow
+    // the menu's other titles have.
+    for (i, word) in ["BLOCK", "LAUNCHER"].into_iter().enumerate() {
+        let size = if i == 0 { 2.6 } else { 1.9 };
+        let dy = if i == 0 { 2.0 } else { 26.0 };
+        block_text(ui, word, x + 60.0, y + dy + 2.0, size, tint(INK, 255));
+        block_text(ui, word, x + 58.0, y + dy, size, rgb(TEXT));
+    }
 }
 
 fn player_card(ui: &mut Ui, r: [f32; 4], view: &HomeView, accent: u32, out: &mut Vec<Target>) {

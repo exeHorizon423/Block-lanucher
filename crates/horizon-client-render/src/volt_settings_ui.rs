@@ -794,6 +794,7 @@ impl VoltSettingsUi {
     }
 
     pub fn open(&mut self, tab: VoltTab) {
+        crate::graphics_ui::window_center();
         *self = Self {
             tab,
             ..Self::default()
