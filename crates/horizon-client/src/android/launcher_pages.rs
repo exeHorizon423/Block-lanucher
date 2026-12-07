@@ -3309,7 +3309,7 @@ impl DrawCtx<'_> {
         } else {
             "Default"
         };
-        let right_items: [(&str, String, Action, Option<bool>, bool); 14] = [
+        let right_items: [(&str, String, Action, Option<bool>, bool); 11] = [
             (
                 "Profile",
                 format!("Profile {}", c.profile),
