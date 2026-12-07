@@ -102,14 +102,23 @@ fn draw_logo(atlas: &HudAtlas, batch: &mut HudBatch, w: f32) {
     // "VOLT EDITION", so the name is set as text in the same spot.
     let edition = "JAVA EDITION";
     let ew = HudBatch::text_width(atlas, edition);
+    // Set at the vanilla edition banner's size (it is 128 wide) rather than
+    // at the 8-pixel text size, so it reads clearly under the logo.
+    let start = batch.vertices.len();
     batch.text(
         atlas,
         edition,
-        (w / 2.0).floor() - (ew.ceil() / 2.0).floor(),
-        30.0 + 44.0 - 4.0,
+        -(ew / 2.0),
+        0.0,
         rgba(255, 255, 255, 255),
         true,
     );
+    let k = (118.0 / ew).clamp(1.0, 2.6);
+    let (cx, cy) = ((w / 2.0).floor(), 30.0 + 44.0 + 2.0);
+    for v in &mut batch.vertices[start..] {
+        let [x, y] = v.pos;
+        v.pos = [cx + x * k, cy + y * k];
+    }
 }
 
 /// Volt's own 15x15 icons for the title screen's new icon buttons, drawn as
@@ -922,6 +931,7 @@ impl Title {
     }
     /// The pointer moved with the button held (`mouseDragged`).
     pub fn drag(&mut self, cursor: (f32, f32), size: (f32, f32)) {
+        crate::skin_preview::menu_player_drag(cursor);
         if let Some(rules) = self.rules.get_mut() {
             return rules.drag(cursor.1, size.1.ceil());
         }
@@ -941,6 +951,7 @@ impl Title {
     }
     /// The button was released (`onRelease`).
     pub fn release(&mut self) {
+        crate::skin_preview::menu_player_release();
         if let Some(rules) = self.rules.get_mut() {
             rules.release();
         }
@@ -1514,7 +1525,7 @@ impl Title {
                         cx - 100.0,
                         y + 120.0,
                         200.0,
-                        &lang::get_or("volt.settings.button", "Volt Settings"),
+                        &lang::get_or("volt.settings.button", "FPS Setting"),
                         true,
                         8,
                     ),
@@ -2732,6 +2743,10 @@ impl Title {
             return (Action::None, false);
         }
         let (w, h) = (size.0.ceil(), size.1.ceil());
+        // A press on the 3D player takes hold of it to turn it.
+        if matches!(self.mode, Mode::Main) && crate::skin_preview::menu_player_press((x, y)) {
+            return (Action::None, false);
+        }
         // MenuTabBar: a new tab clears the focus and clicks.
         if let Mode::Create { focus, options, .. } = &mut self.mode
             && let Some(tab) = create_world::tab_at(w, (x, y))

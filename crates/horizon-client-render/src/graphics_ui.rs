@@ -904,17 +904,78 @@ pub struct Columns {
     pub bottom: f32,
 }
 
+/// Where the settings window sits: how far the player has dragged it from
+/// its home beside the right edge, and where the finger took hold. Both
+/// settings screens share it, so they open where the last one was left.
+struct Window {
+    dx: f32,
+    dy: f32,
+    grab: Option<(f32, f32)>,
+}
+
+static WINDOW: std::sync::Mutex<Window> = std::sync::Mutex::new(Window {
+    dx: 0.0,
+    dy: 0.0,
+    grab: None,
+});
+
+/// Take hold of the window by its title strip at `at`.
+pub fn window_grab(at: (f32, f32)) {
+    if let Ok(mut w) = WINDOW.lock() {
+        w.grab = Some(at);
+    }
+}
+
+/// Is the window being dragged right now?
+pub fn window_held() -> bool {
+    WINDOW.lock().is_ok_and(|w| w.grab.is_some())
+}
+
+/// Follow the finger to `at` while the window is held.
+pub fn window_drag(at: (f32, f32)) {
+    if let Ok(mut w) = WINDOW.lock()
+        && let Some((gx, gy)) = w.grab
+    {
+        w.dx += at.0 - gx;
+        w.dy += at.1 - gy;
+        w.grab = Some(at);
+    }
+}
+
+/// Let go of the window.
+pub fn window_drop() -> bool {
+    WINDOW
+        .lock()
+        .ok()
+        .is_some_and(|mut w| w.grab.take().is_some())
+}
+
 impl Columns {
+    /// The settings window: well under the full screen, on its right-hand
+    /// side, and movable by its title strip (`window_grab`).
     pub fn of(w: f32, h: f32) -> Self {
         let gap = 8.0;
-        let max_total = 560.0;
-        let margin = ((w - max_total) * 0.5).max(8.0).floor();
-        let side_x = margin;
+        let total = (w * 0.62).clamp(300.0, 420.0).min((w - 8.0).max(200.0));
+        let ph = ((h - 16.0) * 0.88).max(150.0).min((h - 8.0).max(120.0));
+        let (dx, dy) = WINDOW.lock().map(|w| (w.dx, w.dy)).unwrap_or((0.0, 0.0));
+        let ox = (w - total - 8.0 + dx)
+            .clamp(4.0, (w - total - 4.0).max(4.0))
+            .floor();
+        let oy = ((h - ph) / 2.0 + dy)
+            .clamp(4.0, (h - ph - 4.0).max(4.0))
+            .floor();
+        if let Ok(mut win) = WINDOW.lock() {
+            // Keep the stored offset where the window really is, so a drag
+            // past the screen's edge does not pile up out of sight.
+            win.dx = ox - (w - total - 8.0);
+            win.dy = oy - (h - ph) / 2.0;
+        }
+        let side_x = ox;
         let px = side_x + style::CONTROL_W + gap;
-        let pw = (w - margin - px).max(160.0);
-        let side_y = if h >= style::TITLED { 20.0 } else { 8.0 };
-        let dock_h = if h < 210.0 { 36.0 } else { style::DOCK_H };
-        let dock = [px, h - 8.0 - dock_h, pw, dock_h];
+        let pw = (ox + total - px).max(160.0);
+        let side_y = oy;
+        let dock_h = if ph < 190.0 { 36.0 } else { style::DOCK_H };
+        let dock = [px, oy + ph - dock_h, pw, dock_h];
         let plate = [px, side_y, pw, (dock[1] - 4.0 - side_y).max(60.0)];
         let list_x = px + 8.0;
         Self {
@@ -927,6 +988,16 @@ impl Columns {
             top: side_y + 28.0,
             bottom: plate[1] + plate[3] - 6.0,
         }
+    }
+
+    /// The strip along the window's top that moves it when dragged.
+    pub fn handle(&self) -> [f32; 4] {
+        [
+            self.side_x,
+            self.side_y,
+            self.plate[0] + self.plate[2] - self.side_x,
+            24.0,
+        ]
     }
 
     pub fn search(&self) -> [f32; 4] {
@@ -1704,6 +1775,10 @@ impl GraphicsUi {
         self.keep(s);
         let (cols, lines, content) = self.layout(s, w, h);
         if drag {
+            if window_held() {
+                window_drag((x, y));
+                return Vec::new();
+            }
             if self.scroll.held() {
                 self.scroll.drag(y, cols.top, cols.bottom, content);
                 self.scroll_visual = self.scroll.amount;
@@ -1719,6 +1794,11 @@ impl GraphicsUi {
         }
 
         let at = |[rx, ry, rw, rh]: [f32; 4]| ui::hovered((x, y), rx, ry, rw, rh);
+
+        if at(cols.handle()) && !at(cols.search()) {
+            window_grab((x, y));
+            return Vec::new();
+        }
 
         if cols.scrolls()
             && self
@@ -1804,6 +1884,7 @@ impl GraphicsUi {
     }
 
     pub fn release(&mut self) -> bool {
+        window_drop();
         self.scroll.release();
         self.dragging.take().is_some()
     }

@@ -1,5 +1,5 @@
 use crate::{hud::Rect as AtlasRect, ui_theme::Ui};
-use glam::{Mat3, Vec3};
+use glam::{Mat3, Quat, Vec3};
 
 #[derive(Clone)]
 pub struct SkinPreviewTexture {
@@ -22,6 +22,11 @@ pub fn fnv1a(bytes: &[u8]) -> u64 {
     }
     h
 }
+
+/// Pass as the default uuid to show Steve (classic arms) or Alex (slim arms)
+/// for an account that has no skin of its own.
+pub const DEFAULT_STEVE: u128 = u128::MAX;
+pub const DEFAULT_ALEX: u128 = u128::MAX - 1;
 
 /// Renders an interactive, depth-tested 3D Minecraft player model (with Classic 4px
 /// or Slim 3px arms, outer 2nd skin layer, directional lighting, and 3D cape)
@@ -51,7 +56,11 @@ pub fn draw_player_3d(
     {
         (r, s.slim)
     } else {
-        let sprite_name = crate::tab_list::default_skin(default_uuid);
+        let sprite_name = match default_uuid {
+            DEFAULT_STEVE => "entity/player/wide/steve",
+            DEFAULT_ALEX => "entity/player/slim/alex",
+            other => crate::tab_list::default_skin(other),
+        };
         let fallback = ui
             .atlas_ref()
             .sprites
@@ -74,9 +83,12 @@ pub fn draw_player_3d(
 
     // Character stands 32 model units tall (y = 0 at feet, y = 32 at top of head; center y = 16).
     let unit = (bh / 33.5).min(bw / 18.5);
+    // Animations fade out while the model is being spun by hand.
+    let gate = (1.0 - spin_vel.abs() / 40.0).clamp(0.0, 1.0);
+    let pose = Pose::at(idle_phase, gate);
     let cx = ui.to_batch(bx + bw * 0.5);
-    let cy = ui.to_batch(by + bh * 0.52);
     let scale = ui.to_batch(unit);
+    let cy = ui.to_batch(by + bh * 0.52) - scale * pose.lift;
 
     let clip = [
         ui.to_batch(bx),
@@ -88,13 +100,9 @@ pub fn draw_player_3d(
     // Model space: -X = character right (viewer left at yaw=0), +X = character left,
     // +Y = up, +Z = character front (toward viewer at yaw=0), -Z = character back.
     let root_rot = Mat3::from_rotation_x(pitch_deg.clamp(-32.0, 32.0).to_radians())
-        * Mat3::from_rotation_y(yaw_deg.to_radians());
+        * Mat3::from_rotation_y(yaw_deg.to_radians() + pose.body_yaw);
 
     let breathe = (idle_phase * 1.7).sin();
-    let arm_z_flair = 0.055 + breathe * 0.02;
-    let arm_x_sway = (idle_phase * 1.15).cos() * 0.045;
-    let head_yaw = (idle_phase * 0.75).sin() * 0.06;
-    let head_pitch = breathe * 0.025;
 
     let batch = ui.batch_mut();
     let start = batch.vertices.len();
@@ -107,7 +115,7 @@ pub fn draw_player_3d(
     };
 
     // Head + Hat (pivot at neck y = 24)
-    let head_rot = Mat3::from_rotation_y(head_yaw) * Mat3::from_rotation_x(head_pitch);
+    let head_rot = Mat3::from_rotation_y(pose.head_yaw) * Mat3::from_rotation_x(pose.head_pitch);
     emit_part(
         batch,
         &ctx,
@@ -164,7 +172,7 @@ pub fn draw_player_3d(
     let arm_pivot_x = 4.0 + arm_w * 0.5;
 
     // Right arm (-X) + Right sleeve
-    let r_arm_rot = Mat3::from_rotation_z(-arm_z_flair) * Mat3::from_rotation_x(arm_x_sway);
+    let r_arm_rot = pose.r_arm;
     emit_part(
         batch,
         &ctx,
@@ -191,7 +199,7 @@ pub fn draw_player_3d(
     );
 
     // Left arm (+X) + Left sleeve
-    let l_arm_rot = Mat3::from_rotation_z(arm_z_flair) * Mat3::from_rotation_x(-arm_x_sway);
+    let l_arm_rot = pose.l_arm;
     emit_part(
         batch,
         &ctx,
@@ -223,7 +231,7 @@ pub fn draw_player_3d(
         &ctx,
         skin_uv,
         Vec3::new(-2.0, 12.0, 0.0),
-        Mat3::IDENTITY,
+        pose.r_leg,
         Vec3::new(0.0, -6.0, 0.0),
         [4.0, 12.0, 4.0],
         0.0,
@@ -235,7 +243,7 @@ pub fn draw_player_3d(
         &ctx,
         skin_uv,
         Vec3::new(-2.0, 12.0, 0.0),
-        Mat3::IDENTITY,
+        pose.r_leg,
         Vec3::new(0.0, -6.0, 0.0),
         [4.0, 12.0, 4.0],
         0.25,
@@ -249,7 +257,7 @@ pub fn draw_player_3d(
         &ctx,
         skin_uv,
         Vec3::new(2.0, 12.0, 0.0),
-        Mat3::IDENTITY,
+        pose.l_leg,
         Vec3::new(0.0, -6.0, 0.0),
         [4.0, 12.0, 4.0],
         0.0,
@@ -261,7 +269,7 @@ pub fn draw_player_3d(
         &ctx,
         skin_uv,
         Vec3::new(2.0, 12.0, 0.0),
-        Mat3::IDENTITY,
+        pose.l_leg,
         Vec3::new(0.0, -6.0, 0.0),
         [4.0, 12.0, 4.0],
         0.25,
@@ -426,10 +434,239 @@ fn emit_part(
     }
 }
 
+/// The joints of the model for one moment: how the head, arms and legs are
+/// turned, how far the body is lifted and twisted.
+pub struct Pose {
+    pub head_yaw: f32,
+    pub head_pitch: f32,
+    pub r_arm: Mat3,
+    pub l_arm: Mat3,
+    pub r_leg: Mat3,
+    pub l_leg: Mat3,
+    /// Model units the whole body is raised (a hop).
+    pub lift: f32,
+    /// Extra turn of the body about its own axis, in radians.
+    pub body_yaw: f32,
+}
+
+/// The idle animations the player strikes now and then.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Move {
+    Wave,
+    Walk,
+    LookAround,
+    Sway,
+    Dance,
+}
+
+const MOVES: [Move; 5] = [
+    Move::Wave,
+    Move::Walk,
+    Move::LookAround,
+    Move::Sway,
+    Move::Dance,
+];
+const SLOT_SECS: f32 = 7.0;
+
+fn mix(mut n: u32) -> u32 {
+    n = n.wrapping_mul(0x9e37_79b1) ^ 0x85eb_ca6b;
+    n ^= n >> 15;
+    n = n.wrapping_mul(0x2c1b_3c6d);
+    n ^ (n >> 12)
+}
+
+/// Which move plays in slot `n`, if any: most slots have one, none repeats
+/// the move of the slot before, and each starts and lasts a different time.
+/// Returns the move, when it starts and how long it lasts (seconds into the
+/// slot).
+fn slot_move(n: u32) -> Option<(Move, f32, f32)> {
+    let h = mix(n);
+    if h % 100 >= 72 {
+        return None;
+    }
+    let mut kind = ((h >> 8) % 5) as usize;
+    // Never the move the slot before actually plays.
+    if n > 0
+        && let Some((prev, _, _)) = slot_move(n - 1)
+        && prev == MOVES[kind]
+    {
+        kind = (kind + 1 + ((h >> 16) % 4) as usize) % 5;
+    }
+    let start = 0.4 + (h >> 20) as f32 % 1500.0 / 1000.0;
+    let len = 2.6 + (h >> 4) as f32 % 1600.0 / 1000.0;
+    Some((MOVES[kind], start, len))
+}
+
+fn smooth(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+impl Pose {
+    /// Standing, breathing a little.
+    pub fn idle(t: f32) -> Self {
+        let breathe = (t * 1.7).sin();
+        let flair = 0.055 + breathe * 0.02;
+        let sway = (t * 1.15).cos() * 0.045;
+        Self {
+            head_yaw: (t * 0.75).sin() * 0.06,
+            head_pitch: breathe * 0.025,
+            r_arm: Mat3::from_rotation_z(-flair) * Mat3::from_rotation_x(sway),
+            l_arm: Mat3::from_rotation_z(flair) * Mat3::from_rotation_x(-sway),
+            r_leg: Mat3::IDENTITY,
+            l_leg: Mat3::IDENTITY,
+            lift: 0.0,
+            body_yaw: 0.0,
+        }
+    }
+
+    /// The move playing at time `t` seconds, and how far into it (0..1).
+    pub fn current_move(t: f32) -> Option<(Move, f32)> {
+        let n = (t / SLOT_SECS).floor().max(0.0) as u32;
+        let (kind, start, len) = slot_move(n)?;
+        let local = t - n as f32 * SLOT_SECS - start;
+        (0.0..len).contains(&local).then(|| (kind, local / len))
+    }
+
+    /// The pose at time `t`, with any move scaled by `gate` (0 stands still:
+    /// a finger is on the model).
+    pub fn at(t: f32, gate: f32) -> Self {
+        let mut pose = Self::idle(t);
+        let Some((kind, p)) = Self::current_move(t) else {
+            return pose;
+        };
+        let e = smooth(0.0, 0.16, p) * (1.0 - smooth(0.84, 1.0, p)) * gate.clamp(0.0, 1.0);
+        if e <= 0.0 {
+            return pose;
+        }
+        let tau = std::f32::consts::TAU;
+        let rx = Mat3::from_rotation_x;
+        let rz = Mat3::from_rotation_z;
+        // Each move says where the joints end up at full strength; the pose
+        // is blended from standing towards that by `e`, so every move starts
+        // and ends exactly standing.
+        let idle = Self::idle(t);
+        let mut to = Self::idle(t);
+        match kind {
+            Move::Wave => {
+                to.r_arm = rz(-(2.55 + (t * 9.0).sin() * 0.28));
+                to.head_yaw = 0.25;
+            }
+            Move::Walk => {
+                let swing = (t * 5.5).sin() * 0.7;
+                to.r_arm = rx(swing);
+                to.l_arm = rx(-swing);
+                to.r_leg = rx(-swing);
+                to.l_leg = rx(swing);
+                to.lift = (t * 11.0).sin().abs() * 0.5;
+            }
+            Move::LookAround => {
+                to.head_yaw = (p * tau).sin() * 0.95;
+                to.head_pitch = (p * tau * 2.0).sin() * 0.12;
+            }
+            Move::Sway => {
+                to.body_yaw = (t * 2.2).sin() * 0.3;
+                to.r_arm = rz(-0.18);
+                to.l_arm = rz(0.18);
+                to.head_yaw = -(t * 2.2).sin() * 0.2;
+            }
+            Move::Dance => {
+                let beat = t * 6.0;
+                to.lift = beat.sin().abs() * 1.6;
+                to.r_arm = rz(-(1.35 + 0.8 * beat.sin()));
+                to.l_arm = rz(1.35 + 0.8 * (beat + std::f32::consts::PI).sin());
+                to.r_leg = rx(beat.sin() * 0.5);
+                to.l_leg = rx(-beat.sin() * 0.5);
+                to.body_yaw = (beat * 0.5).sin() * 0.38;
+                to.head_pitch = beat.sin() * 0.08;
+            }
+        }
+        let lerp = |a: f32, b: f32| a + (b - a) * e;
+        let blend =
+            |a: Mat3, b: Mat3| Mat3::from_quat(Quat::from_mat3(&a).slerp(Quat::from_mat3(&b), e));
+        pose.head_yaw = lerp(idle.head_yaw, to.head_yaw);
+        pose.head_pitch = lerp(idle.head_pitch, to.head_pitch);
+        pose.r_arm = blend(idle.r_arm, to.r_arm);
+        pose.l_arm = blend(idle.l_arm, to.l_arm);
+        pose.r_leg = blend(idle.r_leg, to.r_leg);
+        pose.l_leg = blend(idle.l_leg, to.l_leg);
+        pose.lift = lerp(idle.lift, to.lift);
+        pose.body_yaw = lerp(idle.body_yaw, to.body_yaw);
+        pose
+    }
+}
+
+/// How the player on the game's main menu has been turned by hand.
+struct MenuSpin {
+    /// Degrees turned from the resting view, any number of full turns.
+    yaw: f32,
+    pitch: f32,
+    /// Degrees per second the last drag left it turning at.
+    vel: f32,
+    /// Where the finger last was, while it holds the model.
+    held: Option<(f32, f32)>,
+    released: Option<std::time::Instant>,
+    last_draw: Option<std::time::Instant>,
+    /// Where the model was last drawn, in the menu's GUI units.
+    bounds: [f32; 4],
+}
+
+static MENU_SPIN: std::sync::Mutex<MenuSpin> = std::sync::Mutex::new(MenuSpin {
+    yaw: 0.0,
+    pitch: 0.0,
+    vel: 0.0,
+    held: None,
+    released: None,
+    last_draw: None,
+    bounds: [0.0; 4],
+});
+
+/// A press at `at` (menu GUI units): takes hold of the model if it is there.
+pub fn menu_player_press(at: (f32, f32)) -> bool {
+    let Ok(mut m) = MENU_SPIN.lock() else {
+        return false;
+    };
+    let [x, y, w, h] = m.bounds;
+    if w <= 0.0 || at.0 < x || at.0 > x + w || at.1 < y || at.1 > y + h {
+        return false;
+    }
+    m.held = Some(at);
+    m.vel = 0.0;
+    true
+}
+
+/// The finger moved to `at` while holding the model: turn it 360 degrees
+/// about, and tilt the view a little.
+pub fn menu_player_drag(at: (f32, f32)) {
+    let Ok(mut m) = MENU_SPIN.lock() else {
+        return;
+    };
+    let Some((px, py)) = m.held else {
+        return;
+    };
+    let turn = (at.0 - px) * 1.5;
+    m.yaw += turn;
+    m.pitch = (m.pitch - (at.1 - py) * 0.4).clamp(-28.0, 28.0);
+    // Per-frame turn as a speed, so letting go keeps it spinning briefly.
+    m.vel = m.vel * 0.5 + turn * 30.0;
+    m.held = Some(at);
+}
+
+/// The finger let go.
+pub fn menu_player_release() {
+    if let Ok(mut m) = MENU_SPIN.lock()
+        && m.held.take().is_some()
+    {
+        m.released = Some(std::time::Instant::now());
+    }
+}
+
 /// The 3D player on the game's own main menu, beside the buttons, with the
 /// name above: the same model and the same skin the launcher shows (`None`
 /// when the launcher has not set a player, as on a desktop run). `w` and `h`
-/// are the menu's GUI size, `t` the seconds since it opened.
+/// are the menu's GUI size, `t` the seconds since it opened. A finger on it
+/// turns it (see `menu_player_press`); when let go it coasts to a stop, then
+/// eases back to face front, and the idle animations carry on.
 pub fn draw_menu_player(
     atlas: &crate::hud::HudAtlas,
     batch: &mut crate::hud::HudBatch,
@@ -444,8 +681,54 @@ pub fn draw_menu_player(
     let by = 100.0;
     let bh = (h - 26.0 - by).min(bw * 2.1);
     if bw < 40.0 || bh < 60.0 {
+        if let Ok(mut m) = MENU_SPIN.lock() {
+            m.bounds = [0.0; 4];
+        }
         return;
     }
+    // Step the hand-turn state by the real time since the last frame.
+    let (yaw, pitch, speed) = {
+        let Ok(mut m) = MENU_SPIN.lock() else {
+            return;
+        };
+        let now = std::time::Instant::now();
+        let dt = m
+            .last_draw
+            .map_or(0.016, |l| now.duration_since(l).as_secs_f32())
+            .clamp(0.0, 0.1);
+        m.last_draw = Some(now);
+        m.bounds = [bx, by, bw, bh];
+        let held = m.held.is_some();
+        if !held {
+            let vel = m.vel;
+            m.yaw += vel * dt;
+            m.vel *= (-4.0 * dt).exp();
+            if m.vel.abs() < 2.0 {
+                m.vel = 0.0;
+            }
+            m.pitch += (0.0 - m.pitch) * (1.0 - (-3.0 * dt).exp());
+            // A while after the last touch, ease back to the nearest front view.
+            let rested = m
+                .released
+                .is_none_or(|r| now.duration_since(r).as_secs_f32() > 2.5);
+            if rested && m.vel == 0.0 {
+                let target = (m.yaw / 360.0).round() * 360.0;
+                m.yaw += (target - m.yaw) * (1.0 - (-2.2 * dt).exp());
+            }
+        }
+        let touched = held
+            || m.vel != 0.0
+            || m.released
+                .is_some_and(|r| now.duration_since(r).as_secs_f32() < 1.2);
+        // A turning model stands still otherwise: a nonzero speed is what
+        // stops the idle animations, a touch interrupts them.
+        let speed = if touched {
+            m.vel.abs().max(45.0) * m.vel.signum().max(1.0) * if m.vel < 0.0 { -1.0 } else { 1.0 }
+        } else {
+            0.0
+        };
+        (-14.0 + (t * 0.5).sin() * 4.0 + m.yaw, m.pitch, speed)
+    };
     let Some(()) = crate::skins::with_menu_player(|p| {
         let tw = HudBatch::text_width(atlas, &p.name);
         batch.text(
@@ -473,10 +756,10 @@ pub fn draw_menu_player(
         draw_player_3d(
             &mut ui,
             [bx * k, by * k, bw * k, bh * k],
-            -16.0 + (t * 0.55).sin() * 14.0,
-            0.0,
+            yaw,
+            pitch,
             t,
-            0.0,
+            speed,
             2,
             3,
             skin.as_ref(),
@@ -512,5 +795,81 @@ mod tests {
         let mut narrow = HudBatch::new([300, 400]);
         draw_menu_player(&atlas, &mut narrow, 100.0, 133.0, 0.0);
         assert!(narrow.vertices.is_empty());
+    }
+
+    #[test]
+    fn animations_vary_and_never_repeat_back_to_back() {
+        // Over ten minutes: several kinds appear, gaps are uneven, and two
+        // neighbouring slots never play the same move.
+        let mut kinds = std::collections::HashSet::new();
+        let mut last = None;
+        let mut idle_slots = 0;
+        for n in 0..90u32 {
+            match slot_move(n) {
+                Some((kind, start, len)) => {
+                    assert!(start + len < SLOT_SECS, "fits its slot");
+                    assert_ne!(last, Some(kind), "slot {n} repeats {kind:?}");
+                    kinds.insert(kind);
+                    last = Some(kind);
+                }
+                None => {
+                    idle_slots += 1;
+                    last = None;
+                }
+            }
+        }
+        assert_eq!(kinds.len(), 5, "every move is used");
+        assert!(idle_slots > 5, "there are quiet stretches too");
+    }
+
+    #[test]
+    fn a_move_starts_and_ends_standing() {
+        // Find a slot with a move, check its first and last instants match idle.
+        let n = (0..50u32).find(|&n| slot_move(n).is_some()).unwrap();
+        let (_, start, len) = slot_move(n).unwrap();
+        let t0 = n as f32 * SLOT_SECS + start;
+        let idle = Pose::idle(t0);
+        let begin = Pose::at(t0, 1.0);
+        assert!((begin.lift - idle.lift).abs() < 1e-3);
+        assert!(begin.r_arm.abs_diff_eq(idle.r_arm, 1e-3));
+        let end = Pose::at(t0 + len - 1e-3, 1.0);
+        let idle_end = Pose::idle(t0 + len - 1e-3);
+        assert!(end.r_arm.abs_diff_eq(idle_end.r_arm, 1e-2));
+        assert!(end.l_leg.abs_diff_eq(Mat3::IDENTITY, 1e-2));
+        // A hand on the model holds it still.
+        let mid = Pose::at(t0 + len / 2.0, 0.0);
+        assert!(
+            mid.r_arm
+                .abs_diff_eq(Pose::idle(t0 + len / 2.0).r_arm, 1e-5)
+        );
+    }
+
+    #[test]
+    fn dragging_turns_the_menu_player_and_it_settles_facing_front() {
+        let atlas = HudAtlas::build(std::path::Path::new("/nonexistent/volt-test")).unwrap();
+        crate::skins::set_menu_player("Tester", DEFAULT_ALEX, None, None);
+        let mut batch = HudBatch::new([1280, 720]);
+        draw_menu_player(&atlas, &mut batch, 427.0, 240.0, 0.0);
+        let [x, y, w, h] = MENU_SPIN.lock().unwrap().bounds;
+        assert!(w > 0.0);
+        assert!(!menu_player_press((x - 5.0, y)), "outside misses");
+        assert!(menu_player_press((x + w / 2.0, y + h / 2.0)));
+        menu_player_drag((x + w / 2.0 + 120.0, y + h / 2.0));
+        assert!(MENU_SPIN.lock().unwrap().yaw > 100.0);
+        menu_player_release();
+        MENU_SPIN.lock().unwrap().vel = 0.0;
+        MENU_SPIN.lock().unwrap().released = None;
+        for _ in 0..80 {
+            // Each frame arrives a tenth of a second after the last.
+            MENU_SPIN.lock().unwrap().last_draw =
+                Some(std::time::Instant::now() - std::time::Duration::from_millis(100));
+            let mut b = HudBatch::new([1280, 720]);
+            draw_menu_player(&atlas, &mut b, 427.0, 240.0, 1.0);
+        }
+        let yaw = MENU_SPIN.lock().unwrap().yaw;
+        assert!(
+            yaw.abs() < 5.0 || (yaw - 360.0).abs() < 5.0,
+            "settled at {yaw}"
+        );
     }
 }

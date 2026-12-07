@@ -1015,7 +1015,7 @@ impl VoltSettingsUi {
         );
         batch.text_styled(
             atlas,
-            &Text::literal("Volt Settings"),
+            &Text::literal("FPS Setting"),
             sx,
             sy + 10.0,
             style::MUTED,
@@ -1443,6 +1443,10 @@ impl VoltSettingsUi {
         self.keep(s);
         let (cols, lines, content) = self.layout(s, w, h);
         if drag {
+            if crate::graphics_ui::window_held() {
+                crate::graphics_ui::window_drag((x, y));
+                return Vec::new();
+            }
             if self.scroll.held() {
                 self.scroll.drag(y, cols.top, cols.bottom, content);
                 self.scroll_visual = self.scroll.amount;
@@ -1458,6 +1462,11 @@ impl VoltSettingsUi {
         }
 
         let at = |[rx, ry, rw, rh]: [f32; 4]| ui::hovered((x, y), rx, ry, rw, rh);
+
+        if at(cols.handle()) && !at(cols.search()) {
+            crate::graphics_ui::window_grab((x, y));
+            return Vec::new();
+        }
 
         if cols.scrolls()
             && self
@@ -1581,6 +1590,7 @@ impl VoltSettingsUi {
     }
 
     pub fn release(&mut self) -> bool {
+        crate::graphics_ui::window_drop();
         self.scroll.release();
         self.dragging.take().is_some()
     }

@@ -1031,7 +1031,7 @@ impl DrawCtx<'_> {
             self.catalog.config.launcher_accent, &view);
         // The game's own main menu shows this same player and skin.
         {
-            let uuid = self.volt_accounts.active().map(|a| a.uuid_u128()).unwrap_or(0);
+            let uuid = self.volt_accounts.active().map(|a| a.preview_uuid()).unwrap_or(crate::skin_preview::DEFAULT_STEVE);
             let skin = self.volt_accounts.active_skin_preview();
             let cape = self.volt_accounts.active_cape_preview();
             horizon_client::skins::set_menu_player(
@@ -1044,7 +1044,7 @@ impl DrawCtx<'_> {
             );
         }
         if let Some(avatar) = layout.avatar {
-            let default_uuid = self.volt_accounts.active().map(|a| a.uuid_u128()).unwrap_or(0);
+            let default_uuid = self.volt_accounts.active().map(|a| a.preview_uuid()).unwrap_or(crate::skin_preview::DEFAULT_STEVE);
             crate::skin_preview::draw_player_3d(
                 ui,
                 avatar,
@@ -4616,10 +4616,10 @@ impl DrawCtx<'_> {
                     a.signed_skin_url.is_some() || a.skin_label.starts_with("Mojang:"),
                     a.skin_label.as_str(),
                     a.cape_label.as_str(),
-                    a.uuid_u128(),
+                    a.preview_uuid(),
                 ),
                 None => (
-                    "Player", "OFFLINE", false, true, false, "Default", "None", 0u128,
+                    "Player", "OFFLINE", false, true, false, "Default", "None", crate::skin_preview::DEFAULT_STEVE,
                 ),
             };
 
@@ -4791,10 +4791,13 @@ impl DrawCtx<'_> {
         *self.preview_rect = Some(model_bounds);
 
         // Classic vs Slim arm toggle + equipped summary at bottom of 3D preview card
-        let arm_label = if acc_slim {
-            "Model: Slim (3px)"
-        } else {
-            "Model: Classic (4px)"
+        // Without a skin of its own the model choice is the default look:
+        // Steve (classic arms) or Alex (slim arms).
+        let arm_label = match (acc_slim, skin_lbl == "Default") {
+            (true, true) => "Default skin: Alex (Slim)",
+            (false, true) => "Default skin: Steve (Classic)",
+            (true, false) => "Model: Slim (3px)",
+            (false, false) => "Model: Classic (4px)",
         };
         styled_button(
             ui,
