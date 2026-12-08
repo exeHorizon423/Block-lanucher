@@ -193,6 +193,9 @@ pub struct TouchControls {
     /// controller's stick-click is configured as hold-to-sneak.
     last_sneak_button: Option<Instant>,
     sprint_latched: bool,
+    /// Auto Sprint + Lock: the joystick was released pushed fully forward, so the character
+    /// keeps sprinting forward until the lock is tapped.
+    move_locked: bool,
 }
 impl TouchControls {
     /// Imported Java launcher layouts (Pojav / Zalith / FoldCraft) bind dedicated primary/secondary
@@ -280,6 +283,7 @@ impl TouchControls {
         self.fingers
             .retain(|_, (role, _)| matches!(role, Role::Ignore));
         self.sprint_latched = false;
+        self.move_locked = false;
         self.pending = PadState::default();
         self.aim = None;
         self.tap_aim = None;
@@ -497,6 +501,16 @@ impl TouchControls {
                     }
                 } else {
                     sprite(b, a, "ui/joystick_frame", [x, y, size, size], color);
+                    if self.move_locked() {
+                        // The lock: a gold disc in the middle of the frame. Tap it to stop.
+                        sprite(
+                            b,
+                            a,
+                            "ui/joystick_knob",
+                            [x + size * 0.38, y + size * 0.38, size * 0.24, size * 0.24],
+                            rgba(255, 200, 70, (opacity * 255.0).round() as u8),
+                        );
+                    }
                     sprite(
                         b,
                         a,
@@ -738,6 +752,14 @@ impl TouchControls {
         }
         if ended {
             self.sweeping.remove(&id);
+            if self.lock_enabled()
+                && let Some((Role::Move(anchor), last)) = self.fingers.get(&id)
+            {
+                let radius = self.placement(Control::Move).size / 2.0;
+                if (anchor[1] - last[1]) / radius > 1.0 {
+                    self.move_locked = true;
+                }
+            }
             if let Some((
                 Role::Look {
                     start,
@@ -771,6 +793,11 @@ impl TouchControls {
                 self.last_sneak_button = Some(Instant::now());
             }
             let role = match control {
+                // A tap on the locked joystick (its lock) stops the run.
+                Some(Control::Move) if self.move_locked => {
+                    self.move_locked = false;
+                    Role::Ignore
+                }
                 Some(Control::Move)
                     if !self
                         .fingers
@@ -904,6 +931,7 @@ impl TouchControls {
         self.sweeping.clear();
         self.last_sneak_button = None;
         self.sprint_latched = false;
+        self.move_locked = false;
         self.pending = PadState::default();
         self.aim = None;
         self.tap_aim = None;
@@ -971,9 +999,27 @@ impl TouchControls {
         }
         self.holding_use = true;
     }
+    /// Whether the joystick may lock forward (Auto Sprint + Lock, analog stick only).
+    fn lock_enabled(&self) -> bool {
+        self.settings.auto_sprint_lock && self.settings.mode != Mode::Dpad
+    }
+    /// The joystick is locked forward right now (for the lock marker).
+    pub fn move_locked(&self) -> bool {
+        self.move_locked && self.lock_enabled()
+    }
     pub fn state(&self) -> PadState {
         let mut state = PadState::default();
         if self.settings.sprint_toggle && self.settings.sprint_button && self.sprint_latched {
+            state.set(Button::LeftStick, true);
+        }
+        if self.move_locked
+            && self.lock_enabled()
+            && !self
+                .fingers
+                .values()
+                .any(|(r, _)| matches!(r, Role::Move(_)))
+        {
+            state.left = [0.0, 1.0];
             state.set(Button::LeftStick, true);
         }
         for (role, point) in self.fingers.values() {
@@ -1763,6 +1809,33 @@ mod tests {
         assert_eq!(t.state().triggers[1], 1.0);
         t.update(3, [0.80, 0.64], false, true);
         assert_eq!(t.state().triggers[1], 0.0);
+    }
+    #[test]
+    fn forward_lock_keeps_running_until_the_lock_is_tapped() {
+        let mut t = TouchControls::default();
+        t.settings.auto_sprint_lock = true;
+        t.settings.sprint_with_joystick = true;
+        let c = t.placement(Control::Move).center;
+        let r = t.placement(Control::Move).size / 2.0;
+        // Push well past the frame, straight up, then let go.
+        t.update(1, c, true, false);
+        t.update(1, [c[0], c[1] - r * 1.4], false, false);
+        t.update(1, [c[0], c[1] - r * 1.4], false, true);
+        let s = t.state();
+        assert!(t.move_locked());
+        assert_eq!(s.left, [0.0, 1.0]);
+        assert!(s.held(Button::LeftStick));
+        // Tapping the joystick stops the run and does not start a new one.
+        t.update(2, c, true, false);
+        t.update(2, c, false, true);
+        assert!(!t.move_locked());
+        assert_eq!(t.state().left, [0.0, 0.0]);
+        // Off by default: the same push does not lock.
+        let mut n = TouchControls::default();
+        n.update(1, c, true, false);
+        n.update(1, [c[0], c[1] - r * 1.4], false, false);
+        n.update(1, [c[0], c[1] - r * 1.4], false, true);
+        assert!(!n.move_locked());
     }
     #[test]
     fn joystick_camera_and_jump_have_independent_owners() {

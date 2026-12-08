@@ -32,15 +32,17 @@ pub enum Page {
     Performance,
     Advanced,
     Hdr,
+    Info,
 }
 
 impl Page {
-    pub const ALL: [Page; 5] = [
+    pub const ALL: [Page; 6] = [
         Page::General,
         Page::Quality,
         Page::Performance,
         Page::Advanced,
         Page::Hdr,
+        Page::Info,
     ];
 
     pub const fn name(self) -> &'static str {
@@ -50,6 +52,7 @@ impl Page {
             Page::Performance => "Performance",
             Page::Advanced => "Advanced",
             Page::Hdr => "HDR",
+            Page::Info => "Informative",
         }
     }
 
@@ -64,6 +67,7 @@ impl Page {
                 "How frames reach the screen, anti-aliasing, and the performance overlay."
             }
             Page::Hdr => "High dynamic range peak brightness, paper white and black level.",
+            Page::Info => "Dynamic Lights and Full Bright. They only change your own screen.",
         }
     }
 
@@ -106,6 +110,8 @@ pub enum H {
     HdrUiBrightness,
     BatteryMode,
     GraphicsApi,
+    DynamicLights,
+    Fullbright,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -499,6 +505,24 @@ pub fn page_groups() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
                 ],
             )],
         ),
+        (
+            Page::Info,
+            vec![(
+                "Informative Settings",
+                vec![
+                    s_h(
+                        H::DynamicLights,
+                        Low,
+                        "Held torches, lanterns and fire light up what is around you. Drawn on your screen only; nothing is sent to a server.",
+                    ),
+                    s_h(
+                        H::Fullbright,
+                        None,
+                        "See dark places clearly. Drawn on your screen only; nothing is sent to a server.",
+                    ),
+                ],
+            )],
+        ),
     ]
 }
 
@@ -624,6 +648,8 @@ impl H {
                 Text::literal("Shortcut: ").append(crate::keybinds::display_name(&g.hdr_key))
             }
             H::BatteryMode => labelled("Battery Mode", on_off(g.battery)),
+            H::DynamicLights => labelled("Dynamic Lights", on_off(s.extras.dynamic_lights)),
+            H::Fullbright => labelled("Full Bright", on_off(s.extras.fullbright)),
             H::GraphicsApi => labelled("Graphics API", g.api.label()),
             H::Overlay => labelled(
                 "Performance Overlay",
@@ -712,6 +738,30 @@ impl H {
             }
             H::Hdr => g.hdr = !g.hdr,
             H::BatteryMode => g.battery = !g.battery,
+            H::DynamicLights => {
+                let on = !s.extras.dynamic_lights;
+                crate::volt_mods::apply_mod_to_engine(
+                    crate::volt_mods::VoltModId::LambDynamicLights,
+                    on,
+                    &mut s.extras,
+                    &mut s.horizon,
+                );
+                s.extras
+                    .mod_catalog
+                    .set(crate::volt_mods::VoltModId::LambDynamicLights, on);
+            }
+            H::Fullbright => {
+                let on = !s.extras.fullbright;
+                crate::volt_mods::apply_mod_to_engine(
+                    crate::volt_mods::VoltModId::Fullbright,
+                    on,
+                    &mut s.extras,
+                    &mut s.horizon,
+                );
+                s.extras
+                    .mod_catalog
+                    .set(crate::volt_mods::VoltModId::Fullbright, on);
+            }
             H::GraphicsApi => {
                 if !cfg!(target_os = "android") {
                     g.api = step(GraphicsApi::choices(), g.api, back);
@@ -766,6 +816,8 @@ impl Item {
             Item::Horizon(H::AnimatedTextures) => g.animated_textures,
             Item::Horizon(H::Hdr) => g.hdr,
             Item::Horizon(H::BatteryMode) => g.battery,
+            Item::Horizon(H::DynamicLights) => s.extras.dynamic_lights,
+            Item::Horizon(H::Fullbright) => s.extras.fullbright,
             Item::Vanilla(Opt::ViewBobbing) => s.view_bobbing,
             Item::Vanilla(Opt::Vsync) => s.vsync,
             Item::Vanilla(Opt::Fullscreen) => s.fullscreen,
@@ -830,6 +882,8 @@ impl Item {
                     | H::Workers
                     | H::BatteryMode
                     | H::GraphicsApi
+                    | H::DynamicLights
+                    | H::Fullbright
             ) | Item::Vanilla(
                 Opt::GuiScale
                     | Opt::Fullscreen

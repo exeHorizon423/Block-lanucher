@@ -92,8 +92,8 @@ pub(crate) enum StudioAction {
     OpenStrokeColor,
     PickColor(usize),
     ClearColor,
-    /// Joystick: W also sprints after a forward flick (Pojav forwardLock).
-    ToggleForwardLock,
+    /// Joystick mode: `true` = Auto Sprint + Lock, `false` = Normal.
+    SetJoystickMode(bool),
     /// Joystick: absolute D-pad style vs. free analog (Pojav `absolute`).
     ToggleDpadStyle,
     /// The top-right MOUSE pill (the in-game virtual mouse toggle preview).
@@ -1504,14 +1504,16 @@ impl ControlsStudio {
                 }
                 None
             }
-            StudioAction::ToggleForwardLock => {
-                self.settings.sprint_with_joystick = !self.settings.sprint_with_joystick;
+            StudioAction::SetJoystickMode(lock) => {
+                self.settings.auto_sprint_lock = lock;
+                // Pushing past the frame sprints in both lock and forward-lock flavours.
+                self.settings.sprint_with_joystick = lock;
                 self.mark_customized();
-                self.status_hint = if self.settings.sprint_with_joystick {
-                    "Forward lock ON: flicking the stick forward sprints (Pojav forwardLock)."
+                self.status_hint = if lock {
+                    "Auto Sprint + Lock: push the stick fully forward and let go; tap the lock to stop."
                         .into()
                 } else {
-                    "Forward lock OFF.".into()
+                    "Normal joystick.".into()
                 };
                 None
             }
@@ -2232,13 +2234,12 @@ impl ControlsStudio {
                     draw_slider_row(ui, [x, y, iw, 26.0], "Opacity", opacity.clamp(10.0, 100.0));
                 self.slider_rects.push((track, Slider::Opacity));
                 y += 30.0;
-                let r = draw_checkbox_row(
-                    ui,
-                    [x, y, iw, 19.0],
-                    "Forward lock (sprint)",
-                    self.settings.sprint_with_joystick,
-                );
-                t_main.push((r, Action::Studio(StudioAction::ToggleForwardLock)));
+                let lock = self.settings.auto_sprint_lock;
+                let r = draw_checkbox_row(ui, [x, y, iw, 19.0], "Normal", !lock);
+                t_main.push((r, Action::Studio(StudioAction::SetJoystickMode(false))));
+                y += 22.0;
+                let r = draw_checkbox_row(ui, [x, y, iw, 19.0], "Auto Sprint + Lock", lock);
+                t_main.push((r, Action::Studio(StudioAction::SetJoystickMode(true))));
                 y += 22.0;
                 let dpad = self.settings.mode == horizon_client::touch::Mode::Dpad;
                 let r = draw_checkbox_row(ui, [x, y, iw, 19.0], "D-pad style (absolute)", dpad);

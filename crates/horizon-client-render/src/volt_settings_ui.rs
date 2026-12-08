@@ -268,7 +268,6 @@ fn tab_groups(s: &Settings) -> Vec<(VoltTab, Vec<(&'static str, Vec<VoltEntry>)>
             "Visual Mods & Lighting",
             vec![
                 e_mod(VoltModId::Fullbright, None),
-                e_mod(VoltModId::LambDynamicLights, Low),
                 e_mod(VoltModId::LowFire, None),
                 e_mod(VoltModId::NoFog, Saves),
                 e_mod(VoltModId::BetterClouds, Low),

@@ -188,6 +188,9 @@ pub struct Settings {
     pub contextual_interact: bool,
     pub left_handed: bool,
     pub sprint_with_joystick: bool,
+    /// Joystick mode "Auto Sprint + Lock": pushed all the way forward it locks, and the
+    /// character keeps sprinting forward until the lock is tapped.
+    pub auto_sprint_lock: bool,
     pub swap_jump_sneak: bool,
     pub sensitivity: f32,
     pub sensitivity_horizontal: f32,
@@ -284,6 +287,7 @@ impl Default for Settings {
             contextual_interact: false,
             left_handed: false,
             sprint_with_joystick: false,
+            auto_sprint_lock: false,
             swap_jump_sneak: false,
             sensitivity: 1.0,
             sensitivity_horizontal: 1.0,
