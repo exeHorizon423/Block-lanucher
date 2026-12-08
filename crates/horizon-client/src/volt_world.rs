@@ -1210,7 +1210,7 @@ pub fn launch_overlay(
         p,
         tint(0xffffff, (255.0 * fade) as u32),
     );
-    let sub = "JAVA EDITION RUNNING";
+    let sub = "RUST EDITION RUNNING";
     let sp = (p * 0.55).max(1.5);
     let sx = (w - block_width(sub, sp)) / 2.0;
     block_text(
@@ -1246,7 +1246,7 @@ pub fn launch_overlay(
         );
     }
     let status = format!(
-        "Please wait, Minecraft Java Edition is running...  {:.0}%",
+        "Please wait, Minecraft Rust Edition is running...  {:.0}%",
         progress * 100.0
     );
     let _ = engine_ready;

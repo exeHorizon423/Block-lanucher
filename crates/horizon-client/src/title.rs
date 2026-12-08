@@ -100,7 +100,7 @@ fn draw_logo(atlas: &HudAtlas, batch: &mut HudBatch, w: f32) {
     );
     // The edition line under the logo. The banner texture only knows
     // "VOLT EDITION", so the name is set as text in the same spot.
-    let edition = "JAVA EDITION";
+    let edition = "RUST EDITION";
     let ew = HudBatch::text_width(atlas, edition);
     // Set at the vanilla edition banner's size (it is 128 wide) rather than
     // at the 8-pixel text size, so it reads clearly under the logo.
@@ -1983,7 +1983,7 @@ impl Title {
                     h,
                     self.started.elapsed().as_secs_f32(),
                 );
-                let version = format!("Minecraft Java Edition {}", horizon_core::VANILLA_VERSION);
+                let version = format!("Minecraft Rust Edition {}", horizon_core::VANILLA_VERSION);
                 batch.text(atlas, &version, 2.0, h - 10.0, u32::MAX, true);
                 // A nightly names its build in the top-left corner, the one spot no button reaches at any GUI
                 // scale, so screenshots and reports say which build they come from.
