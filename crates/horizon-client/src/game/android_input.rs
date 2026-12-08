@@ -710,6 +710,7 @@ impl Game<'_> {
                     }
                     Action::Key(key) => {
                         if key != KeyCode::F3
+                            && key != KeyCode::ShiftLeft
                             && !self.pad.touch_ui.key_held(KeyCode::F3)
                             && !self.android_waiting_for_binding()
                         {

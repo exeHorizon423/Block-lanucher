@@ -7062,7 +7062,14 @@ impl Game<'_> {
         if playing {
             self.toggles.screen_closed(options);
         } else {
-            self.toggles.screen_opened(options);
+            // On a phone Shift is a latch: opening the inventory keeps it on (and keeps
+            // the player sneaking on the server) instead of dropping it like a key release.
+            let keep_sneak = cfg!(target_os = "android")
+                && self.title.is_none()
+                && matches!(self.screen, Screen::Inventory | Screen::Creative)
+                && self.toggles.is_down(horizon_client::keymapping::SNEAK);
+            self.toggles
+                .screen_opened_keeping(options, [keep_sneak, false, false, false]);
         }
         self.sync_toggle(0);
         self.sync_toggle(1);
@@ -14218,6 +14225,7 @@ impl Game<'_> {
             self.pad.touch.mounted = self.riding.is_some();
             self.pad.touch.shield_available = self.touch_shield_available();
             self.pad.touch.sneaking = self.keys.contains(&KeyCode::ShiftLeft);
+            self.pad.touch_ui.shift_on = self.pad.touch.sneaking;
             // The Look button only exists while Freelook is enabled.
             self.pad.touch.freelook_available = self.settings.extras.volt_qol.freelook_enabled
                 || self
