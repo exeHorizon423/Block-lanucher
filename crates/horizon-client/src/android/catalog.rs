@@ -566,7 +566,7 @@ impl Catalog {
             ));
         }
         if source_only_mod(project) && self.bundled_mods.contains(&project.id) {
-            return Some("Installed".into());
+            return Some("Built-in".into());
         }
         if self
             .downloaded
@@ -943,7 +943,7 @@ impl Catalog {
                     horizon_client::bundled_native::set_installed(&game, &project.id, true).map_err(|e| e.to_string())?;
                     Ok(Reply::NativeSource(format!("{} installed for this profile using bundled APK code.", project.title)))
                 } else {
-                    Ok(Reply::NativeSource(format!("{} source downloaded; no compatible Volt APK build is available yet.", project.title)))
+                    Ok(Reply::NativeSource(format!("{} source downloaded. It will NOT run: native mods only work when compiled into the APK.", project.title)))
                 }
             });
             return;

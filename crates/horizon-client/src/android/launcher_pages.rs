@@ -2095,7 +2095,33 @@ impl DrawCtx<'_> {
 
                     let desc_y = if compact { y + 38.0 } else { y + 64.0 };
                     let desc_w = (card_w - (text_x - x) - 14.0).max(80.0);
-                    let lines = wrap_lines(ui, Face::LauncherRegular, 12.5, &p.summary, desc_w, 2);
+                    // A native mod that is not compiled into this APK cannot run: say so on the card.
+                    let native_blocked = crate::catalog::source_only_mod(p)
+                        && !self.catalog.bundled_mods.contains(&p.id);
+                    let lines = wrap_lines(
+                        ui,
+                        Face::LauncherRegular,
+                        12.5,
+                        &p.summary,
+                        desc_w,
+                        if native_blocked { 1 } else { 2 },
+                    );
+                    if native_blocked {
+                        let warn = ui.fit_text(
+                            Face::LauncherMedium,
+                            11.5,
+                            "Native mod: will NOT run unless compiled in. Rust code.",
+                            desc_w,
+                        );
+                        ui.text(
+                            Face::LauncherMedium,
+                            11.5,
+                            text_x,
+                            desc_y + 19.0,
+                            theme::CRIMSON(),
+                            &warn,
+                        );
+                    }
                     for (li, line) in lines.iter().enumerate() {
                         ui.text(
                             Face::LauncherRegular,
@@ -2168,7 +2194,7 @@ impl DrawCtx<'_> {
                             12.5,
                             btn_rect,
                             theme::MUTED(),
-                            ".hnmod: later",
+                            "Won't run",
                         );
                     } else if p.kind == crate::browser::Kind::Mod
                         && !cfg!(target_pointer_width = "64")
