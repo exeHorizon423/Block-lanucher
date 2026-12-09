@@ -207,6 +207,12 @@ pub(crate) enum Action {
     PerformanceHints,
     GpuProfile,
     ImportControl,
+    /// Maps page: pick a map ZIP and unpack it into the single-player worlds.
+    ImportMap,
+    /// Maps page: search CurseForge's maps with the typed text.
+    MapSearch,
+    /// Maps page: download search result `n` and install it.
+    MapDownload(usize),
     ControlLayouts,
     ChooseControlLayout(usize),
     DeleteControlPreset(usize),
@@ -245,6 +251,15 @@ enum BtnStyle {
     Secondary,
     CrimsonOutline,
     Subtle,
+}
+
+/// 1234 -> "1.2k", 2500000 -> "2.5M".
+fn compact_count(n: u64) -> String {
+    match n {
+        0..=999 => n.to_string(),
+        1_000..=999_999 => format!("{:.1}k", n as f32 / 1_000.0),
+        _ => format!("{:.1}M", n as f32 / 1_000_000.0),
+    }
 }
 
 fn text_vcenter(y: f32, h: f32, size: f32) -> f32 {
@@ -570,6 +585,13 @@ fn draw_page_icon(ui: &mut Ui, page: Page, cx: f32, cy: f32, col: u32) {
             ui.rounded(cx - 8.5, cy - 1.0, 2.0, 2.0, 1.0, col);
             ui.rounded(cx + 6.5, cy - 1.0, 2.0, 2.0, 1.0, col);
         }
+        Page::Maps => {
+            // A folded map: a card with a pin dot and a path.
+            ui.border(cx - 8.0, cy - 6.5, 16.0, 13.0, 2.5, col);
+            ui.rounded(cx - 1.0, cy - 6.0, 2.0, 12.0, 1.0, col);
+            ui.rounded(cx - 4.0, cy - 3.0, 3.0, 3.0, 1.5, col);
+            ui.rounded(cx + 2.5, cy + 1.0, 3.0, 3.0, 1.5, col);
+        }
         Page::Controls => {
             // Gamepad: rounded body, D-pad cross left, two action dots right
             ui.border(cx - 8.5, cy - 5.5, 17.0, 11.0, 5.0, col);
@@ -878,6 +900,7 @@ impl DrawCtx<'_> {
             Page::Installed => Hot::Home,
             Page::Packs => Hot::Packs,
             Page::Shaders => Hot::Shaders,
+            Page::Maps => Hot::Worlds,
             Page::Controls => Hot::Controls,
             Page::Mouse => Hot::Mouse,
             Page::Account => Hot::Account,
@@ -2931,6 +2954,131 @@ impl DrawCtx<'_> {
     /// Mouse Settings page does, straight from the dashboard, and writes them
     /// back to the profile's `horizon-touch.json` so the next launch uses
     /// them.
+    /// Maps: a ZIP you already have goes in at the top; below it, CurseForge's maps to search
+    /// and download. Both end in the single-player `saves/` folder.
+    fn draw_maps_page(&mut self, ui: &mut Ui, area: [f32; 4], compact: bool) {
+        let [cx, cy, cw, ch] = area;
+        let pad = if compact { 10.0 } else { 16.0 };
+        let view = crate::maps::view();
+        if !view.searched && !view.busy {
+            crate::maps::search(String::new());
+        }
+
+        // Import
+        ui.rounded(cx, cy, cw, 88.0, 12.0, theme::CARD());
+        ui.border(cx, cy, cw, 88.0, 12.0, theme::BORDER());
+        ui.text(Face::LauncherMedium, 16.0, cx + pad, cy + 10.0, theme::TEXT(), "Map Import");
+        let hint = ui.fit_text(
+            Face::LauncherRegular,
+            12.0,
+            "Pick a map .zip. It unpacks by itself into your single-player worlds.",
+            cw - pad * 2.0,
+        );
+        ui.text(Face::LauncherRegular, 12.0, cx + pad, cy + 32.0, theme::MUTED(), &hint);
+        styled_button(
+            ui,
+            self.targets,
+            [cx + pad, cy + 54.0, (cw - pad * 2.0).clamp(80.0, 220.0), 28.0],
+            "Import Map (ZIP)",
+            Action::ImportMap,
+            BtnStyle::Primary,
+            true,
+        );
+
+        // Search
+        let sy = cy + 100.0;
+        ui.text(
+            Face::LauncherMedium,
+            16.0,
+            cx + pad,
+            sy,
+            theme::TEXT(),
+            "Search Maps & Download",
+        );
+        let editing = self.catalog.editing == Some("search");
+        let srect = [cx + 8.0, sy + 26.0, (cw - 124.0).max(80.0), 34.0];
+        ui.rounded(srect[0], srect[1], srect[2], srect[3], 8.0, theme::CARD_INNER());
+        ui.border(
+            srect[0],
+            srect[1],
+            srect[2],
+            srect[3],
+            8.0,
+            if editing { theme::CRIMSON() } else { theme::BORDER() },
+        );
+        let placeholder = self.catalog.query.is_empty() && !editing;
+        let shown = if placeholder { "Search maps..." } else { self.catalog.query.as_str() };
+        let fit = ui.fit_text(Face::LauncherRegular, 13.5, shown, srect[2] - 24.0);
+        ui.text(
+            Face::LauncherRegular,
+            13.5,
+            srect[0] + 12.0,
+            text_vcenter(srect[1], srect[3], 13.5),
+            if placeholder { theme::DIM() } else { theme::TEXT() },
+            &fit,
+        );
+        self.targets.push((srect, Action::Field("search")));
+        styled_button(
+            ui,
+            self.targets,
+            [cx + cw - 108.0, srect[1], 100.0, 34.0],
+            if view.busy && view.downloading.is_none() { "..." } else { "Search" },
+            Action::MapSearch,
+            BtnStyle::Primary,
+            true,
+        );
+
+        // One line for what's happening: the maps' own message, else the last import's.
+        let mut status = view.status.clone();
+        if status.is_empty() {
+            status = self.catalog.status.clone();
+        }
+        if view.downloading.is_some() {
+            status = format!("{} ({:.0}%)", status, view.progress * 100.0);
+        }
+        let status = ui.fit_text(Face::LauncherRegular, 12.0, &status, cw - 16.0);
+        ui.text(Face::LauncherRegular, 12.0, cx + 8.0, sy + 66.0, theme::MUTED(), &status);
+
+        // Results, scrolling
+        let top = sy + 88.0;
+        let bottom = cy + ch;
+        let row_h = 64.0;
+        let max = (view.results.len() as f32 * (row_h + 6.0) - (bottom - top).max(0.0)).max(0.0);
+        self.catalog.scroll = self.catalog.scroll.clamp(0.0, max);
+        *self.list_view = Some([top, bottom, max]);
+        let start = ui.batch_mut().vertices.len();
+        for (i, hit) in view.results.iter().enumerate() {
+            let ry = top + i as f32 * (row_h + 6.0) - self.catalog.scroll;
+            if ry + row_h < top || ry > bottom {
+                continue;
+            }
+            let row = [cx + 8.0, ry, cw - 16.0, row_h];
+            ui.rounded(row[0], row[1], row[2], row[3], 12.0, theme::GLASS_INNER());
+            let text_w = (row[2] - 120.0).max(60.0);
+            let title = ui.fit_text(Face::LauncherMedium, 13.0, &hit.title, text_w);
+            ui.text(Face::LauncherMedium, 13.0, row[0] + 12.0, ry + 8.0, theme::TEXT(), &title);
+            let by = format!("by {} \u{2022} {} downloads", hit.author, compact_count(hit.downloads));
+            let by = ui.fit_text(Face::LauncherRegular, 11.0, &by, text_w);
+            ui.text(Face::LauncherRegular, 11.0, row[0] + 12.0, ry + 28.0, theme::MUTED(), &by);
+            let about = ui.fit_text(Face::LauncherRegular, 11.0, &hit.summary, text_w);
+            ui.text(Face::LauncherRegular, 11.0, row[0] + 12.0, ry + 44.0, theme::DIM(), &about);
+            if ry >= top - 4.0 && ry + row_h <= bottom + 4.0 {
+                let label = if view.downloading == Some(i) { "..." } else { "Download" };
+                styled_button(
+                    ui,
+                    self.list_targets,
+                    [row[0] + row[2] - 100.0, ry + 16.0, 92.0, 32.0],
+                    label,
+                    Action::MapDownload(i),
+                    BtnStyle::Secondary,
+                    true,
+                );
+            }
+        }
+        let bounds = [ui.to_batch(cx), ui.to_batch(top), ui.to_batch(cx + cw), ui.to_batch(bottom)];
+        ui.batch_mut().clip_since(start, bounds[0], bounds[1], bounds[2], bounds[3]);
+    }
+
     fn draw_mouse_page(&mut self, ui: &mut Ui, area: [f32; 4], compact: bool) {
         let [cx, cy, cw, ch] = area;
         let pad_x = if compact { 10.0 } else { 16.0 };
@@ -5551,6 +5699,7 @@ impl Launcher {
                 Page::VoltSettings => ctx.draw_volt_settings_page(&mut ui, content_area, compact),
                 Page::Controls => ctx.draw_controls_page(&mut ui, content_area, compact),
                 Page::Mouse => ctx.draw_mouse_page(&mut ui, content_area, compact),
+                Page::Maps => ctx.draw_maps_page(&mut ui, content_area, compact),
                 Page::Settings => {
                     ctx.draw_settings_page(&mut ui, content_area, compact, &account_status)
                 }
@@ -6085,6 +6234,22 @@ impl Launcher {
                 if let Err(e) = crate::documents::begin(kind, home) {
                     self.catalog.status = e;
                 }
+            }
+            Some(Action::ImportMap) => {
+                crate::platform::hide();
+                let saves = self.catalog.config.game_home(&self.home).join("saves");
+                if let Err(e) = crate::documents::begin_world(saves) {
+                    crate::maps::say(e);
+                }
+            }
+            Some(Action::MapSearch) => {
+                crate::platform::hide();
+                self.catalog.editing = None;
+                crate::maps::search(self.catalog.query.clone());
+            }
+            Some(Action::MapDownload(i)) => {
+                let saves = self.catalog.config.game_home(&self.home).join("saves");
+                crate::maps::download(i, saves);
             }
             Some(Action::ImportControl) => {
                 crate::platform::hide();

@@ -240,6 +240,7 @@ pub enum Page {
     Mods,
     Packs,
     Shaders,
+    Maps,
     Controls,
     Mouse,
     Installed,
@@ -249,12 +250,13 @@ pub enum Page {
 impl Page {
     /// The pages the launcher's navigation offers. Files and the Volt tools
     /// page keep their code but are no longer part of the menu.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Play,
         Self::Account,
         Self::Mods,
         Self::Packs,
         Self::Shaders,
+        Self::Maps,
         Self::Controls,
         Self::Mouse,
         Self::Settings,
@@ -266,6 +268,7 @@ impl Page {
             Self::Mods => "Mods",
             Self::Packs => "Packs",
             Self::Shaders => "Shaders",
+            Self::Maps => "Maps",
             Self::Controls => "Controls",
             Self::Mouse => "Mouse",
             Self::Installed => "Installed",
@@ -1200,6 +1203,8 @@ impl Catalog {
                 if self.page.is_catalog() {
                     self.offset = 0;
                     self.search(home);
+                } else if self.page == Page::Maps {
+                    crate::maps::search(self.query.clone());
                 }
             }
         }

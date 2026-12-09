@@ -45,6 +45,10 @@ enum Target {
     Wallpaper {
         dest_path: PathBuf,
     },
+    /// A map's ZIP: unpacked into the single-player `saves/` folder.
+    World {
+        saves: PathBuf,
+    },
 }
 struct Request {
     target: Target,
@@ -304,6 +308,27 @@ pub fn begin_cosmetic(is_cape: bool, dest_path: PathBuf) -> std::result::Result<
     notice(format!("Choose a {label} image"), false);
     Ok(())
 }
+/// Opens the system picker for a map ZIP; the chosen file is unpacked into `saves`.
+pub fn begin_world(saves: PathBuf) -> std::result::Result<(), String> {
+    if busy() {
+        return Err("Finish or cancel the current import first".into());
+    }
+    CANCEL.store(false, Ordering::Relaxed);
+    crate::platform::hide();
+    let cache = crate::platform::cache_dir()
+        .ok_or("Could not access the Android import cache")?
+        .join("content-imports");
+    STATE.lock().unwrap_or_else(|e| e.into_inner()).request = Some(Request {
+        target: Target::World { saves },
+        cache,
+    });
+    if !crate::native_ime::pick_document() {
+        picker_failed("Android document picker is unavailable");
+        return Err("Android document picker is unavailable".into());
+    }
+    notice("Choose the map's .zip file", false);
+    Ok(())
+}
 pub fn begin_vulkan_driver(home: PathBuf) -> std::result::Result<(), String> {
     if busy() {
         return Err("Finish or cancel the current import first".into());
@@ -389,6 +414,7 @@ pub extern "system" fn document_result(
                     Target::ButtonImage { .. } => "button.png",
                     Target::VulkanDriver { .. } => "driver.zip",
                     Target::Wallpaper { .. } => "wallpaper.png",
+                    Target::World { .. } => "map.zip",
                 };
                 let opened =
                     crate::document_bridge::open(&mut env, activity.as_obj(), &uri, fallback);
@@ -443,6 +469,9 @@ fn stage(request: Request, mut input: std::fs::File, name: String) -> Result<()>
     }
     if let Target::VulkanDriver { home } = request.target {
         return stage_vulkan_driver(&request.cache, &home, input, &name);
+    }
+    if let Target::World { saves } = request.target {
+        return stage_world(&request.cache, &saves, input, &name);
     }
     let Target::Content { kind, home } = request.target else {
         unreachable!()
@@ -1085,6 +1114,56 @@ fn validate_driver_elf(path: &std::path::Path) -> std::result::Result<(), String
     Ok(())
 }
 
+/// The most a map ZIP may be: bigger than any real map, small enough to fit a phone's storage.
+const MAX_MAP_BYTES: u64 = 3 << 30;
+
+fn stage_world(
+    cache: &std::path::Path,
+    saves: &std::path::Path,
+    mut input: std::fs::File,
+    name: &str,
+) -> Result<()> {
+    use std::io::{Read as _, Write as _};
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let staged = cache.join(format!(".import-world-{stamp}.part"));
+    let result = (|| -> Result<horizon_client::world_zip::Installed> {
+        let mut output = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&staged)?;
+        let (mut total, mut buffer) = (0u64, vec![0u8; 1 << 16]);
+        loop {
+            if CANCEL.load(Ordering::Relaxed) {
+                return Err("Import cancelled".into());
+            }
+            let n = input.read(&mut buffer)?;
+            if n == 0 {
+                break;
+            }
+            total += n as u64;
+            if total > MAX_MAP_BYTES {
+                return Err("That file is too big to be a map".into());
+            }
+            output.write_all(&buffer[..n])?;
+            notice(format!("Copying the map: {} MiB", total >> 20), false);
+        }
+        output.sync_all()?;
+        drop(output);
+        notice("Unpacking the map into your worlds...", false);
+        let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
+        Ok(horizon_client::world_zip::install(&staged, saves, stem)?)
+    })();
+    let _ = std::fs::remove_file(&staged);
+    let done = result?;
+    notice(
+        format!(
+            "Map installed as \"{}\" ({} files). Open Singleplayer to play it.",
+            done.folder, done.files
+        ),
+        true,
+    );
+    Ok(())
+}
 fn stage_vulkan_driver(
     cache: &std::path::Path,
     home: &std::path::Path,
