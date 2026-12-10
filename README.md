@@ -29,18 +29,8 @@ A fork of VOLT UI Bypass Edition, built on the Horizon engine.
 key and package name), so your data stays.
 
 ### Voice chat
-- The old in-game voice chat (and Volt Replay) has been **removed**, and every voice chat bug it had went
-  with it.
-- A new voice chat is being built from scratch for ARM64. It is not in this build yet.
-
-### Maps (new)
-- **Map Import:** pick a map `.zip`; the launcher unpacks it into your single-player worlds by
-  itself. No folder picking.
-- **Search Maps & Download:** search CurseForge maps, tap Download, then play from Singleplayer.
-- ZIPs are checked while unpacking: unsafe paths are refused, sizes are capped, and a ZIP without a
-  `level.dat` isn't installed.
-- Some authors only allow downloads on CurseForge's own website. For those, download the ZIP there
-  and use Map Import.
+- The old in-game voice chat (and Volt Replay) has been **removed**,l.
+.
 
 ### Controls
 - Joystick modes: **Normal** or **Auto Sprint + Lock** (push fully forward and let go to lock the run;
