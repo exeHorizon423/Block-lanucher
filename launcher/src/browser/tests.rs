@@ -453,3 +453,21 @@ fn curseforge_is_coming_soon_and_never_searched() {
     assert_eq!(ids, [SourceId::Modrinth, SourceId::Horizon]);
     assert!(source(SourceId::CurseForge).is_none());
 }
+
+#[test]
+fn a_world_download_picks_the_newest_zip_with_a_link() {
+    use serde_json::json;
+    let old = json!({"id": 1, "fileName": "Old.zip", "fileDate": "2024-01-01T00:00:00Z",
+        "downloadUrl": "https://edge.forgecdn.net/files/1/Old.zip",
+        "hashes": [{"algo": 1, "value": "AA"}], "gameVersions": ["1.20"]});
+    let new = json!({"id": 2, "fileName": "New.zip", "fileDate": "2025-01-01T00:00:00Z",
+        "downloadUrl": "https://edge.forgecdn.net/files/2/New.zip",
+        "hashes": [{"algo": 1, "value": "BB"}], "gameVersions": ["1.21"]});
+    let nolink = json!({"id": 3, "fileName": "Newest.zip", "fileDate": "2026-01-01T00:00:00Z",
+        "downloadUrl": null, "hashes": [], "gameVersions": []});
+    let picked = curseforge::pick_world_file(&[&old, &nolink, &new]).unwrap();
+    assert_eq!(picked.name, "New.zip");
+    assert_eq!(picked.sha1.as_deref(), Some("bb"));
+    let err = curseforge::pick_world_file(&[&nolink]).unwrap_err();
+    assert!(err.contains("Import Map"));
+}

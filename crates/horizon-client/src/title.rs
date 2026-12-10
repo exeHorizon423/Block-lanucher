@@ -91,17 +91,6 @@ fn recover_issues(dir: &Path) -> [Option<crate::save::DatIssue>; 2] {
 /// `LogoRenderer.extractRenderState`: the logo's top 44 of 64 rows, then the
 /// edition banner's top 14 of 16 rows overlapping its bottom by 7.
 fn draw_logo(atlas: &HudAtlas, batch: &mut HudBatch, w: f32) {
-    // The maker's credit over the logo, in the vanilla menu's small print.
-    let credit = "MADE BY ENTITYBRIAN";
-    let tw = HudBatch::text_width(atlas, credit);
-    batch.text(
-        atlas,
-        credit,
-        (w / 2.0).floor() - (tw.ceil() / 2.0).floor(),
-        18.0,
-        rgba(255, 255, 85, 255),
-        true,
-    );
     batch.sprite_region(
         atlas,
         "gui/title/minecraft",
@@ -109,13 +98,27 @@ fn draw_logo(atlas: &HudAtlas, batch: &mut HudBatch, w: f32) {
         256.0,
         64.0,
     );
-    batch.sprite_region(
+    // The edition line under the logo. The banner texture only knows
+    // "VOLT EDITION", so the name is set as text in the same spot.
+    let edition = "RUST EDITION";
+    let ew = HudBatch::text_width(atlas, edition);
+    // Set at the vanilla edition banner's size (it is 128 wide) rather than
+    // at the 8-pixel text size, so it reads clearly under the logo.
+    let start = batch.vertices.len();
+    batch.text(
         atlas,
-        crate::title_edition::SPRITE,
-        [(w / 2.0).floor() - 64.0, 30.0 + 44.0 - 7.0, 128.0, 14.0],
-        128.0,
-        16.0,
+        edition,
+        -(ew / 2.0),
+        0.0,
+        rgba(255, 255, 255, 255),
+        true,
     );
+    let k = (118.0 / ew).clamp(1.0, 2.6);
+    let (cx, cy) = ((w / 2.0).floor(), 30.0 + 44.0 + 2.0);
+    for v in &mut batch.vertices[start..] {
+        let [x, y] = v.pos;
+        v.pos = [cx + x * k, cy + y * k];
+    }
 }
 
 /// Volt's own 15x15 icons for the title screen's new icon buttons, drawn as
@@ -928,6 +931,7 @@ impl Title {
     }
     /// The pointer moved with the button held (`mouseDragged`).
     pub fn drag(&mut self, cursor: (f32, f32), size: (f32, f32)) {
+        crate::skin_preview::menu_player_drag(cursor);
         if let Some(rules) = self.rules.get_mut() {
             return rules.drag(cursor.1, size.1.ceil());
         }
@@ -947,6 +951,7 @@ impl Title {
     }
     /// The button was released (`onRelease`).
     pub fn release(&mut self) {
+        crate::skin_preview::menu_player_release();
         if let Some(rules) = self.rules.get_mut() {
             rules.release();
         }
@@ -1338,8 +1343,8 @@ impl Title {
             .name("world-backup".into())
             .stack_size(4 * 1024 * 1024)
             .spawn(move || {
-                let _ = send
-                    .send(world_management::backup(&saves, &folder).map_err(|e| e.to_string()));
+                let _ =
+                    send.send(world_management::backup(&saves, &folder).map_err(|e| e.to_string()));
             });
         self.backup_shown.set(false);
         self.backup = Some(receive);
@@ -1520,7 +1525,7 @@ impl Title {
                         cx - 100.0,
                         y + 120.0,
                         200.0,
-                        &lang::get_or("volt.settings.button", "Volt Settings"),
+                        &lang::get_or("volt.settings.button", "FPS Setting"),
                         true,
                         8,
                     ),
@@ -1540,14 +1545,8 @@ impl Title {
                     ),
                     ("volt.website", "Volt website", 126, "volt/v", 38.0),
                 ] {
-                    let mut button = b(
-                        cx + dx,
-                        y + 72.0,
-                        20.0,
-                        &lang::get_or(key, plain),
-                        true,
-                        id,
-                    );
+                    let mut button =
+                        b(cx + dx, y + 72.0, 20.0, &lang::get_or(key, plain), true, id);
                     button.icon = Some((icon, 15.0));
                     buttons.push(button);
                 }
@@ -1977,14 +1976,21 @@ impl Title {
                         ];
                     }
                 }
-                let version = format!("Volt {} (Rust)", horizon_core::VANILLA_VERSION);
+                crate::skin_preview::draw_menu_player(
+                    atlas,
+                    batch,
+                    w,
+                    h,
+                    self.started.elapsed().as_secs_f32(),
+                );
+                let version = format!("Minecraft Rust Edition {}", horizon_core::VANILLA_VERSION);
                 batch.text(atlas, &version, 2.0, h - 10.0, u32::MAX, true);
                 // A nightly names its build in the top-left corner, the one spot no button reaches at any GUI
                 // scale, so screenshots and reports say which build they come from.
                 if let Some(nightly) = horizon_core::release::nightly_label() {
                     batch.text(atlas, &nightly, 2.0, 2.0, u32::MAX, true);
                 }
-                let notice = "Not affiliated with Mojang or Microsoft";
+                let notice = "Copyright Mojang AB. Do not distribute!";
                 // TitleScreen.init's `PlainTextButton`: the text's width wide, 10
                 // high at `height - 10`; `extractContents` underlines it while
                 // hovered or focused, and its press opens the credits.
@@ -2737,6 +2743,10 @@ impl Title {
             return (Action::None, false);
         }
         let (w, h) = (size.0.ceil(), size.1.ceil());
+        // A press on the 3D player takes hold of it to turn it.
+        if matches!(self.mode, Mode::Main) && crate::skin_preview::menu_player_press((x, y)) {
+            return (Action::None, false);
+        }
         // MenuTabBar: a new tab clears the focus and clicks.
         if let Mode::Create { focus, options, .. } = &mut self.mode
             && let Some(tab) = create_world::tab_at(w, (x, y))
@@ -3640,14 +3650,12 @@ mod classic_tests {
                 }
             }
             // Volt's website button ends the icon row.
-            for (id, x, icon, uri) in [
-                (
-                    126,
-                    cx + 38.0,
-                    "volt/v",
-                    "https://github.com/exeHorizon423/Volt-launcher",
-                ),
-            ] {
+            for (id, x, icon, uri) in [(
+                126,
+                cx + 38.0,
+                "volt/v",
+                "https://github.com/exeHorizon423/Volt-launcher",
+            )] {
                 let b = buttons.iter().find(|b| b.id == id).unwrap();
                 assert_eq!(
                     (b.x, b.y, b.w, b.enabled, b.icon),

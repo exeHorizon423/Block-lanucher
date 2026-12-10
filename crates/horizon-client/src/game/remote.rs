@@ -261,88 +261,6 @@ enum Received {
     Chunk(Arc<ChunkFormat>),
 }
 
-/// Volt Replay playback state: the control shared with the feeder thread,
-/// the recorder's recent recorded path, and whether the free-camera body
-/// entity currently exists.
-pub(super) struct ReplayUi {
-    pub(super) control: Arc<horizon_client::replay::Control>,
-    /// (milliseconds into the recording, position, yaw, pitch).
-    pub(super) poses: horizon_client::replay::PoseBuffer,
-    /// The synthetic body entity is spawned (free camera shows the
-    /// recorder as its own player).
-    pub(super) body: bool,
-    /// The mode `replay_frame` last saw, to notice POV <-> free camera flips.
-    pub(super) was_pov: bool,
-    /// The `.vrpl` being watched; markers and camera keyframes persist in
-    /// its `.vmeta` sidecar.
-    pub(super) path: std::path::PathBuf,
-    /// Timeline markers (ms), sorted.
-    pub(super) markers: Vec<u32>,
-    /// Free-camera keyframes, sorted by time.
-    pub(super) cam_keys: Vec<horizon_client::replay::CamKey>,
-    /// The free camera rides the keyframe path instead of the sticks.
-    pub(super) cam_path: bool,
-    /// When the running camera-path flight took off: the path rides its
-    /// own wall clock (one keyframe every few seconds), independent of
-    /// the replay clock, so pause and speed cannot strand it.
-    pub(super) path_started: Option<std::time::Instant>,
-    /// MUS: the soundtrack plays continuously while the replay runs.
-    pub(super) music: bool,
-    /// LP: playback starts over when it reaches the end.
-    pub(super) loop_play: bool,
-    /// An MP4 export in progress.
-    pub(super) export: Option<super::video_export::Exporter>,
-    /// A short status line drawn above the playback bar.
-    pub(super) note: Option<(String, std::time::Instant)>,
-    /// When the playback bar was last touched; while exporting it hides
-    /// itself a few seconds later so it is not burned into the video.
-    pub(super) hud_touch: std::time::Instant,
-    /// SHADER: the picker list is open above the dock.
-    pub(super) shader_menu: bool,
-    /// The player's own shader settings (picked pack, Volt Shaders flag)
-    /// before the studio overrode them; restored when the viewer leaves,
-    /// so a studio pick never leaks into normal play.
-    pub(super) shader_saved: Option<(String, bool)>,
-    /// The studio's active shader pick, for the button and picker UI:
-    /// None = untouched, Some("") = forced clean, Some(name) = a pack.
-    pub(super) shader_pick: Option<String>,
-}
-
-impl ReplayUi {
-    fn new(control: Arc<horizon_client::replay::Control>, path: std::path::PathBuf) -> Self {
-        let (markers, mut cam_keys) = horizon_client::replay::load_sidecar(&path);
-        // The camera path rides its own clock: keyframes sit a fixed few
-        // seconds of flight apart. Older sidecars stored replay-clock
-        // stamps; re-spacing them keeps those paths flyable.
-        for (i, k) in cam_keys.iter_mut().enumerate() {
-            k.ms = i as u32 * 5_000;
-        }
-        Self {
-            control,
-            poses: Default::default(),
-            body: false,
-            was_pov: true,
-            path,
-            markers,
-            cam_keys,
-            cam_path: false,
-            path_started: None,
-            music: false,
-            loop_play: false,
-            export: None,
-            note: None,
-            hud_touch: std::time::Instant::now(),
-            shader_menu: false,
-            shader_saved: None,
-            shader_pick: None,
-        }
-    }
-}
-
-/// The free-camera body's entity id: far above anything a server assigns
-/// before an i32 overflow, and stable for removal.
-pub(super) const REPLAY_BODY_ID: i32 = i32::MAX - 100;
-
 /// Lines kept of what a server did while a player joined. A captcha plugin's
 /// signature (a teleport to a check area, a screen, a command tree, a
 /// respawn) is a handful of events, and the whole set is what goes on the
@@ -509,11 +427,6 @@ pub(super) struct Remote {
     /// Inventory, off hand and armour as last synchronised, for creative-mode
     /// slot updates (`creative_sync_stacks`).
     synced: Vec<Option<ItemStack>>,
-    /// Volt Replay: this session is a recorded one being watched.
-    pub(super) replay: Option<ReplayUi>,
-    /// Volt Replay's live recorder, when this session is being captured;
-    /// the on-screen replay button drives its Start / Pause / End.
-    pub(super) recorder: Option<Arc<horizon_client::replay::Recorder>>,
     decode_errors: u32,
     clock: Option<i32>,
     /// `ClientClockManager.ClientClockInstance`'s rate and partial tick for
@@ -641,7 +554,7 @@ impl Game<'_> {
             return Ok(());
         }
         self.join_world_rest()?;
-        if let Err(error) = self.join_server(address, name, None, cookies, None) {
+        if let Err(error) = self.join_server(address, name, None, cookies) {
             log::warn!("Horizon: could not join server: {error}");
             if self.title.is_none() {
                 self.title = Some(
@@ -667,35 +580,7 @@ impl Game<'_> {
         pipe: horizon_protocol::connection::Pipe,
         name: &str,
     ) -> Result<()> {
-        self.join_server("local", name, Some(pipe), None, None)
-    }
-    /// Volt Replay: watch a recorded session. The world loads from the
-    /// recorded packet stream instead of a connection.
-    pub(super) fn connect_replay(&mut self, path: std::path::PathBuf) -> Result<()> {
-        // World resources must be ready first, exactly like a server join;
-        // at startup this waits for the loaders and resumes.
-        if self.defer_world_entry(super::PendingWorldEntry::Replay { path: path.clone() })? {
-            return Ok(());
-        }
-        self.join_world_rest()?;
-        let name = self.options.player_name();
-        if let Err(error) = self.join_server("replay", &name, None, None, Some(path)) {
-            log::warn!("Horizon: could not open replay: {error}");
-            if self.title.is_none() {
-                self.title = Some(
-                    horizon_client::title::Title::new(
-                        std::env::current_dir()?.join("saves"),
-                        &self.options.resources,
-                    )
-                    .with_user(|| self.options.player_name()),
-                );
-            }
-            if let Some(title) = &mut self.title {
-                title.failed(error);
-            }
-            self.capture(false);
-        }
-        Ok(())
+        self.join_server("local", name, Some(pipe), None)
     }
     fn join_server(
         &mut self,
@@ -703,7 +588,6 @@ impl Game<'_> {
         name: &str,
         local: Option<horizon_protocol::connection::Pipe>,
         cookies: Option<horizon_client::net::Cookies>,
-        replay: Option<std::path::PathBuf>,
     ) -> Result<()> {
         self.reset_tutorial();
         self.perf.world_opening();
@@ -736,68 +620,32 @@ impl Game<'_> {
             |a| (a.name.clone(), a.uuid),
         );
         let uuid = user.1;
-        // Replays behave like a local world: no server pack prompts.
-        let packs_address = (local.is_none() && replay.is_none()).then_some(address);
+        let packs_address = local.is_none().then_some(address);
         self.server_packs_connect(packs_address, user);
-        // Volt Replay: record the session when the setting is on; a replay
-        // being watched is never itself recorded. With only the on-screen
-        // button enabled the recorder opens frozen at 0:00 — capture must
-        // begin at connect (the world state rides the packet stream), and
-        // the button's Start simply lets the clock run.
-        let auto_record = self.settings.extras.volt_qol.replay_buffer;
-        let replay_button = self.settings.extras.volt_qol.replay_button;
-        let recorder = if replay.is_none() && (auto_record || replay_button) {
-            horizon_client::replay::Recorder::create(
-                std::path::Path::new("replays"),
-                address,
-                name,
-                uuid,
-                auto_record,
-            )
-        } else {
-            None
-        };
-        let recorder_handle = recorder.clone();
-        let mut replay_control = None;
-        let replay_path = replay.clone().unwrap_or_default();
-        let session = if let Some(path) = replay {
-            let (session, control) =
-                Session::replay(&path).ok_or("This file is not a Volt replay.")?;
-            replay_control = Some(control);
-            session
-        } else {
-            match local {
-                Some(pipe) => Session::connect_local(
-                    pipe,
-                    name,
-                    info.clone(),
-                    lang.clone(),
-                    root.clone(),
-                    recorder,
-                ),
-                None => {
-                    self.extras_connecting(address, name);
-                    match cookies {
-                        Some(cookies) => Session::connect_transferred(
-                            address,
-                            name,
-                            auth.clone(),
-                            info.clone(),
-                            lang.clone(),
-                            cookies,
-                            root.clone(),
-                            recorder,
-                        ),
-                        None => Session::connect(
-                            address,
-                            name,
-                            auth.clone(),
-                            info.clone(),
-                            lang.clone(),
-                            root.clone(),
-                            recorder,
-                        ),
-                    }
+        let session = match local {
+            Some(pipe) => {
+                Session::connect_local(pipe, name, info.clone(), lang.clone(), root.clone())
+            }
+            None => {
+                self.extras_connecting(address, name);
+                match cookies {
+                    Some(cookies) => Session::connect_transferred(
+                        address,
+                        name,
+                        auth.clone(),
+                        info.clone(),
+                        lang.clone(),
+                        cookies,
+                        root.clone(),
+                    ),
+                    None => Session::connect(
+                        address,
+                        name,
+                        auth.clone(),
+                        info.clone(),
+                        lang.clone(),
+                        root.clone(),
+                    ),
                 }
             }
         };
@@ -951,8 +799,6 @@ impl Game<'_> {
             show_death_screen: true,
             player_type,
             synced: vec![None; CREATIVE_SYNCED],
-            replay: replay_control.map(|control| ReplayUi::new(control, replay_path)),
-            recorder: recorder_handle,
             decode_errors: 0,
             clock: None,
             clock_rate: 1.0,
@@ -995,25 +841,9 @@ impl Game<'_> {
             )),
             (reason, _) => reason,
         };
-        // Volt Replay: stop capturing before the session (and with it the
-        // MP4 exporter, which finalizes its file on drop) goes away.
+        // Stop capturing before the session goes away.
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.video_sink = None;
-        }
-        // The floating replay button's menu and gesture die with the
-        // session they controlled.
-        self.extras.volt.replay_btn_menu = false;
-        self.extras.volt.replay_btn_touch = None;
-        // Replay Studio's shader pick was playback-only: hand the player's
-        // own shader settings back before the session goes away.
-        if let Some((pack, volt)) = self
-            .remote
-            .as_mut()
-            .and_then(|r| r.replay.as_mut())
-            .and_then(|rp| rp.shader_saved.take())
-        {
-            self.settings.horizon.shader_pack = pack;
-            self.settings.extras.volt_shaders.enabled = volt;
         }
         self.finish_perf();
         if reason.is_none() {
@@ -1551,8 +1381,6 @@ impl Game<'_> {
     /// A chunk packet still decoding holds
     /// back what follows it.
     pub(super) fn poll_remote(&mut self) -> Result<()> {
-        self.replay_frame();
-        self.replay_export_tick();
         let Some(r) = self.remote.as_mut() else {
             return Ok(());
         };
@@ -1602,10 +1430,7 @@ impl Game<'_> {
         // handle them now (in their own order) so a command never looks
         // seconds slow behind a chunk burst. Signed player chat keeps its
         // place: its signature chain and sender info must stay in order.
-        if events
-            .iter()
-            .any(|item| matches!(item, Received::Chunk(_)))
-        {
+        if events.iter().any(|item| matches!(item, Received::Chunk(_))) {
             let mut fast = Vec::new();
             let mut i = 0;
             while i < events.len() {
@@ -1669,39 +1494,6 @@ impl Game<'_> {
                         r.status = s;
                     }
                 }
-                Event::ReplayPose {
-                    at,
-                    position,
-                    yaw,
-                    pitch,
-                } => {
-                    let mut body = false;
-                    if let Some(r) = self.remote.as_mut()
-                        && let Some(rp) = r.replay.as_mut()
-                    {
-                        rp.poses.push_back((at, position, yaw, pitch));
-                        if rp.poses.len() > 400 {
-                            rp.poses.pop_front();
-                        }
-                        body = rp.body;
-                    }
-                    // The free camera's body walks like any remote player:
-                    // each recorded pose feeds the same stepped interpolation
-                    // that live MoveEntityPosRot and RotateHead packets drive,
-                    // so the motion stays tick-smooth and the legs swing.
-                    if body {
-                        self.move_entity(
-                            REPLAY_BODY_ID,
-                            Some(Path::Linear(position)),
-                            Some((yaw, pitch)),
-                            true,
-                            false,
-                        );
-                        if let Some(r) = self.remote.as_mut() {
-                            r.head_lerps.insert(REPLAY_BODY_ID, (yaw, 3));
-                        }
-                    }
-                }
                 Event::Joined {
                     registries,
                     name,
@@ -1739,22 +1531,6 @@ impl Game<'_> {
                     }
                 }
                 Event::Reconfiguring => {
-                    // Volt Replay: a seek restarts the stream and rebuilds the
-                    // world. Back to the recorded view first, or the replayed
-                    // login teleport is dropped by the free-camera guard and
-                    // the player never spawns ("Loading terrain..." forever).
-                    // The body and pose buffer are stale too: the world they
-                    // belonged to is going away.
-                    if let Some(r) = self.remote.as_mut()
-                        && let Some(rp) = r.replay.as_mut()
-                    {
-                        // The chosen camera survives the stream restart;
-                        // was_pov = true re-runs the free-camera switch
-                        // (spectator mode, body, framing) after the rejoin.
-                        rp.was_pov = true;
-                        rp.body = false;
-                        rp.poses.clear();
-                    }
                     // handleConfigurationStart: the held-back chat shows, then
                     // clearClientLevel opens ServerReconfigScreen over no level.
                     self.flush_chat_queue();
@@ -1828,16 +1604,6 @@ impl Game<'_> {
                     if let Some((address, name, cookies)) = transfer {
                         self.leave_server(None)?;
                         self.connect_server_with_cookies(&address, &name, Some(cookies))?;
-                        return Ok(());
-                    }
-                    // Volt Replay: the X button or the file's end is not a
-                    // lost connection. Straight back to the title screen —
-                    // no disconnect screen, no auto-reconnect offer.
-                    if self.remote.as_ref().is_some_and(|r| r.replay.is_some()) {
-                        self.leave_server(None)?;
-                        if let Some(title) = self.title.as_mut() {
-                            title.mode = horizon_client::title::Mode::Main;
-                        }
                         return Ok(());
                     }
                     let retry = self.reconnect_after(&reason, from_server);
@@ -4002,18 +3768,7 @@ impl Game<'_> {
                 }
                 3 => {
                     let mode = p.param as i32;
-                    // Volt Replay's free camera stays in spectator; the
-                    // recorded mode is remembered for the recorded view.
-                    let freecam = self
-                        .remote
-                        .as_ref()
-                        .and_then(|r| r.replay.as_ref())
-                        .is_some_and(|rp| {
-                            !rp.control.pov.load(std::sync::atomic::Ordering::Relaxed)
-                        });
-                    if !freecam {
-                        self.set_mode_id(mode);
-                    }
+                    self.set_mode_id(mode);
                     if let Some(r) = self.remote.as_mut() {
                         r.game_mode = mode;
                     }
@@ -4147,7 +3902,12 @@ impl Game<'_> {
                 let menu = self
                     .remote
                     .as_ref()
-                    .and_then(|r| r.builtin.get("minecraft:menu")?.name(p.menu).map(str::to_owned))
+                    .and_then(|r| {
+                        r.builtin
+                            .get("minecraft:menu")?
+                            .name(p.menu)
+                            .map(str::to_owned)
+                    })
                     .unwrap_or_else(|| format!("menu#{}", p.menu));
                 self.trace_join(format!("screen {menu}"));
                 self.remote_open_screen(p);
@@ -4709,6 +4469,10 @@ impl Game<'_> {
     /// `PlayerInfo.getSkin` for every player entity, including NPCs that are
     /// never in the tab list: resolve each profile's textures and give the
     /// level's player models their skin.
+    /// The downloaded skin texture of a player, if it is ready.
+    pub(super) fn remote_skin_of(&self, uuid: u128) -> Option<String> {
+        self.remote.as_ref()?.skins.get(&uuid).cloned()
+    }
     pub(super) fn update_remote_skins(&mut self) {
         let Some(r) = self.remote.as_mut() else {
             return;
@@ -4769,9 +4533,11 @@ impl Game<'_> {
             // on offline-mode servers CustomSkinLoader / Ely.by unsigned lookups are also permitted.
             let skin = {
                 let mut downloads = self.skin_downloads.borrow_mut();
-                horizon_client::skins::lookup(&textures, online_mode && uuid != local, |kind, url| {
-                    downloads.state(kind, url)
-                })
+                horizon_client::skins::lookup(
+                    &textures,
+                    online_mode && uuid != local,
+                    |kind, url| downloads.state(kind, url),
+                )
             };
             if let Some(skin) = skin {
                 if textures.slim {
@@ -5297,187 +5063,9 @@ impl Game<'_> {
             .unwrap_or(p.target);
         (self.yaw, self.pitch) = look_at_rotation(from, to);
     }
-    /// Volt Replay: drive the recorded view (or the free camera's body)
-    /// each frame, interpolating between the recorded movement packets at
-    /// the playback clock.
-    pub(super) fn replay_frame(&mut self) {
-        use std::sync::atomic::Ordering::Relaxed;
-        // Before the login teleport makes the player there is nothing to
-        // drive, and the POV <-> free flip must not be consumed yet (the
-        // spectator switch would be overwritten by the login's mode).
-        if self.player.is_none() {
-            return;
-        }
-        let Some(r) = self.remote.as_mut() else { return };
-        let Some(rp) = r.replay.as_mut() else { return };
-        let control = rp.control.clone();
-        let t = control.time_ms.load(Relaxed);
-        let pov = control.pov.load(Relaxed);
-        let switched = rp.was_pov != pov;
-        rp.was_pov = pov;
-        while rp.poses.len() > 2 && rp.poses[1].0.saturating_add(1500) < t {
-            rp.poses.pop_front();
-        }
-        let pose = {
-            let poses = &rp.poses;
-            match poses.iter().position(|(at, ..)| *at >= t) {
-                Some(0) => poses.front().map(|&(_, p, yaw, pitch)| (p, yaw, pitch)),
-                Some(i) => {
-                    let (t0, p0, y0, pi0) = poses[i - 1];
-                    let (t1, p1, y1, pi1) = poses[i];
-                    let f = if t1 > t0 {
-                        (f64::from(t.saturating_sub(t0)) / f64::from(t1 - t0)).clamp(0.0, 1.0)
-                    } else {
-                        1.0
-                    };
-                    let lerp = |a: f64, b: f64| a + (b - a) * f;
-                    let fa = f as f32;
-                    let angle = |a: f32, b: f32| {
-                        let mut d = (b - a) % 360.0;
-                        if d > 180.0 {
-                            d -= 360.0;
-                        }
-                        if d < -180.0 {
-                            d += 360.0;
-                        }
-                        a + d * fa
-                    };
-                    Some((
-                        [lerp(p0[0], p1[0]), lerp(p0[1], p1[1]), lerp(p0[2], p1[2])],
-                        angle(y0, y1),
-                        pi0 + (pi1 - pi0) * fa,
-                    ))
-                }
-                None => poses.back().map(|&(_, p, yaw, pitch)| (p, yaw, pitch)),
-            }
-        };
-        // Camera path playback: the free camera glides through the user's
-        // keyframes on the flight's own wall clock (the replay clock only
-        // drives the world, so pause or timelapse underneath and the
-        // camera still flies smoothly).
-        let path_cam = if !pov && rp.cam_path {
-            let elapsed = rp
-                .path_started
-                .map(|s| s.elapsed().as_millis().min(u128::from(u32::MAX)) as u32)
-                .unwrap_or(0);
-            let end = rp.cam_keys.last().map(|k| k.ms).unwrap_or(0);
-            if elapsed >= end {
-                // The flight is over: park at the last keyframe and hand
-                // the camera back to free flight.
-                rp.cam_path = false;
-                rp.path_started = None;
-                control.flying.store(false, Relaxed);
-                rp.note = Some((
-                    "Camera path finished.".to_string(),
-                    std::time::Instant::now(),
-                ));
-                horizon_client::replay::sample_cam_path(&rp.cam_keys, end)
-            } else {
-                horizon_client::replay::sample_cam_path(&rp.cam_keys, elapsed)
-            }
-        } else {
-            None
-        };
-        let body = rp.body;
-        let profile = (r.profile, r.profile_name.clone());
-        let recorded_mode = r.game_mode;
-        if pov {
-            if switched {
-                // Free camera ends: back to the recorded view and mode.
-                self.set_mode_id(recorded_mode);
-                if body {
-                    self.remove_entity(REPLAY_BODY_ID);
-                    if let Some(r) = self.remote.as_mut() {
-                        r.level_players.remove(&REPLAY_BODY_ID);
-                        r.level_player_names.remove(&REPLAY_BODY_ID);
-                        r.level_player_textures.remove(&REPLAY_BODY_ID);
-                        if let Some(rp) = r.replay.as_mut() {
-                            rp.body = false;
-                        }
-                    }
-                }
-            }
-            if let Some((p, yaw, pitch)) = pose {
-                if let Some(player) = self.player.as_mut() {
-                    player.position = Vec3::new(p[0], p[1], p[2]);
-                    player.velocity = Vec3::ZERO;
-                }
-                self.yaw = yaw;
-                self.pitch = pitch;
-            }
-        } else {
-            if switched {
-                // Free camera: spectator flight, through walls, unseen.
-                self.set_mode_id(3);
-            }
-            // The keyframe path drives the camera even while the pose
-            // buffer is still refilling (right after a seek).
-            if let Some((p, yaw, pitch)) = path_cam {
-                if let Some(player) = self.player.as_mut() {
-                    player.position = Vec3::new(p[0], p[1], p[2]);
-                    player.velocity = Vec3::ZERO;
-                }
-                self.yaw = yaw;
-                self.pitch = pitch;
-            }
-            let Some((p, yaw, pitch)) = pose else { return };
-            if !body {
-                // The recorder appears as its own player, with its skin
-                // from the recorded player list.
-                if let Some(r) = self.remote.as_mut() {
-                    r.level_players.insert(REPLAY_BODY_ID, profile.0);
-                    r.level_player_names.insert(REPLAY_BODY_ID, profile.1.clone());
-                }
-                self.spawn_entity(REPLAY_BODY_ID, "minecraft:player", p, [yaw, pitch, yaw]);
-                if let Some(r) = self.remote.as_mut()
-                    && let Some(rp) = r.replay.as_mut()
-                {
-                    rp.body = true;
-                }
-                // Director's view: step the camera back along the recorded
-                // sight line so the body is in frame from the first moment
-                // instead of the camera sitting inside the model.
-                let yr = f64::from(yaw.to_radians());
-                let pr = f64::from(pitch.to_radians());
-                if let Some(player) = self.player.as_mut() {
-                    player.position = Vec3::new(
-                        p[0] + yr.sin() * pr.cos() * 4.0,
-                        p[1] + pr.sin() * 4.0 + 1.6,
-                        p[2] - yr.cos() * pr.cos() * 4.0,
-                    );
-                    player.velocity = Vec3::ZERO;
-                }
-                // Aim down at the body's eyes from up there.
-                let dy = 4.0 * pr.sin() + 1.6;
-                let horiz = (4.0 * pr.cos()).abs().max(0.001);
-                self.yaw = yaw;
-                self.pitch = ((dy / (horiz * horiz + dy * dy).sqrt()).asin().to_degrees()
-                    as f32)
-                    .clamp(-89.0, 89.0);
-            }
-            // From here the recorded poses move the body through
-            // `move_entity` (Event::ReplayPose), exactly like a live
-            // player's movement packets: per-frame position writes here
-            // fought the tick interpolation and froze the walk animation.
-        }
-    }
-    /// Playback control when a replay is being watched.
-    pub(super) fn replay_control(&self) -> Option<Arc<horizon_client::replay::Control>> {
-        Some(self.remote.as_ref()?.replay.as_ref()?.control.clone())
-    }
     /// ClientPacketListener.handleMovePlayer.
     fn remote_teleport(&mut self, p: &play::PlayerPosition) -> Result<()> {
         use play::relative as rel;
-        // Volt Replay's free camera: the recorded view's teleports must not
-        // yank the detached camera around. The first teleport still lands:
-        // it is the one that makes the player.
-        if let Some(r) = self.remote.as_ref()
-            && let Some(rp) = r.replay.as_ref()
-            && !rp.control.pov.load(std::sync::atomic::Ordering::Relaxed)
-            && self.player.is_some()
-        {
-            return Ok(());
-        }
         let current = self
             .player
             .as_ref()

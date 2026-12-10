@@ -45,6 +45,8 @@ mod documents;
 mod exit_reports;
 #[path = "android/gallery.rs"]
 mod gallery;
+#[path = "android/maps.rs"]
+mod maps;
 #[path = "android/native_ime.rs"]
 mod native_ime;
 #[path = "android/performance.rs"]
@@ -63,8 +65,7 @@ mod search_queue;
 mod secure_store;
 #[path = "android/shader_catalog.rs"]
 mod shader_catalog;
-#[path = "android/skin_preview.rs"]
-mod skin_preview;
+use horizon_client::skin_preview;
 #[path = "android/volt_accounts.rs"]
 mod volt_accounts;
 #[path = "android/volt_updater.rs"]
@@ -188,13 +189,7 @@ pub(crate) fn android_arguments() -> horizon_client::Result<Vec<String>> {
         // Offline identity must never override a licensed session's profile.
         args.extend(["--name".into(), config.name.clone()]);
     }
-    if !config.replay.is_empty() {
-        // Volt Replay: watch the chosen recording instead of joining.
-        args.extend(["--replay".into(), config.replay.clone()]);
-        if config.replay_export {
-            args.extend(["--replay-export".into(), "1".into()]);
-        }
-    } else if !config.server.is_empty() {
+    if !config.server.is_empty() {
         args.extend(["--server".into(), config.server.clone()]);
     }
     if !PUBLIC_BUILD {
@@ -339,6 +334,8 @@ pub(crate) fn wait_for_engine_data() {
 
 #[unsafe(no_mangle)]
 fn android_main(app: AndroidApp) {
+    // CurseForge's key is joined from its masked pieces only when first used.
+    browser::curseforge::set_key_provider(horizon_client::cf_key::get);
     let generation = ACTIVE_GENERATION.fetch_add(1, std::sync::atomic::Ordering::AcqRel) + 1;
     let _main_guard = MAIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     use winit::platform::android::activity::input::Axis;

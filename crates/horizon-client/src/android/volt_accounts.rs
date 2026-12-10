@@ -86,6 +86,22 @@ impl Default for VoltAccount {
 }
 
 impl VoltAccount {
+    /// The default look an account without a skin shows: Steve, or Alex once
+    /// the player picks the slim model. Accounts with a skin of their own
+    /// (and online accounts, whose skin comes from their profile) keep the
+    /// default their uuid gives.
+    pub fn preview_uuid(&self) -> u128 {
+        if self.provider == AccountProvider::Offline && !self.has_custom_skin {
+            if self.slim {
+                crate::skin_preview::DEFAULT_ALEX
+            } else {
+                crate::skin_preview::DEFAULT_STEVE
+            }
+        } else {
+            self.uuid_u128()
+        }
+    }
+
     pub fn uuid_u128(&self) -> u128 {
         horizon_client::auth::parse_uuid(&self.uuid_hex)
             .unwrap_or_else(|| horizon_protocol::crypto::offline_uuid(&self.name))

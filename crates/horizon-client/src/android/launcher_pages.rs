@@ -5,44 +5,45 @@ use winit::{
     keyboard::{KeyCode, PhysicalKey},
 };
 
-/// VOLT's palette: obsidian surfaces with an electric violet accent.
+/// VOLT's palette: dark charcoal surfaces with a grass-green accent, like the
+/// official Minecraft launcher.
 pub(crate) mod theme {
     #![allow(non_snake_case)]
     use horizon_client::ui_theme::color::{hex, lerp};
     use std::cell::Cell;
-    thread_local! { static ACCENT: Cell<u32> = const { Cell::new(horizon_client::volt_world::VIOLET) }; }
+    thread_local! { static ACCENT: Cell<u32> = const { Cell::new(horizon_client::volt_world::GOLD) }; }
     pub fn set(accent: u32) {
         ACCENT.with(|cell| cell.set(accent & 0xffffff));
     }
     fn accent() -> u32 { hex(ACCENT.with(|cell| cell.get()), 255) }
-    pub fn BG() -> u32 { hex(0x07040f, 255) }
-    pub fn BACKDROP() -> u32 { hex(0x07040f, 225) }
-    pub fn RAIL() -> u32 { hex(0x0b0716, 238) }
-    pub fn CARD() -> u32 { hex(0x120c22, 232) }
-    pub fn CARD_INNER() -> u32 { hex(0x1d1434, 238) }
-    pub fn HOVER() -> u32 { hex(0x32245a, 242) }
+    pub fn BG() -> u32 { hex(0x0c0d0e, 255) }
+    pub fn BACKDROP() -> u32 { hex(0x0c0d0e, 225) }
+    pub fn RAIL() -> u32 { hex(0x121314, 238) }
+    pub fn CARD() -> u32 { hex(0x1a1c1e, 232) }
+    pub fn CARD_INNER() -> u32 { hex(0x232628, 238) }
+    pub fn HOVER() -> u32 { hex(0x30363a, 242) }
     pub fn HERO_BG() -> u32 { CARD() }
     pub fn HERO_GLOW() -> u32 { lerp(CARD(), accent(), 0.30) }
     pub fn HERO_GLOW_SOFT() -> u32 { lerp(CARD(), accent(), 0.16) }
-    pub fn BORDER() -> u32 { hex(0x45327a, 255) }
+    pub fn BORDER() -> u32 { hex(0x3b4247, 255) }
     pub fn BORDER_CRIMSON() -> u32 { lerp(BORDER(), accent(), 0.45) }
     pub fn CRIMSON() -> u32 { accent() }
     pub fn CRIMSON_BRIGHT() -> u32 { lerp(accent(), hex(0xffffff, 255), 0.45) }
     pub fn CRIMSON_SOFT() -> u32 { (accent() & 0x00ffffff) | (72u32 << 24) }
     pub fn CRIMSON_BADGE() -> u32 { (accent() & 0x00ffffff) | (56u32 << 24) }
     pub fn ON_CRIMSON() -> u32 { hex(0xffffff, 255) }
-    pub fn TEXT() -> u32 { hex(0xf4efff, 255) }
-    pub fn MUTED() -> u32 { hex(0xbdb0dc, 255) }
-    pub fn DIM() -> u32 { hex(0x8d80ad, 255) }
+    pub fn TEXT() -> u32 { hex(0xf2f4f3, 255) }
+    pub fn MUTED() -> u32 { hex(0xb6bdb9, 255) }
+    pub fn DIM() -> u32 { hex(0x848b88, 255) }
     pub fn ONLINE() -> u32 { hex(0x7cf2a0, 255) }
     pub fn STATUS_BAD() -> u32 { hex(0xff8f9f, 255) }
-    pub fn GLASS() -> u32 { hex(0x120c22, 226) }
-    pub fn GLASS_INNER() -> u32 { hex(0x2a1d4a, 200) }
-    pub fn GLASS_BORDER() -> u32 { hex(0x45327a, 255) }
+    pub fn GLASS() -> u32 { hex(0x1a1c1e, 226) }
+    pub fn GLASS_INNER() -> u32 { hex(0x2a2e30, 200) }
+    pub fn GLASS_BORDER() -> u32 { hex(0x3b4247, 255) }
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) enum HomeTab { Overview, Worlds, Multiplayer, Screenshots, Replays, Console }
+pub(crate) enum HomeTab { Overview, Worlds, Multiplayer, Screenshots, Console }
 
 /// What the full-screen photo viewer shows, over every launcher page.
 #[derive(Clone)]
@@ -51,13 +52,6 @@ pub(crate) struct PhotoView {
     /// The photo cache key (stable per picture version).
     pub key: String,
     pub source: crate::photo_cache::Source,
-}
-
-/// The cover picture saved beside a replay (`<file>.png`).
-pub(crate) fn replay_cover_path(replay: &std::path::Path) -> std::path::PathBuf {
-    let mut name = replay.as_os_str().to_owned();
-    name.push(".png");
-    std::path::PathBuf::from(name)
 }
 
 /// The world folders under `saves`, sorted, as the Worlds grid shows them.
@@ -101,7 +95,7 @@ fn draw_photo_thumb(
             glyph,
             x + w * 0.5,
             y + h * 0.5,
-            horizon_client::ui_theme::color::hex(0xc9cfdb, 70),
+            horizon_client::ui_theme::color::hex(0xcdd7d2, 70),
         );
     }
 }
@@ -124,14 +118,9 @@ pub(crate) enum Action {
     CycleAccent,
     ConnectServer(usize),
     SaveServer,
-    WatchReplay(usize),
-    ExportReplay(usize),
-    DeleteReplay(usize),
     DeleteRecording(usize),
     /// Browse the recordings folder in the system Files app.
     OpenCaptures,
-    ToggleVoltReplay,
-    ToggleReplayButton,
     PatchNotes,
     Page(Page),
     Play,
@@ -146,11 +135,10 @@ pub(crate) enum Action {
     /// A catalog card's own page: About, screenshots and Download.
     OpenDetail(usize),
     CloseDetail,
-    /// Full-screen pictures: a screenshot, a world icon, a replay cover, a
+    /// Full-screen pictures: a screenshot, a world icon, a
     /// catalog gallery shot. Closed by `ClosePhoto`.
     ViewScreenshot(usize),
     ViewWorld(usize),
-    ViewReplayCover(usize),
     ViewGalleryImage(usize),
     ClosePhoto,
     Import(horizon_client::content_files::Kind),
@@ -165,8 +153,6 @@ pub(crate) enum Action {
     ExportPerformance,
     ExportDiagnostics,
     Account,
-    AboutWebsite,
-    AboutOwner,
     CheckUpdates,
     AccountProviderTab(crate::volt_accounts::AccountProvider),
     SelectVoltAccount(usize),
@@ -177,6 +163,11 @@ pub(crate) enum Action {
     ElyRegister,
     ToggleSlimModel,
     ToggleServerSkinSync,
+    ChooseWallpaper,
+    ResetWallpaper,
+    SetupPickBackground,
+    AckEditionNotice,
+    SetupSkipBackground,
     ImportSkinPng,
     ImportCapePng,
     FetchSkinByUsername,
@@ -216,6 +207,12 @@ pub(crate) enum Action {
     PerformanceHints,
     GpuProfile,
     ImportControl,
+    /// Maps page: pick a map ZIP and unpack it into the single-player worlds.
+    ImportMap,
+    /// Maps page: search CurseForge's maps with the typed text.
+    MapSearch,
+    /// Maps page: download search result `n` and install it.
+    MapDownload(usize),
     ControlLayouts,
     ChooseControlLayout(usize),
     DeleteControlPreset(usize),
@@ -254,6 +251,15 @@ enum BtnStyle {
     Secondary,
     CrimsonOutline,
     Subtle,
+}
+
+/// 1234 -> "1.2k", 2500000 -> "2.5M".
+fn compact_count(n: u64) -> String {
+    match n {
+        0..=999 => n.to_string(),
+        1_000..=999_999 => format!("{:.1}k", n as f32 / 1_000.0),
+        _ => format!("{:.1}M", n as f32 / 1_000_000.0),
+    }
 }
 
 fn text_vcenter(y: f32, h: f32, size: f32) -> f32 {
@@ -579,6 +585,13 @@ fn draw_page_icon(ui: &mut Ui, page: Page, cx: f32, cy: f32, col: u32) {
             ui.rounded(cx - 8.5, cy - 1.0, 2.0, 2.0, 1.0, col);
             ui.rounded(cx + 6.5, cy - 1.0, 2.0, 2.0, 1.0, col);
         }
+        Page::Maps => {
+            // A folded map: a card with a pin dot and a path.
+            ui.border(cx - 8.0, cy - 6.5, 16.0, 13.0, 2.5, col);
+            ui.rounded(cx - 1.0, cy - 6.0, 2.0, 12.0, 1.0, col);
+            ui.rounded(cx - 4.0, cy - 3.0, 3.0, 3.0, 1.5, col);
+            ui.rounded(cx + 2.5, cy + 1.0, 3.0, 3.0, 1.5, col);
+        }
         Page::Controls => {
             // Gamepad: rounded body, D-pad cross left, two action dots right
             ui.border(cx - 8.5, cy - 5.5, 17.0, 11.0, 5.0, col);
@@ -714,16 +727,6 @@ fn draw_tile_icon(ui: &mut Ui, kind: u8, cx: f32, cy: f32, col: u32) {
                 ui.rounded(cx - 8.0, cy - 6.0 + i as f32 * 5.5, *lw, 2.4, 1.2, col);
             }
         }
-        // Replays: a filmstrip frame with sprocket holes.
-        5 => {
-            ui.border(cx - 9.0, cy - 6.5, 18.0, 13.0, 3.0, col);
-            for i in 0..3 {
-                let hy = cy - 5.0 + i as f32 * 4.0;
-                ui.rounded(cx - 7.0, hy, 2.2, 2.2, 1.1, col);
-                ui.rounded(cx + 4.8, hy, 2.2, 2.2, 1.1, col);
-            }
-            ui.rounded(cx - 2.2, cy - 3.0, 4.4, 6.0, 1.4, col);
-        }
         // Boost/settings bolt: a simple two-part lightning mark.
         _ => {
             ui.rounded(cx - 1.0, cy - 8.0, 4.5, 8.5, 1.5, col);
@@ -772,6 +775,18 @@ fn draw_account_chip(
     targets.push((rect, Action::Page(Page::Account)));
 }
 
+/// Present once the first-run background question has been answered.
+pub(super) const BACKGROUND_SETUP_MARKER: &str = "background-setup.done";
+pub(super) const EDITION_NOTICE_MARKER: &str = "rust-edition-notice.done";
+
+/// The wallpaper the launcher ships with.
+const DEFAULT_WALLPAPER: &[u8] = include_bytes!("default-wallpaper.jpg");
+
+/// Where the launcher keeps the wallpaper the player picked.
+fn wallpaper_path(home: &std::path::Path) -> std::path::PathBuf {
+    home.join("launcher-wallpaper.png")
+}
+
 /// What each home and hotbar destination does.
 fn hot_action(hot: horizon_client::volt_world::Hot) -> Action {
     use horizon_client::volt_world::Hot;
@@ -785,16 +800,8 @@ fn hot_action(hot: horizon_client::volt_world::Hot) -> Action {
         Hot::Shaders => Action::Page(Page::Shaders),
         Hot::Controls => Action::Page(Page::Controls),
         Hot::Mouse => Action::Page(Page::Mouse),
-        Hot::Files => Action::Page(Page::Installed),
         Hot::Settings => Action::Page(Page::Settings),
         Hot::Worlds => Action::HomeTab(HomeTab::Worlds),
-        Hot::Servers => Action::HomeTab(HomeTab::Multiplayer),
-        Hot::Replays => Action::HomeTab(HomeTab::Replays),
-        Hot::Shots => Action::HomeTab(HomeTab::Screenshots),
-        Hot::Logs => Action::HomeTab(HomeTab::Console),
-        Hot::Boost => Action::OpenVoltBoost,
-        Hot::VoltTools => Action::Page(Page::VoltSettings),
-        Hot::PatchNotes => Action::PatchNotes,
     }
 }
 
@@ -890,9 +897,10 @@ impl DrawCtx<'_> {
         let selected = match self.catalog.page {
             Page::Play => Hot::Home,
             Page::Mods => Hot::Mods,
-            Page::Installed => Hot::Files,
+            Page::Installed => Hot::Home,
             Page::Packs => Hot::Packs,
             Page::Shaders => Hot::Shaders,
+            Page::Maps => Hot::Worlds,
             Page::Controls => Hot::Controls,
             Page::Mouse => Hot::Mouse,
             Page::Account => Hot::Account,
@@ -944,9 +952,7 @@ impl DrawCtx<'_> {
             let tx = 10.0 + i as f32 * tab_w;
             let prox = (1.0 - (self.sidebar_anim - i as f32).abs()).clamp(0.0, 1.0);
             let label = match page {
-                Page::Installed => "Files",
-                Page::VoltSettings => "Volt",
-                Page::Settings => "Setup",
+                Page::Account => "Accounts",
                 _ => page.name(),
             };
             let rect = [tx + 1.0, 56.0, tab_w - 2.0, 32.0];
@@ -984,7 +990,6 @@ impl DrawCtx<'_> {
                 HomeTab::Worlds => "Worlds",
                 HomeTab::Multiplayer => "Multiplayer",
                 HomeTab::Screenshots => "Captures",
-                HomeTab::Replays => "Replays",
                 _ => "Launcher log",
             };
             ui.text(Face::Display, 21.0, x + 106.0, y + 5.0, theme::TEXT(), title);
@@ -1045,21 +1050,37 @@ impl DrawCtx<'_> {
         };
         let layout = world::home(ui, w, h, self.idle_phase,
             self.catalog.config.launcher_accent, &view);
-        let default_uuid = self.volt_accounts.active().map(|a| a.uuid_u128()).unwrap_or(0);
-        crate::skin_preview::draw_player_3d(
-            ui,
-            layout.avatar,
-            self.preview_yaw,
-            self.preview_pitch,
-            self.idle_phase,
-            self.preview_vel_yaw,
-            2,
-            3,
-            self.volt_accounts.active_skin_preview(),
-            self.volt_accounts.active_cape_preview(),
-            default_uuid,
-        );
-        *self.preview_rect = Some(layout.avatar);
+        // The game's own main menu shows this same player and skin.
+        {
+            let uuid = self.volt_accounts.active().map(|a| a.preview_uuid()).unwrap_or(crate::skin_preview::DEFAULT_STEVE);
+            let skin = self.volt_accounts.active_skin_preview();
+            let cape = self.volt_accounts.active_cape_preview();
+            horizon_client::skins::set_menu_player(
+                view.player,
+                uuid,
+                skin.filter(|s| s.rgba.len() == 64 * 64 * 4)
+                    .map(|s| (s.rgba.as_slice(), s.slim, s.hash)),
+                cape.filter(|c| c.rgba.len() == 64 * 64 * 4)
+                    .map(|c| (c.rgba.as_slice(), c.hash)),
+            );
+        }
+        if let Some(avatar) = layout.avatar {
+            let default_uuid = self.volt_accounts.active().map(|a| a.preview_uuid()).unwrap_or(crate::skin_preview::DEFAULT_STEVE);
+            crate::skin_preview::draw_player_3d(
+                ui,
+                avatar,
+                self.preview_yaw,
+                self.preview_pitch,
+                self.idle_phase,
+                self.preview_vel_yaw,
+                2,
+                3,
+                self.volt_accounts.active_skin_preview(),
+                self.volt_accounts.active_cape_preview(),
+                default_uuid,
+            );
+            *self.preview_rect = Some(avatar);
+        }
         for (rect, hot) in layout.targets {
             let target = (rect, hot_action(hot));
             flash_pressed(ui, rect, target.1);
@@ -1224,7 +1245,7 @@ impl DrawCtx<'_> {
                     }
                     if !has_icon {
                         draw_tile_icon(ui, 1, icon[0] + 18.0, icon[1] + 18.0,
-                            horizon_client::ui_theme::color::hex(0xc9cfdb, 90));
+                            horizon_client::ui_theme::color::hex(0xcdd7d2, 90));
                     }
                     let tx0 = row[0] + 52.0;
                     let title = ui.fit_text(Face::LauncherMedium, 13.0, &server.name, row[2] - 64.0);
@@ -1307,69 +1328,6 @@ impl DrawCtx<'_> {
                     }
                 }
                 let bounds = [ui.to_batch(x), ui.to_batch(top), ui.to_batch(x+w), ui.to_batch(bottom)];
-                ui.batch_mut().clip_since(start, bounds[0], bounds[1], bounds[2], bounds[3]);
-            }
-            HomeTab::Replays => {
-                ui.text(Face::LauncherMedium, 15.0, x + 8.0, y + 8.0, theme::TEXT(), "Volt Replays");
-                let replays = &self.catalog.replays;
-                let summary = if replays.is_empty() {
-                    "No replays yet. Turn on Replay Recording in Volt Settings > Volt QoL, play, and your sessions appear here.".to_owned()
-                } else {
-                    format!("{} recorded sessions \u{2022} Tap one to watch it", replays.len())
-                };
-                let summary = ui.fit_text(Face::LauncherRegular, 12.5, &summary, w - 16.0);
-                ui.text(Face::LauncherRegular, 12.5, x + 8.0, y + 34.0, theme::MUTED(), &summary);
-                let top = y + 58.0;
-                let bottom = y + h;
-                let max = (replays.len() as f32 * 54.0 - (bottom - top).max(0.0)).max(0.0);
-                self.catalog.scroll = self.catalog.scroll.clamp(0.0, max);
-                *self.list_view = Some([top, bottom, max]);
-                let replay_dir = self.catalog.config.game_home(self.home).join("replays");
-                let start = ui.batch_mut().vertices.len();
-                for (i, replay) in replays.iter().enumerate() {
-                    let row_y = top + i as f32 * 54.0 - self.catalog.scroll;
-                    let row = [x + 8.0, row_y, w - 16.0, 48.0];
-                    if row_y < top || row_y + 48.0 > bottom { continue; }
-                    ui.rounded(row[0], row[1], row[2], row[3], 12.0, theme::GLASS_INNER());
-                    // The session's cover picture, when one was saved beside it.
-                    let cover = replay_cover_path(&replay_dir.join(&replay.file_name));
-                    let tile = [row[0] + 5.0, row_y + 5.0, 68.0, 38.0];
-                    if cover.is_file() {
-                        draw_photo_thumb(
-                            ui,
-                            self.photos,
-                            4 + (i % 24),
-                            &crate::photo_cache::file_key(&cover),
-                            &crate::photo_cache::Source::File(cover),
-                            tile,
-                            5,
-                        );
-                        self.targets.push((tile, Action::ViewReplayCover(i)));
-                    } else {
-                        ui.rounded(tile[0], tile[1], tile[2], tile[3], 8.0, theme::HERO_BG());
-                        draw_tile_icon(ui, 5, tile[0] + tile[2] * 0.5, tile[1] + tile[3] * 0.5,
-                            horizon_client::ui_theme::color::hex(0xc9cfdb, 90));
-                    }
-                    let title = if replay.server.is_empty() { &replay.file_name } else { &replay.server };
-                    let title = ui.fit_text(Face::LauncherMedium, 13.0, title, row[2] - 280.0);
-                    ui.text(Face::LauncherMedium, 13.0, row[0] + 82.0, row[1] + 4.0, theme::TEXT(), &title);
-                    let mib = replay.size as f32 / (1024.0 * 1024.0);
-                    let sub = format!(
-                        "{} \u{2022} {} \u{2022} {:.1} MiB",
-                        horizon_client::replay::format_time(replay.duration_ms),
-                        replay.name,
-                        mib,
-                    );
-                    let sub = ui.fit_text(Face::LauncherRegular, 11.5, &sub, row[2] - 200.0);
-                    ui.text(Face::LauncherRegular, 11.5, row[0] + 12.0, row[1] + 25.0, theme::MUTED(), &sub);
-                    let watch = [row[0] + row[2] - 184.0, row[1] + 8.0, 70.0, 32.0];
-                    styled_button(ui, self.targets, watch, "Watch", Action::WatchReplay(i), BtnStyle::Primary, true);
-                    let export = [row[0] + row[2] - 106.0, row[1] + 8.0, 48.0, 32.0];
-                    styled_button(ui, self.targets, export, "MP4", Action::ExportReplay(i), BtnStyle::Secondary, true);
-                    let del = [row[0] + row[2] - 50.0, row[1] + 8.0, 42.0, 32.0];
-                    styled_button(ui, self.targets, del, "Del", Action::DeleteReplay(i), BtnStyle::Secondary, true);
-                }
-                let bounds = [ui.to_batch(x), ui.to_batch(top), ui.to_batch(x + w), ui.to_batch(bottom)];
                 ui.batch_mut().clip_since(start, bounds[0], bounds[1], bounds[2], bounds[3]);
             }
             HomeTab::Console => {
@@ -2160,7 +2118,33 @@ impl DrawCtx<'_> {
 
                     let desc_y = if compact { y + 38.0 } else { y + 64.0 };
                     let desc_w = (card_w - (text_x - x) - 14.0).max(80.0);
-                    let lines = wrap_lines(ui, Face::LauncherRegular, 12.5, &p.summary, desc_w, 2);
+                    // A native mod that is not compiled into this APK cannot run: say so on the card.
+                    let native_blocked = crate::catalog::source_only_mod(p)
+                        && !self.catalog.bundled_mods.contains(&p.id);
+                    let lines = wrap_lines(
+                        ui,
+                        Face::LauncherRegular,
+                        12.5,
+                        &p.summary,
+                        desc_w,
+                        if native_blocked { 1 } else { 2 },
+                    );
+                    if native_blocked {
+                        let warn = ui.fit_text(
+                            Face::LauncherMedium,
+                            11.5,
+                            "Native mod: will NOT run unless compiled in. Rust code.",
+                            desc_w,
+                        );
+                        ui.text(
+                            Face::LauncherMedium,
+                            11.5,
+                            text_x,
+                            desc_y + 19.0,
+                            theme::CRIMSON(),
+                            &warn,
+                        );
+                    }
                     for (li, line) in lines.iter().enumerate() {
                         ui.text(
                             Face::LauncherRegular,
@@ -2233,7 +2217,7 @@ impl DrawCtx<'_> {
                             12.5,
                             btn_rect,
                             theme::MUTED(),
-                            ".hnmod: later",
+                            "Won't run",
                         );
                     } else if p.kind == crate::browser::Kind::Mod
                         && !cfg!(target_pointer_width = "64")
@@ -2332,8 +2316,25 @@ impl DrawCtx<'_> {
         let [cx, cy, cw, ch] = area;
         ui.text(Face::LauncherMedium, 18.0, cx, cy, theme::TEXT(), "Mods");
 
+        // Information only: the mod loaders this launcher does not run.
+        let notice = [cx, cy + 28.0, cw, 48.0];
+        ui.rounded(notice[0], notice[1], notice[2], notice[3], 8.0, theme::CARD_INNER());
+        ui.border(notice[0], notice[1], notice[2], notice[3], 8.0, theme::BORDER());
+        let lines = [
+            "Fabric: Not Supported",
+            "Forge: Not Supported",
+            "NeoForge: Not Supported",
+            "Mod Support: Not Available",
+        ];
+        for (i, line) in lines.into_iter().enumerate() {
+            let x = notice[0] + 12.0 + (i % 2) as f32 * (notice[2] - 24.0) / 2.0;
+            let y = notice[1] + 7.0 + (i / 2) as f32 * 18.0;
+            let fitted = ui.fit_text(Face::LauncherRegular, 11.5, line, (notice[2] - 24.0) / 2.0 - 6.0);
+            ui.text(Face::LauncherRegular, 11.5, x, y, theme::MUTED(), &fitted);
+        }
+
         // Toolbar: search field + All on / All off / Sort.
-        let bar_y = cy + 28.0;
+        let bar_y = cy + 28.0 + 56.0;
         let bar_h = 40.0;
         let btn_w = 76.0;
         let sort_w = 104.0;
@@ -2416,7 +2417,6 @@ impl DrawCtx<'_> {
         // One row model over the three kinds, filtered and sorted.
         #[derive(Clone, Copy)]
         enum Kind {
-            Replay,
             Bundled(usize),
             Woven(usize),
             /// One of the built-in Volt engine mods: always present, switched
@@ -2432,13 +2432,6 @@ impl DrawCtx<'_> {
                 || blurb.to_lowercase().contains(&query)
         };
         let mut rows: Vec<(Kind, bool, String)> = Vec::new();
-        if hit("Volt Replay", "Records your sessions replays timeline") {
-            rows.push((
-                Kind::Replay,
-                self.catalog.extras.volt_qol.replay_buffer,
-                "Volt Replay".to_owned(),
-            ));
-        }
         for (i, &(id, _, _)) in bundled.iter().enumerate() {
             let title = bundled_mod_title(id);
             if hit(title, bundled_mod_blurb(id)) {
@@ -2505,57 +2498,6 @@ impl DrawCtx<'_> {
             let dot = if enabled { theme::ONLINE() } else { theme::DIM() };
             ui.rounded(icon[0] + icon[2] - 11.0, icon[1] + 3.0, 8.0, 8.0, 4.0, dot);
             match kind {
-                Kind::Replay => {
-                    draw_centered_text(ui, Face::LauncherMedium, 18.0, icon, theme::CRIMSON(), "V");
-                    let title = ui.fit_text(Face::LauncherMedium, 14.0, "Volt Replay 1.0.0", text_w);
-                    ui.text(Face::LauncherMedium, 14.0, tx, ry + 10.0, theme::TEXT(), &title);
-                    let state = if enabled { "Recording on" } else { "Recording off" };
-                    let line = format!("Volt mod · Built into this APK · {state}");
-                    let line = ui.fit_text(Face::LauncherRegular, 11.0, &line, text_w);
-                    ui.text(Face::LauncherRegular, 11.0, tx, ry + 31.0, theme::DIM(), &line);
-                    let blurb = ui.fit_text(
-                        Face::LauncherRegular,
-                        11.0,
-                        "Records your sessions. Watch them from Home > Replays: timeline, speeds, free camera.",
-                        text_w,
-                    );
-                    ui.text(Face::LauncherRegular, 11.0, tx, ry + 46.0, theme::MUTED(), &blurb);
-                    if !self.catalog.busy() {
-                        let button = [cx + cw - 108.0, ry + 7.0, 98.0, 24.0];
-                        let first = self.targets.len();
-                        styled_button(
-                            ui,
-                            self.targets,
-                            button,
-                            if enabled { "Turn off" } else { "Turn on" },
-                            Action::ToggleVoltReplay,
-                            if enabled { BtnStyle::Secondary } else { BtnStyle::Primary },
-                            true,
-                        );
-                        if let Some(clipped) = super::gesture::clip_target_y(button, top, bottom) {
-                            self.targets[first].0 = clipped;
-                        } else {
-                            self.targets.truncate(first);
-                        }
-                        let btn2 = [cx + cw - 108.0, ry + 35.0, 98.0, 22.0];
-                        let btn_on = self.catalog.extras.volt_qol.replay_button;
-                        let first = self.targets.len();
-                        styled_button(
-                            ui,
-                            self.targets,
-                            btn2,
-                            if btn_on { "Button: On" } else { "Button: Off" },
-                            Action::ToggleReplayButton,
-                            if btn_on { BtnStyle::Primary } else { BtnStyle::Secondary },
-                            true,
-                        );
-                        if let Some(clipped) = super::gesture::clip_target_y(btn2, top, bottom) {
-                            self.targets[first].0 = clipped;
-                        } else {
-                            self.targets.truncate(first);
-                        }
-                    }
-                }
                 Kind::Bundled(i) => {
                     let (id, version, _) = bundled[i];
                     let initial: String = bundled_mod_title(id).chars().take(1).collect();
@@ -3012,6 +2954,131 @@ impl DrawCtx<'_> {
     /// Mouse Settings page does, straight from the dashboard, and writes them
     /// back to the profile's `horizon-touch.json` so the next launch uses
     /// them.
+    /// Maps: a ZIP you already have goes in at the top; below it, CurseForge's maps to search
+    /// and download. Both end in the single-player `saves/` folder.
+    fn draw_maps_page(&mut self, ui: &mut Ui, area: [f32; 4], compact: bool) {
+        let [cx, cy, cw, ch] = area;
+        let pad = if compact { 10.0 } else { 16.0 };
+        let view = crate::maps::view();
+        if !view.searched && !view.busy {
+            crate::maps::search(String::new());
+        }
+
+        // Import
+        ui.rounded(cx, cy, cw, 88.0, 12.0, theme::CARD());
+        ui.border(cx, cy, cw, 88.0, 12.0, theme::BORDER());
+        ui.text(Face::LauncherMedium, 16.0, cx + pad, cy + 10.0, theme::TEXT(), "Map Import");
+        let hint = ui.fit_text(
+            Face::LauncherRegular,
+            12.0,
+            "Pick a map .zip. It unpacks by itself into your single-player worlds.",
+            cw - pad * 2.0,
+        );
+        ui.text(Face::LauncherRegular, 12.0, cx + pad, cy + 32.0, theme::MUTED(), &hint);
+        styled_button(
+            ui,
+            self.targets,
+            [cx + pad, cy + 54.0, (cw - pad * 2.0).clamp(80.0, 220.0), 28.0],
+            "Import Map (ZIP)",
+            Action::ImportMap,
+            BtnStyle::Primary,
+            true,
+        );
+
+        // Search
+        let sy = cy + 100.0;
+        ui.text(
+            Face::LauncherMedium,
+            16.0,
+            cx + pad,
+            sy,
+            theme::TEXT(),
+            "Search Maps & Download",
+        );
+        let editing = self.catalog.editing == Some("search");
+        let srect = [cx + 8.0, sy + 26.0, (cw - 124.0).max(80.0), 34.0];
+        ui.rounded(srect[0], srect[1], srect[2], srect[3], 8.0, theme::CARD_INNER());
+        ui.border(
+            srect[0],
+            srect[1],
+            srect[2],
+            srect[3],
+            8.0,
+            if editing { theme::CRIMSON() } else { theme::BORDER() },
+        );
+        let placeholder = self.catalog.query.is_empty() && !editing;
+        let shown = if placeholder { "Search maps..." } else { self.catalog.query.as_str() };
+        let fit = ui.fit_text(Face::LauncherRegular, 13.5, shown, srect[2] - 24.0);
+        ui.text(
+            Face::LauncherRegular,
+            13.5,
+            srect[0] + 12.0,
+            text_vcenter(srect[1], srect[3], 13.5),
+            if placeholder { theme::DIM() } else { theme::TEXT() },
+            &fit,
+        );
+        self.targets.push((srect, Action::Field("search")));
+        styled_button(
+            ui,
+            self.targets,
+            [cx + cw - 108.0, srect[1], 100.0, 34.0],
+            if view.busy && view.downloading.is_none() { "..." } else { "Search" },
+            Action::MapSearch,
+            BtnStyle::Primary,
+            true,
+        );
+
+        // One line for what's happening: the maps' own message, else the last import's.
+        let mut status = view.status.clone();
+        if status.is_empty() {
+            status = self.catalog.status.clone();
+        }
+        if view.downloading.is_some() {
+            status = format!("{} ({:.0}%)", status, view.progress * 100.0);
+        }
+        let status = ui.fit_text(Face::LauncherRegular, 12.0, &status, cw - 16.0);
+        ui.text(Face::LauncherRegular, 12.0, cx + 8.0, sy + 66.0, theme::MUTED(), &status);
+
+        // Results, scrolling
+        let top = sy + 88.0;
+        let bottom = cy + ch;
+        let row_h = 64.0;
+        let max = (view.results.len() as f32 * (row_h + 6.0) - (bottom - top).max(0.0)).max(0.0);
+        self.catalog.scroll = self.catalog.scroll.clamp(0.0, max);
+        *self.list_view = Some([top, bottom, max]);
+        let start = ui.batch_mut().vertices.len();
+        for (i, hit) in view.results.iter().enumerate() {
+            let ry = top + i as f32 * (row_h + 6.0) - self.catalog.scroll;
+            if ry + row_h < top || ry > bottom {
+                continue;
+            }
+            let row = [cx + 8.0, ry, cw - 16.0, row_h];
+            ui.rounded(row[0], row[1], row[2], row[3], 12.0, theme::GLASS_INNER());
+            let text_w = (row[2] - 120.0).max(60.0);
+            let title = ui.fit_text(Face::LauncherMedium, 13.0, &hit.title, text_w);
+            ui.text(Face::LauncherMedium, 13.0, row[0] + 12.0, ry + 8.0, theme::TEXT(), &title);
+            let by = format!("by {} \u{2022} {} downloads", hit.author, compact_count(hit.downloads));
+            let by = ui.fit_text(Face::LauncherRegular, 11.0, &by, text_w);
+            ui.text(Face::LauncherRegular, 11.0, row[0] + 12.0, ry + 28.0, theme::MUTED(), &by);
+            let about = ui.fit_text(Face::LauncherRegular, 11.0, &hit.summary, text_w);
+            ui.text(Face::LauncherRegular, 11.0, row[0] + 12.0, ry + 44.0, theme::DIM(), &about);
+            if ry >= top - 4.0 && ry + row_h <= bottom + 4.0 {
+                let label = if view.downloading == Some(i) { "..." } else { "Download" };
+                styled_button(
+                    ui,
+                    self.list_targets,
+                    [row[0] + row[2] - 100.0, ry + 16.0, 92.0, 32.0],
+                    label,
+                    Action::MapDownload(i),
+                    BtnStyle::Secondary,
+                    true,
+                );
+            }
+        }
+        let bounds = [ui.to_batch(cx), ui.to_batch(top), ui.to_batch(cx + cw), ui.to_batch(bottom)];
+        ui.batch_mut().clip_since(start, bounds[0], bounds[1], bounds[2], bounds[3]);
+    }
+
     fn draw_mouse_page(&mut self, ui: &mut Ui, area: [f32; 4], compact: bool) {
         let [cx, cy, cw, ch] = area;
         let pad_x = if compact { 10.0 } else { 16.0 };
@@ -3023,7 +3090,7 @@ impl DrawCtx<'_> {
         // Load once per frame; every edit is written straight back.
         let profile_home = self.catalog.config.game_home(&self.home);
         let path = profile_home.join("horizon-touch.json");
-        let mut settings = horizon_client::touch::layout::Settings::load_from(&path);
+        let mut settings = horizon_client::touch::layout::Settings::load_profile(&path);
 
         ui.rounded(cx, cy, cw, 78.0, 12.0, theme::CARD());
         ui.border(cx, cy, cw, 78.0, 12.0, theme::BORDER());
@@ -3135,7 +3202,7 @@ impl DrawCtx<'_> {
     fn draw_controls_page(&mut self, ui: &mut Ui, area: [f32; 4], compact: bool) {
         let [cx, cy, cw, ch] = area;
         let pad_x = if compact { 10.0 } else { 16.0 };
-        let hero_h = 148.0;
+        let hero_h = 178.0;
         let row_h = 52.0;
         let head_h = 30.0;
         let presets = self.catalog.control_presets.clone();
@@ -3169,7 +3236,7 @@ impl DrawCtx<'_> {
         let fit_s = ui.fit_text(Face::LauncherRegular, 12.0, sub, cw - pad_x * 2.0 - 12.0);
         ui.text(Face::LauncherRegular, 12.0, cx + pad_x + 6.0, y + 61.0, theme::MUTED(), &fit_s);
 
-        let btn_y = y + hero_h - 62.0;
+        let btn_y = y + 86.0;
         let half_w = (cw - pad_x * 2.0 - 8.0) * 0.5;
         let hero_btns_top: [([f32; 4], &str, Action, BtnStyle); 2] = [
             (
@@ -3207,6 +3274,11 @@ impl DrawCtx<'_> {
             self.list_targets.push((rect, action));
             styled_button(ui, self.targets, rect, label, action, style, true);
         }
+        // The third row: a key keyboard that adds one button per key.
+        let add_rect = [cx + pad_x, btn_y + 62.0, cw - pad_x * 2.0, 26.0];
+        let add_act = Action::Studio(super::controls_studio::StudioAction::OpenWithKeyboard);
+        self.list_targets.push((add_rect, add_act));
+        styled_button(ui, self.targets, add_rect, "Add Custom Key Button", add_act, BtnStyle::CrimsonOutline, true);
         y += hero_h + 12.0;
 
         // ---- Saved layouts (named) ----
@@ -3406,13 +3478,32 @@ impl DrawCtx<'_> {
             ),
         ];
 
-        let right_items: [(&str, String, Action, Option<bool>, bool); 12] = [
+        let wallpaper_val = if wallpaper_path(self.home).is_file() {
+            "Custom picture"
+        } else {
+            "Default"
+        };
+        let right_items: [(&str, String, Action, Option<bool>, bool); 11] = [
             (
                 "Profile",
                 format!("Profile {}", c.profile),
                 Action::Profile,
                 None,
                 true,
+            ),
+            (
+                "Change Custom Background",
+                wallpaper_val.to_owned(),
+                Action::ChooseWallpaper,
+                None,
+                false,
+            ),
+            (
+                "Restore Default Background",
+                "Default".to_owned(),
+                Action::ResetWallpaper,
+                None,
+                false,
             ),
             (
                 "Reset GPU driver",
@@ -3461,30 +3552,8 @@ impl DrawCtx<'_> {
                 None,
                 false,
             ),
-            // --- About ---
             (
-                "About · Website",
-                "Volt project site".to_owned(),
-                Action::AboutWebsite,
-                None,
-                false,
-            ),
-            (
-                "About · Source",
-                "Open on GitHub".to_owned(),
-                Action::Repository,
-                None,
-                false,
-            ),
-            (
-                "About · Original author",
-                "entitybrian".to_owned(),
-                Action::AboutOwner,
-                None,
-                false,
-            ),
-            (
-                "Check for updates",
+                "Check for App Updates",
                 format!("v{}", crate::native_ime::app_version_name()),
                 Action::CheckUpdates,
                 None,
@@ -4697,10 +4766,10 @@ impl DrawCtx<'_> {
                     a.signed_skin_url.is_some() || a.skin_label.starts_with("Mojang:"),
                     a.skin_label.as_str(),
                     a.cape_label.as_str(),
-                    a.uuid_u128(),
+                    a.preview_uuid(),
                 ),
                 None => (
-                    "Player", "OFFLINE", false, true, false, "Default", "None", 0u128,
+                    "Player", "OFFLINE", false, true, false, "Default", "None", crate::skin_preview::DEFAULT_STEVE,
                 ),
             };
 
@@ -4872,10 +4941,13 @@ impl DrawCtx<'_> {
         *self.preview_rect = Some(model_bounds);
 
         // Classic vs Slim arm toggle + equipped summary at bottom of 3D preview card
-        let arm_label = if acc_slim {
-            "Model: Slim (3px)"
-        } else {
-            "Model: Classic (4px)"
+        // Without a skin of its own the model choice is the default look:
+        // Steve (classic arms) or Alex (slim arms).
+        let arm_label = match (acc_slim, skin_lbl == "Default") {
+            (true, true) => "Default skin: Alex (Slim)",
+            (false, true) => "Default skin: Steve (Classic)",
+            (true, false) => "Model: Slim (3px)",
+            (false, false) => "Model: Classic (4px)",
         };
         styled_button(
             ui,
@@ -5357,7 +5429,9 @@ impl Launcher {
         if self.preview_target_yaw.is_some() || self.preview_vel_yaw.abs() > 0.4 {
             return true;
         }
-        if self.worker.is_some() || self.catalog.animating_icons_or_cards() {
+        if self.launch_anim.is_some()
+            || self.parallax.iter().chain(&self.parallax_shown).any(|v| v.abs() > 0.004)
+            || self.worker.is_some() || self.catalog.animating_icons_or_cards() {
             return true;
         }
         has_active_toggle_anims()
@@ -5476,6 +5550,69 @@ impl Launcher {
                 shade: if home_screen { 0 } else { 150 },
             },
         );
+        // The wallpaper (the player's own picture, else the bundled one)
+        // covers the whole surface and drifts with the phone's tilt; the voxel
+        // scene stays underneath until it has decoded.
+        {
+            use crate::photo_cache::{Fit, Source};
+            static BUNDLED: std::sync::OnceLock<Source> = std::sync::OnceLock::new();
+            let now = std::time::Instant::now();
+            let dt = now
+                .duration_since(self.parallax_at)
+                .as_secs_f32()
+                .clamp(0.0, 0.1);
+            self.parallax_at = now;
+            let tilt = crate::device_runtime::gyro(true, 1.0, crate::platform::display_rotation());
+            for i in 0..2 {
+                // Tilting pushes the target; standing still lets it decay to zero.
+                self.parallax[i] =
+                    ((self.parallax[i] + tilt[i] * 0.05) * (-dt / 1.4).exp()).clamp(-1.0, 1.0);
+                self.parallax_shown[i] +=
+                    (self.parallax[i] - self.parallax_shown[i]) * (1.0 - (-dt * 6.0).exp());
+            }
+            let custom = wallpaper_path(&self.home);
+            let custom_source;
+            let (key, source): (String, &Source) = if custom.is_file() {
+                custom_source = Source::File(custom.clone());
+                (crate::photo_cache::file_key(&custom), &custom_source)
+            } else {
+                (
+                    "bundled-wallpaper".to_owned(),
+                    BUNDLED.get_or_init(|| Source::Bytes(DEFAULT_WALLPAPER.to_vec())),
+                )
+            };
+            if let Some(photo) = self.photos.get(&key, source, Fit::Wallpaper) {
+                let (cw, ch) = Fit::Wallpaper.canvas();
+                // Cover the surface with 7% to spare for the parallax shift.
+                let cover = (full_w / cw as f32).max(full_h / ch as f32) * 1.07;
+                let (dw, dh) = (cw as f32 * cover, ch as f32 * cover);
+                let (mx, my) = ((dw - full_w) * 0.5, (dh - full_h) * 0.5);
+                let fade = (photo.loaded_at.elapsed().as_secs_f32() / 0.35).clamp(0.0, 1.0);
+                ui.draw_dynamic_rgba(
+                    30,
+                    photo.hash,
+                    cw,
+                    ch,
+                    &photo.rgba,
+                    -mx + self.parallax_shown[0] * mx * 0.9,
+                    -my + self.parallax_shown[1] * my * 0.9,
+                    dw,
+                    dh,
+                    (ease_out_cubic(fade) * 255.0).round() as u8,
+                );
+                if !home_screen {
+                    // Dense pages stay readable over the picture.
+                    ui.rounded(
+                        0.0,
+                        0.0,
+                        full_w,
+                        full_h,
+                        0.0,
+                        horizon_client::ui_theme::color::hex(0x07050d, 176),
+                    );
+                }
+            }
+        }
         // Every panel, button and toggle after the world is a block.
         ui.blocky = true;
         let scene_end = ui.batch_mut().vertices.len();
@@ -5562,6 +5699,7 @@ impl Launcher {
                 Page::VoltSettings => ctx.draw_volt_settings_page(&mut ui, content_area, compact),
                 Page::Controls => ctx.draw_controls_page(&mut ui, content_area, compact),
                 Page::Mouse => ctx.draw_mouse_page(&mut ui, content_area, compact),
+                Page::Maps => ctx.draw_maps_page(&mut ui, content_area, compact),
                 Page::Settings => {
                     ctx.draw_settings_page(&mut ui, content_area, compact, &account_status)
                 }
@@ -5671,13 +5809,56 @@ impl Launcher {
             }
         }
         // The full-screen picture viewer sits over every page and modal:
-        // the tapped screenshot, world icon, replay cover or gallery shot,
+        // the tapped screenshot, world icon or gallery shot,
         // letterboxed large, with Back closing it (so does any tap).
         if let Some(view) = self.photo_view.clone() {
             self.targets.clear();
             self.list_targets.clear();
             self.list_view = None;
             draw_photo_viewer(&mut ui, &mut self.targets, &mut self.photos, &view, w, h);
+        }
+        if self.edition_notice_pending && self.launch_anim.is_none() {
+            // First entry: state plainly that this is the Rust edition.
+            let ok = horizon_client::volt_world::edition_notice(
+                &mut ui,
+                w,
+                h,
+                self.catalog.config.launcher_accent,
+            );
+            self.targets.clear();
+            self.list_targets.clear();
+            self.list_view = None;
+            self.targets.push((ok, Action::AckEditionNotice));
+        } else if self.bg_setup_pending && self.launch_anim.is_none() {
+            // First run: ask about a custom background before anything else.
+            let [pick, skip] = horizon_client::volt_world::background_setup(
+                &mut ui,
+                w,
+                h,
+                self.catalog.config.launcher_accent,
+            );
+            self.targets.clear();
+            self.list_targets.clear();
+            self.list_view = None;
+            self.targets.push((pick, Action::SetupPickBackground));
+            self.targets.push((skip, Action::SetupSkipBackground));
+        }
+        if let Some(start) = self.launch_anim {
+            // The launch screen covers everything and swallows taps.
+            let elapsed = start.elapsed().as_secs_f32();
+            let ready = crate::engine_data_ready();
+            horizon_client::volt_world::launch_overlay(
+                &mut ui,
+                w,
+                h,
+                elapsed,
+                horizon_client::volt_world::launch_progress(elapsed, ready),
+                ready,
+                self.catalog.config.launcher_accent,
+            );
+            self.targets.clear();
+            self.list_targets.clear();
+            self.list_view = None;
         }
         if let Some([top, bottom, maximum]) = self.list_view
             && maximum > 0.0
@@ -5883,8 +6064,9 @@ impl Launcher {
                 self.catalog.config.save(&self.home)?;
             }
             Some(Action::CycleAccent) => {
-                // Violets first; the rest are there for players who want another glow.
-                const COLORS: [u32; 8] = [0x9b4dff, 0x7c3aed, 0xb026ff, 0x6d5cff, 0xd755ae, 0x3b82f6, 0x0e9fbd, 0x2fbf71];
+                // VOLT violet first; the rest are there for players who want
+                // another accent.
+                const COLORS: [u32; 8] = [0xf2b632, 0x3d8bff, 0x2fbf71, 0x2aa198, 0xe0a030, 0xd0793a, 0xd05050, 0x8a929a];
                 let current = self.catalog.config.launcher_accent;
                 let index = COLORS.iter().position(|&c| c == current).map_or(0, |i| (i + 1) % COLORS.len());
                 self.catalog.config.launcher_accent = COLORS[index];
@@ -6004,25 +6186,6 @@ impl Launcher {
                     });
                 }
             }
-            Some(Action::ViewReplayCover(i)) => {
-                if let Some(replay) = self.catalog.replays.get(i) {
-                    let path = replay_cover_path(
-                        &self
-                            .catalog
-                            .config
-                            .game_home(&self.home)
-                            .join("replays")
-                            .join(&replay.file_name),
-                    );
-                    if path.is_file() {
-                        self.photo_view = Some(PhotoView {
-                            title: replay.file_name.clone(),
-                            key: crate::photo_cache::file_key(&path),
-                            source: crate::photo_cache::Source::File(path),
-                        });
-                    }
-                }
-            }
             Some(Action::ViewGalleryImage(i)) => {
                 if let Some(image) = self
                     .catalog
@@ -6071,6 +6234,22 @@ impl Launcher {
                 if let Err(e) = crate::documents::begin(kind, home) {
                     self.catalog.status = e;
                 }
+            }
+            Some(Action::ImportMap) => {
+                crate::platform::hide();
+                let saves = self.catalog.config.game_home(&self.home).join("saves");
+                if let Err(e) = crate::documents::begin_world(saves) {
+                    crate::maps::say(e);
+                }
+            }
+            Some(Action::MapSearch) => {
+                crate::platform::hide();
+                self.catalog.editing = None;
+                crate::maps::search(self.catalog.query.clone());
+            }
+            Some(Action::MapDownload(i)) => {
+                let saves = self.catalog.config.game_home(&self.home).join("saves");
+                crate::maps::download(i, saves);
             }
             Some(Action::ImportControl) => {
                 crate::platform::hide();
@@ -6133,7 +6312,7 @@ impl Launcher {
                 self.chooser = None;
                 let profile_home = self.catalog.config.game_home(&self.home);
                 let path = profile_home.join("horizon-touch.json");
-                let mut s = horizon_client::touch::layout::Settings::load_from(&path);
+                let mut s = horizon_client::touch::layout::Settings::load_profile(&path);
                 let d = f32::from(dir);
                 match field {
                     MouseField::Scale => {
@@ -6224,25 +6403,9 @@ impl Launcher {
                 }
                 .into();
             }
-            Some(Action::AboutWebsite) => {
-                self.catalog.status = if crate::platform::open_website() {
-                    "Volt Launcher website opened in browser."
-                } else {
-                    "No browser available to open the website."
-                }
-                .into();
-            }
-            Some(Action::AboutOwner) => {
-                self.catalog.status = if crate::platform::open_owner_page() {
-                    "Owner page opened in browser."
-                } else {
-                    "No browser available to open the owner page."
-                }
-                .into();
-            }
             Some(Action::CheckUpdates) => {
                 if self.manual_check_rx.is_none() {
-                    self.catalog.status = "Checking for updates…".into();
+                    self.catalog.status = "Checking for app updates…".into();
                     self.manual_check_rx =
                         Some(crate::volt_updater::spawn_manual_check(self.home.clone()));
                 }
@@ -6329,6 +6492,35 @@ impl Launcher {
             }
             Some(Action::ToggleServerSkinSync) => {
                 self.volt_accounts.toggle_server_sync();
+            }
+            Some(Action::AckEditionNotice) => {
+                self.edition_notice_pending = false;
+                let _ = std::fs::write(self.home.join(EDITION_NOTICE_MARKER), b"seen");
+            }
+            Some(Action::SetupPickBackground) => {
+                self.bg_setup_pending = false;
+                let _ = std::fs::write(self.home.join(BACKGROUND_SETUP_MARKER), b"picked");
+                if let Err(e) = crate::documents::begin_wallpaper(wallpaper_path(&self.home)) {
+                    self.catalog.status = e;
+                }
+            }
+            Some(Action::SetupSkipBackground) => {
+                self.bg_setup_pending = false;
+                let _ = std::fs::write(self.home.join(BACKGROUND_SETUP_MARKER), b"skipped");
+            }
+            Some(Action::ChooseWallpaper) => {
+                if let Err(e) = crate::documents::begin_wallpaper(wallpaper_path(&self.home)) {
+                    self.catalog.status = e;
+                }
+            }
+            Some(Action::ResetWallpaper) => {
+                self.catalog.status = match std::fs::remove_file(wallpaper_path(&self.home)) {
+                    Ok(()) => "Default background restored.".into(),
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        "The default background is already in use.".into()
+                    }
+                    Err(e) => format!("Could not remove the wallpaper: {e}"),
+                };
             }
             Some(Action::ImportSkinPng) => {
                 if let Some(id) = self.volt_accounts.active().map(|a| a.id.clone()) {
@@ -6418,7 +6610,6 @@ impl Launcher {
                         HomeTab::Overview => 0,
                         HomeTab::Worlds => 2,
                         HomeTab::Multiplayer => 3,
-                        HomeTab::Replays => 4,
                         HomeTab::Screenshots => 5,
                         HomeTab::Console => 6,
                     };
@@ -6430,8 +6621,6 @@ impl Launcher {
                     self.catalog.saved_servers = crate::server_list::List::load(&home).servers();
                 } else if tab == HomeTab::Screenshots {
                     self.catalog.refresh_screenshots(&self.home);
-                } else if tab == HomeTab::Replays {
-                    self.catalog.refresh_replays(&self.home);
                 }
                 self.home_tab = tab;
                 self.catalog.page = Page::Play;
@@ -6482,71 +6671,11 @@ impl Launcher {
             Some(Action::ConnectServer(index)) => {
                 if let Some(server) = self.catalog.saved_servers.get(index) {
                     self.catalog.config.server = server.ip.clone();
-                    self.catalog.config.replay.clear();
                     self.catalog.config.save(&self.home)?;
                     self.pending_play = true;
                     self.needs_redraw = true;
                 } else {
                     self.catalog.status = "Server list changed; please choose again.".into();
-                }
-            }
-            Some(Action::WatchReplay(index)) => {
-                if let Some(replay) = self.catalog.replays.get(index) {
-                    self.catalog.config.replay = replay.path.to_string_lossy().into_owned();
-                    self.catalog.config.replay_export = false;
-                    self.catalog.config.save(&self.home)?;
-                    self.pending_play = true;
-                    self.needs_redraw = true;
-                } else {
-                    self.catalog.status = "Replay list changed; please choose again.".into();
-                }
-            }
-            Some(Action::ExportReplay(index)) => {
-                if let Some(replay) = self.catalog.replays.get(index) {
-                    // One tap: watch the replay with the MP4 export already
-                    // running; the file lands in recordings/ with the other
-                    // captures (Captures panel / Files app).
-                    self.catalog.config.replay = replay.path.to_string_lossy().into_owned();
-                    self.catalog.config.replay_export = true;
-                    self.catalog.config.save(&self.home)?;
-                    self.pending_play = true;
-                    self.needs_redraw = true;
-                } else {
-                    self.catalog.status = "Replay list changed; please choose again.".into();
-                }
-            }
-            Some(Action::ToggleVoltReplay) => {
-                let on = !self.catalog.extras.volt_qol.replay_buffer;
-                self.catalog.extras.volt_qol.replay_buffer = on;
-                let game_dir = self.catalog.config.game_home(&self.home);
-                let _ = std::fs::create_dir_all(&game_dir);
-                self.catalog.extras.save(&game_dir);
-                crate::documents::note_mods_changed(&game_dir);
-                self.catalog.status = if on {
-                    "Volt Replay on: sessions are recorded. Watch them from Home > Replays.".into()
-                } else {
-                    "Volt Replay off: sessions are no longer recorded.".into()
-                };
-            }
-            Some(Action::ToggleReplayButton) => {
-                let on = !self.catalog.extras.volt_qol.replay_button;
-                self.catalog.extras.volt_qol.replay_button = on;
-                let game_dir = self.catalog.config.game_home(&self.home);
-                let _ = std::fs::create_dir_all(&game_dir);
-                self.catalog.extras.save(&game_dir);
-                self.catalog.status = if on {
-                    "Replay button on: drag it anywhere in game; hold it to resize or fade it; tap for Start / Pause / End.".into()
-                } else {
-                    "Replay button off.".into()
-                };
-            }
-            Some(Action::DeleteReplay(index)) => {
-                if let Some(replay) = self.catalog.replays.get(index) {
-                    self.catalog.status = match std::fs::remove_file(&replay.path) {
-                        Ok(()) => "Replay deleted.".into(),
-                        Err(error) => format!("Could not delete the replay: {error}"),
-                    };
-                    self.catalog.refresh_replays(&self.home);
                 }
             }
             Some(Action::OpenCaptures) => {
@@ -6570,11 +6699,6 @@ impl Launcher {
                 }
             }
             Some(Action::Play) => {
-                // An ordinary Play never resumes a replay.
-                if !self.catalog.config.replay.is_empty() {
-                    self.catalog.config.replay.clear();
-                    self.catalog.config.save(&self.home)?;
-                }
                 // Remember the launch for the hero subtitle; the elapsed session
                 // is folded into play_seconds when the launcher next loads.
                 let now_secs = std::time::SystemTime::now()
@@ -6587,6 +6711,10 @@ impl Launcher {
                     self.catalog.config.save(&self.home)?;
                 }
                 self.pending_play = true;
+                // The launch screen only when the game is installed: a first
+                // install shows its own progress on the Play button.
+                self.launch_anim = horizon_client::official_install::ready(&self.home)
+                    .then(std::time::Instant::now);
                 self.needs_redraw = true;
             }
             Some(Action::Search) => {
@@ -6943,7 +7071,6 @@ impl Launcher {
                 crate::documents::note_mods_changed(&game_dir);
                 self.catalog.bundled_zoom_enabled =
                     self.catalog.bundled_zoom_installed && !list.disabled.contains("zoom");
-                self.catalog.extras.volt_qol.replay_buffer = on;
                 self.catalog.extras.save(&game_dir);
                 self.catalog.status = if on {
                     "All mods are on for this profile.".into()
@@ -7190,7 +7317,7 @@ fn draw_photo_viewer(
 ) {
     use crate::photo_cache::Fit;
     use horizon_client::ui_theme::color::hex;
-    ui.rounded(0.0, 0.0, w, h, 0.0, hex(0x05070b, 240));
+    ui.rounded(0.0, 0.0, w, h, 0.0, hex(0x060a08, 240));
     let (cw, ch) = Fit::Full.canvas();
     let avail_w = (w - 24.0).max(64.0);
     let avail_h = (h - 86.0).max(64.0);

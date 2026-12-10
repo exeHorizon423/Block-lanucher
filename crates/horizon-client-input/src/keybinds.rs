@@ -268,7 +268,10 @@ const KEYS: &[(&str, KeyCode)] = &[
     ("key.keyboard.media.select", KeyCode::MediaSelect),
     ("key.keyboard.media.stop", KeyCode::MediaStop),
     ("key.keyboard.media.next.track", KeyCode::MediaTrackNext),
-    ("key.keyboard.media.previous.track", KeyCode::MediaTrackPrevious),
+    (
+        "key.keyboard.media.previous.track",
+        KeyCode::MediaTrackPrevious,
+    ),
     ("key.keyboard.power", KeyCode::Power),
     ("key.keyboard.sleep", KeyCode::Sleep),
     ("key.keyboard.volume.down", KeyCode::AudioVolumeDown),
@@ -573,13 +576,21 @@ mod tests {
         bindings.set("key.volt.zoom", "key.keyboard.w");
         bindings.set("key.volt.freelook", "key.mouse.4");
         assert_eq!(bindings.get("key.volt.freelook"), "key.mouse.4");
-        assert_eq!(bindings.translate_all(KeyCode::KeyW), vec![Ok(KeyCode::KeyW)]);
+        assert_eq!(
+            bindings.translate_all(KeyCode::KeyW),
+            vec![Ok(KeyCode::KeyW)]
+        );
         // Moving zoom away from C must not steal unrelated C input.
-        assert_eq!(bindings.translate_all(KeyCode::KeyC), vec![Ok(KeyCode::KeyC)]);
+        assert_eq!(
+            bindings.translate_all(KeyCode::KeyC),
+            vec![Ok(KeyCode::KeyC)]
+        );
         assert!(bindings.conflicts("key.volt.zoom").contains(&"key.forward"));
         let saved = bindings.saved();
         let mut restored = KeyBinds::default();
-        for (name, key) in saved { restored.set(name, &key); }
+        for (name, key) in saved {
+            restored.set(name, &key);
+        }
         assert_eq!(restored, bindings);
     }
 

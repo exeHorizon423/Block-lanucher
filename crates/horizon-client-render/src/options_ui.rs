@@ -396,9 +396,7 @@ impl Opt {
             Opt::TouchPointerScale => unit(s.touch.pointer_scale, 0.5, 2.5),
             Opt::TouchPointerOpacity => unit(s.touch.pointer_opacity, 0.15, 1.0),
             Opt::TouchPointerAccuracy => unit(s.touch.pointer_accuracy, 0.2, 1.0),
-            Opt::TouchPointerStyle => {
-                Kind::Slider(f32::from(s.touch.pointer_style.min(3)) / 3.0)
-            }
+            Opt::TouchPointerStyle => Kind::Slider(f32::from(s.touch.pointer_style.min(3)) / 3.0),
             Opt::TouchButtonScale => unit(s.touch.button_scale, 0.5, 2.0),
             Opt::Fov => unit(s.fov, 30.0, 110.0),
             Opt::RenderDistance => unit(
@@ -445,45 +443,71 @@ impl Opt {
             Opt::PadMoveDeadzone => unit(s.controller.move_deadzone, 0.0, 0.5),
             Opt::PadLookDeadzone => unit(s.controller.look_deadzone, 0.0, 0.5),
             Opt::SprintWindow => unit(s.sprint_window as f32, 0.0, 10.0),
-            Opt::VoltResolutionScale => {
-                unit(s.horizon.resolution_scale.clamp(25, 200) as f32, 25.0, 200.0)
-            }
-            Opt::VoltShaderWindSpeed => {
-                unit(s.extras.volt_shaders.wind_speed.clamp(25, 200) as f32, 25.0, 200.0)
-            }
-            Opt::VoltShaderWindStrength => {
-                unit(s.extras.volt_shaders.wind_strength.clamp(25, 200) as f32, 25.0, 200.0)
-            }
-            Opt::VoltShaderShadowRichness => {
-                unit(s.extras.volt_shaders.shadow_richness.clamp(0, 100) as f32, 0.0, 100.0)
-            }
-            Opt::VoltShaderTorchIntensity => {
-                unit(s.extras.volt_shaders.torch_intensity.clamp(50, 200) as f32, 50.0, 200.0)
-            }
-            Opt::VoltShaderEmissiveGlow => {
-                unit(s.extras.volt_shaders.emissive_glow.clamp(0, 200) as f32, 0.0, 200.0)
-            }
-            Opt::VoltShaderWaterReflection => {
-                unit(s.extras.volt_shaders.water_reflection.clamp(0, 150) as f32, 0.0, 150.0)
-            }
-            Opt::VoltShaderSunsetGlow => {
-                unit(s.extras.volt_shaders.sunset_glow.clamp(0, 200) as f32, 0.0, 200.0)
-            }
-            Opt::VoltShaderVibrance => {
-                unit(s.extras.volt_shaders.vibrance.clamp(50, 180) as f32, 50.0, 180.0)
-            }
-            Opt::VoltShaderSaturation => {
-                unit(s.extras.volt_shaders.saturation.clamp(50, 180) as f32, 50.0, 180.0)
-            }
-            Opt::VoltShaderContrast => {
-                unit(s.extras.volt_shaders.contrast.clamp(70, 150) as f32, 70.0, 150.0)
-            }
-            Opt::VoltShaderExposure => {
-                unit(s.extras.volt_shaders.exposure.clamp(70, 150) as f32, 70.0, 150.0)
-            }
-            Opt::VoltShaderWarmth => {
-                unit(s.extras.volt_shaders.warmth.clamp(-50, 50) as f32, -50.0, 50.0)
-            }
+            Opt::VoltResolutionScale => unit(
+                s.horizon.resolution_scale.clamp(25, 200) as f32,
+                25.0,
+                200.0,
+            ),
+            Opt::VoltShaderWindSpeed => unit(
+                s.extras.volt_shaders.wind_speed.clamp(25, 200) as f32,
+                25.0,
+                200.0,
+            ),
+            Opt::VoltShaderWindStrength => unit(
+                s.extras.volt_shaders.wind_strength.clamp(25, 200) as f32,
+                25.0,
+                200.0,
+            ),
+            Opt::VoltShaderShadowRichness => unit(
+                s.extras.volt_shaders.shadow_richness.clamp(0, 100) as f32,
+                0.0,
+                100.0,
+            ),
+            Opt::VoltShaderTorchIntensity => unit(
+                s.extras.volt_shaders.torch_intensity.clamp(50, 200) as f32,
+                50.0,
+                200.0,
+            ),
+            Opt::VoltShaderEmissiveGlow => unit(
+                s.extras.volt_shaders.emissive_glow.clamp(0, 200) as f32,
+                0.0,
+                200.0,
+            ),
+            Opt::VoltShaderWaterReflection => unit(
+                s.extras.volt_shaders.water_reflection.clamp(0, 150) as f32,
+                0.0,
+                150.0,
+            ),
+            Opt::VoltShaderSunsetGlow => unit(
+                s.extras.volt_shaders.sunset_glow.clamp(0, 200) as f32,
+                0.0,
+                200.0,
+            ),
+            Opt::VoltShaderVibrance => unit(
+                s.extras.volt_shaders.vibrance.clamp(50, 180) as f32,
+                50.0,
+                180.0,
+            ),
+            Opt::VoltShaderSaturation => unit(
+                s.extras.volt_shaders.saturation.clamp(50, 180) as f32,
+                50.0,
+                180.0,
+            ),
+            Opt::VoltShaderContrast => unit(
+                s.extras.volt_shaders.contrast.clamp(70, 150) as f32,
+                70.0,
+                150.0,
+            ),
+            Opt::VoltShaderExposure => unit(
+                s.extras.volt_shaders.exposure.clamp(70, 150) as f32,
+                70.0,
+                150.0,
+            ),
+            Opt::VoltShaderWarmth => unit(
+                s.extras.volt_shaders.warmth.clamp(-50, 50) as f32,
+                -50.0,
+                50.0,
+            ),
             _ => Kind::Cycle,
         }
     }
@@ -583,9 +607,7 @@ impl Opt {
             }
             Opt::TouchPointerScale => Some(format!("{:.0}%", s.touch.pointer_scale * 100.0)),
             Opt::TouchPointerOpacity => Some(format!("{:.0}%", s.touch.pointer_opacity * 100.0)),
-            Opt::TouchPointerAccuracy => {
-                Some(format!("{:.0}%", s.touch.pointer_accuracy * 100.0))
-            }
+            Opt::TouchPointerAccuracy => Some(format!("{:.0}%", s.touch.pointer_accuracy * 100.0)),
             Opt::TouchPointerStyle => Some(
                 match s.touch.pointer_style {
                     0 => "Ring",
@@ -994,10 +1016,9 @@ impl Opt {
                 gamepad::TextKeyboard::Horizon => "horizon.options.keyboard.horizon",
                 gamepad::TextKeyboard::Steam => "horizon.options.keyboard.steam",
             }),
-            Opt::VoltResolutionScale => Text::literal(format!(
-                "{}%",
-                s.horizon.resolution_scale.clamp(25, 200)
-            )),
+            Opt::VoltResolutionScale => {
+                Text::literal(format!("{}%", s.horizon.resolution_scale.clamp(25, 200)))
+            }
             Opt::TouchPreset => {
                 let name = if let Some(p) = crate::touch::BuiltInPreset::detect(&s.touch) {
                     p.label().to_owned()
@@ -1008,9 +1029,10 @@ impl Opt {
                 };
                 Text::literal(name)
             }
-            Opt::VoltShaderWindSpeed => {
-                Text::literal(format!("{}%", s.extras.volt_shaders.wind_speed.clamp(25, 200)))
-            }
+            Opt::VoltShaderWindSpeed => Text::literal(format!(
+                "{}%",
+                s.extras.volt_shaders.wind_speed.clamp(25, 200)
+            )),
             Opt::VoltShaderWindStrength => Text::literal(format!(
                 "{}%",
                 s.extras.volt_shaders.wind_strength.clamp(25, 200)
@@ -1035,19 +1057,22 @@ impl Opt {
                 "{}%",
                 s.extras.volt_shaders.sunset_glow.clamp(0, 200)
             )),
-            Opt::VoltShaderVibrance => {
-                Text::literal(format!("{}%", s.extras.volt_shaders.vibrance.clamp(50, 180)))
-            }
+            Opt::VoltShaderVibrance => Text::literal(format!(
+                "{}%",
+                s.extras.volt_shaders.vibrance.clamp(50, 180)
+            )),
             Opt::VoltShaderSaturation => Text::literal(format!(
                 "{}%",
                 s.extras.volt_shaders.saturation.clamp(50, 180)
             )),
-            Opt::VoltShaderContrast => {
-                Text::literal(format!("{}%", s.extras.volt_shaders.contrast.clamp(70, 150)))
-            }
-            Opt::VoltShaderExposure => {
-                Text::literal(format!("{}%", s.extras.volt_shaders.exposure.clamp(70, 150)))
-            }
+            Opt::VoltShaderContrast => Text::literal(format!(
+                "{}%",
+                s.extras.volt_shaders.contrast.clamp(70, 150)
+            )),
+            Opt::VoltShaderExposure => Text::literal(format!(
+                "{}%",
+                s.extras.volt_shaders.exposure.clamp(70, 150)
+            )),
             Opt::VoltShaderWarmth => {
                 let w = s.extras.volt_shaders.warmth.clamp(-50, 50);
                 Text::literal(if w == 0 {
@@ -1631,8 +1656,6 @@ pub enum Page {
     VoltShaders,
     VoltVisuals,
     VoltQol,
-    /// Volt Replay only: the session recorder's own small page.
-    VoltReplay,
     VoltChat,
     VoltMods,
     /// Image 1 split-pane frosted-glass Volt Settings hub (`volt_settings_ui`).
@@ -1692,8 +1715,6 @@ enum Act {
     /// The installed mod's own settings page (capability `ui`), shown as a
     /// screen: `Event::ModSettings` has the game open it.
     ModSettings(usize),
-    /// Play `s.replays[.0]` right here, without leaving the game.
-    WatchReplay(usize),
     /// A native mod's key (mod, key) waits for a key; a button of its page.
     NativeKey(usize, usize),
     NativeButton(usize, usize),
@@ -1798,12 +1819,6 @@ pub enum Event {
     CopyAgentDetails,
     /// Teleport to or copy coordinates of `s.volt_waypoints.entries[i]`.
     WaypointAction(usize),
-    /// The Volt Replay page opened: list the instance's `replays/` folder
-    /// into `s.replays` (the game reads the files; this crate cannot).
-    ListReplays,
-    /// Watch `s.replays[.0]` without leaving the game: the game closes the
-    /// current session if needed and starts replay playback.
-    WatchReplay(usize),
     #[cfg(target_os = "android")]
     TouchControls,
 }
@@ -2233,7 +2248,7 @@ impl OptionsUi {
             )
     }
     fn waypoint_name_active(&self) -> bool {
-        self.waypoint_name.focused && self.page() == Page::Waypoints
+        self.waypoint_name.focused && (self.page() == Page::Waypoints)
     }
     pub fn typing(&self) -> bool {
         if Self::graphics_level(self.page()).is_some() {
@@ -2330,7 +2345,7 @@ impl OptionsUi {
             &mut self.mod_menu.search
         } else if self.page() == Page::Language {
             &mut self.language_search
-        } else if self.page() == Page::Waypoints {
+        } else if (self.page() == Page::Waypoints) {
             &mut self.waypoint_name
         } else {
             &mut self.settings_search
@@ -2508,7 +2523,6 @@ impl OptionsUi {
             Page::VoltShaders => "volt.shaders.title",
             Page::VoltVisuals => "volt.visuals.title",
             Page::VoltQol => "volt.qol.title",
-            Page::VoltReplay => "Volt Replay",
             Page::VoltChat => "volt.chat.title",
             Page::VoltMods => "volt.mods.title",
             Page::VoltGlass => "horizon.pages.settings",
@@ -2696,78 +2710,15 @@ impl OptionsUi {
                     ),
                     None,
                 )];
-                rows.extend(
-                    self.volt_custom_sections(s, crate::options_volt_pages::QOL_SECTIONS),
-                );
-                rows
-            }
-            Page::VoltReplay => {
-                let mut rows = vec![
-                    Row::Header("Volt Replay \u{2014} Session Recorder"),
-                    Row::Buttons(
-                        self.volt_custom_button(
-                            s,
-                            crate::options_volt_pages::VoltAct::QolReplay,
-                        ),
-                        Some(self.volt_custom_button(
-                            s,
-                            crate::options_volt_pages::VoltAct::QolReplayButton,
-                        )),
-                    ),
-                    Row::Header("While on, every server and world session is saved"),
-                    Row::Header("to this instance's replays folder."),
-                    Row::Header("The on-screen Replay Button floats over the HUD"),
-                    Row::Header("with Start / Pause / End. Drag it anywhere. Hold"),
-                    Row::Header("it a moment, then drag: up-down resizes it,"),
-                    Row::Header("left-right changes its opacity."),
-                    Row::Header("Watching opens Replay Studio: the game HUD gets"),
-                    Row::Header("out of the way, a free spectator camera starts"),
-                    Row::Header("behind your recorded self, and the editor dock"),
-                    Row::Header("sits at the bottom. Camera keyframe paths hang"),
-                    Row::Header("in the world as a red spline."),
-                    Row::Header("The dock: MARK timeline markers, +KF camera"),
-                    Row::Header("keyframes (frame shots calmly \u{2014} pause allowed;"),
-                    Row::Header("each adds 5s of flight), PATH flies their spline"),
-                    Row::Header("smoothly on its own clock, LAPSE x16-x64"),
-                    Row::Header("timelapse (with PATH: a cinematic timelapse;"),
-                    Row::Header("shaders stay on), MUSIC continuous soundtrack,"),
-                    Row::Header("LOOP, and RENDER exports an MP4 to"),
-                    Row::Header("replays/exports \u{2014} all on-device."),
-                    Row::Header("Transport: speeds x0.1-x64, POV/FREE camera."),
-                    Row::Header("Watch a replay \u{2014} it plays right here, in the game:"),
-                ];
-                if s.replays.is_empty() {
-                    rows.push(Row::Note("No replays recorded yet.".to_string()));
-                }
-                for (i, r) in s.replays.iter().enumerate() {
-                    rows.push(Row::Buttons(
-                        button(
-                            0.0,
-                            0.0,
-                            310.0,
-                            Text::literal(format!("Watch: {}", r.title)),
-                            Act::WatchReplay(i),
-                        ),
-                        None,
-                    ));
-                    rows.push(Row::Note(r.line.clone()));
-                }
+                rows.extend(self.volt_custom_sections(s, crate::options_volt_pages::QOL_SECTIONS));
                 rows
             }
             Page::VoltChat => {
                 let mut rows = vec![Row::Buttons(
-                    button(
-                        0.0,
-                        0.0,
-                        310.0,
-                        tr("options.chat"),
-                        Act::Push(Page::Chat),
-                    ),
+                    button(0.0, 0.0, 310.0, tr("options.chat"), Act::Push(Page::Chat)),
                     None,
                 )];
-                rows.extend(
-                    self.volt_custom_sections(s, crate::options_volt_pages::CHAT_SECTIONS),
-                );
+                rows.extend(self.volt_custom_sections(s, crate::options_volt_pages::CHAT_SECTIONS));
                 rows
             }
             Page::VoltMods => {
@@ -2781,9 +2732,7 @@ impl OptionsUi {
                     ),
                     None,
                 )];
-                rows.extend(
-                    self.volt_custom_sections(s, crate::options_volt_pages::MODS_SECTIONS),
-                );
+                rows.extend(self.volt_custom_sections(s, crate::options_volt_pages::MODS_SECTIONS));
                 rows
             }
             Page::Waypoints => {
@@ -3196,27 +3145,6 @@ impl OptionsUi {
             }
             Page::Font => pairs(&[Opt::ForceUnicode, Opt::JapaneseGlyphs]),
             Page::Mods => {
-                // Volt Replay leads the list: Volt's built-in session
-                // recorder, toggled like any other mod. Its Settings button
-                // opens Volt QoL, where the toggle also lives.
-                let replay_label = Text::literal("Volt Replay 1.0.0: ".to_owned())
-                    .append(on_off(s.extras.volt_qol.replay_buffer));
-                let replay = Row::Buttons(
-                    button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        replay_label,
-                        Act::VoltCustom(crate::options_volt_pages::VoltAct::QolReplay),
-                    ),
-                    Some(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        tr("horizon.mods.settings"),
-                        Act::Push(Page::VoltReplay),
-                    )),
-                );
                 // Every built-in Volt engine mod (the 51-mod catalog) is a
                 // row here too: they are compiled into this game, so the
                 // player switches them without installing anything. Ids the
@@ -3224,8 +3152,7 @@ impl OptionsUi {
                 // those rows carry their own settings page.
                 let volt_rows: Vec<Row> = {
                     let query = self.settings_search.value.trim().to_lowercase();
-                    let have: Vec<&str> =
-                        s.mods.installed.iter().map(|m| m.id.as_str()).collect();
+                    let have: Vec<&str> = s.mods.installed.iter().map(|m| m.id.as_str()).collect();
                     let mut rows = Vec::new();
                     for id in crate::volt_mods::VoltModId::ALL {
                         let meta = id.meta();
@@ -3277,13 +3204,11 @@ impl OptionsUi {
                 if s.mods.installed.is_empty() {
                     // Still say there are no installed mods; the built-in Volt
                     // rows follow the note.
-                    return std::iter::once(replay)
-                        .chain(std::iter::once(Row::Header("horizon.mods.empty")))
+                    return std::iter::once(Row::Header("horizon.mods.empty"))
                         .chain(volt_rows)
                         .collect();
                 }
-                std::iter::once(replay)
-                    .chain(s.mods
+                s.mods
                     .installed
                     .iter()
                     .enumerate()
@@ -3317,7 +3242,7 @@ impl OptionsUi {
                             let widget = button(0.0, 0.0, 310.0, label, Act::ToggleMod(i));
                             Row::Buttons(if dead { inactive(widget) } else { widget }, None)
                         }
-                    }))
+                    })
                     .chain(volt_rows)
                     .collect()
             }
@@ -3592,7 +3517,6 @@ impl OptionsUi {
                     ("options.accessibility", Some(Page::Accessibility)),
                     ("horizon.pages.mods", Some(Page::Mods)),
                     ("horizon.pages.open.horizon_settings", Some(Page::VoltGlass)),
-                    ("options.credits_and_attribution", Some(Page::Credits)),
                 ];
                 let rows = entries.len().div_ceil(2) as f32;
                 let gy = (61.0 + 30.0f32).min(h - 33.0 - rows * 24.0);
@@ -4058,8 +3982,7 @@ impl OptionsUi {
             // Drawn by `pack_screen`.
             Page::Packs => {}
             _ => {
-                let header_input = self.has_settings_search(s)
-                    && page != Page::KeyBinds
+                let header_input = self.has_settings_search(s) && page != Page::KeyBinds
                     || page == Page::Waypoints;
                 if header_input {
                     top = 38.0;
@@ -4185,6 +4108,10 @@ impl OptionsUi {
         }
         (out, top, bottom, content)
     }
+    /// Whether the shared edit box exists on screen (on Waypoints).
+    fn edit_box_live(&self) -> bool {
+        self.page() == Page::Waypoints
+    }
     fn clamp_scroll(&mut self, top: f32, bottom: f32, content: f32) {
         let max = (content - (bottom - top)).max(0.0);
         self.scroll = self.scroll.clamp(0.0, max);
@@ -4274,9 +4201,10 @@ impl OptionsUi {
                 .filter(|wp| {
                     s.extras.waypoints
                         && wp.enabled
-                        && self.waypoint_context.as_ref().is_some_and(|(sc, dm, _)| {
-                            wp.scope == *sc && wp.dimension == *dm
-                        })
+                        && self
+                            .waypoint_context
+                            .as_ref()
+                            .is_some_and(|(sc, dm, _)| wp.scope == *sc && wp.dimension == *dm)
                 })
                 .map(|wp| {
                     (
@@ -4699,13 +4627,19 @@ impl OptionsUi {
         // Brand corner, as on Volt Settings.
         style::fill(batch, atlas, [10.0, 9.0, 6.0, 6.0], style::ACCENT);
         batch.text_styled(atlas, &Text::literal("Volt"), 19.0, 8.0, style::WHITE, true);
-        batch.text_styled(atlas, &Text::literal("Mods"), 10.0, 18.0, style::MUTED, true);
-        // Counter corner: enabled over installed (Volt Replay included).
-        let total = s.mods.installed.len() + 1;
+        batch.text_styled(
+            atlas,
+            &Text::literal("Mods"),
+            10.0,
+            18.0,
+            style::MUTED,
+            true,
+        );
+        // Counter corner: enabled over installed.
+        let total = s.mods.installed.len();
         let on_total = (0..s.mods.installed.len())
             .filter(|&i| s.mods.is_on(i))
-            .count()
-            + usize::from(s.extras.volt_qol.replay_buffer);
+            .count();
         let counter = Text::literal(format!("{on_total}/{total} on"));
         let cw = atlas.font.width_text(&counter);
         batch.text_styled(atlas, &counter, w - cw - 10.0, 8.0, style::MUTED, true);
@@ -4758,10 +4692,6 @@ impl OptionsUi {
                             .installed
                             .get(*i)
                             .map(|m| (m.title.clone(), s.mods.is_on(*i))),
-                        Act::VoltCustom(crate::options_volt_pages::VoltAct::QolReplay) => Some((
-                            "Volt Replay 1.0.0".to_owned(),
-                            s.extras.volt_qol.replay_buffer,
-                        )),
                         Act::ToggleVoltMod(id) => {
                             Some((id.meta().title.to_owned(), s.extras.mod_catalog.is_on(*id)))
                         }
@@ -4828,14 +4758,14 @@ impl OptionsUi {
                         && let Some(m) = s.mods.installed.get(*i)
                     {
                         let description = m.problem.as_deref().unwrap_or(&m.description);
-                        tooltip = Some(atlas.font.split(
-                            &Text::literal(format!("{}\n{description}", m.title)),
-                            170.0,
-                        ));
+                        tooltip =
+                            Some(atlas.font.split(
+                                &Text::literal(format!("{}\n{description}", m.title)),
+                                170.0,
+                            ));
                     }
                     if hover && let Act::VoltCustom(vact) = act {
-                        tooltip =
-                            Some(atlas.font.split(&Text::literal(vact.description()), 170.0));
+                        tooltip = Some(atlas.font.split(&Text::literal(vact.description()), 170.0));
                     }
                 }
                 WKind::Text { text, centered, .. } => {
@@ -5099,9 +5029,12 @@ impl OptionsUi {
                 return events;
             }
         }
-        if !drag && self.page() == Page::Waypoints {
+        if !drag && (self.page() == Page::Waypoints) {
+            // The group page only has a live edit box inside a Create / Join
+            // form. Elsewhere its old rectangle must not swallow clicks.
+            let live = self.edit_box_live();
             let nb = &mut self.waypoint_name;
-            nb.focused = ui::hovered((x, y), nb.x, nb.y, nb.width, nb.height);
+            nb.focused = live && ui::hovered((x, y), nb.x, nb.y, nb.width, nb.height);
             if nb.focused {
                 nb.click(atlas, x, false, false);
                 events.push(Event::ButtonClick);
@@ -5225,9 +5158,6 @@ impl OptionsUi {
                             if p == Page::ShaderPacks {
                                 events.push(Event::ListShaderPacks);
                             }
-                            if p == Page::VoltReplay {
-                                events.push(Event::ListReplays);
-                            }
                             self.push(p)
                         }
                         Act::Done => events.extend(self.back(s)),
@@ -5261,7 +5191,7 @@ impl OptionsUi {
                             vact.trigger(&mut s.extras, right);
                             events.push(Event::Changed);
                         }
-                    Act::Key(name) => self.arm_binding(name),
+                        Act::Key(name) => self.arm_binding(name),
                         Act::KeyboardProfile => {
                             s.keypad.enabled = !s.keypad.enabled;
                             self.scroll = 0.0;
@@ -5310,10 +5240,6 @@ impl OptionsUi {
                             } else {
                                 events.push(Event::ModSettings(i));
                             }
-                        }
-                        Act::WatchReplay(i) => {
-                            events.push(Event::ButtonClick);
-                            events.push(Event::WatchReplay(i));
                         }
                         Act::NativeKey(i, k) => {
                             self.arm_binding(NATIVE_KEY);
@@ -5799,7 +5725,10 @@ impl OptionsUi {
     /// The on-screen key list's rectangles: `(key name, x, y, w, h)`, plus the
     /// pager below the grid. Laid out over the middle of the screen so it is
     /// reachable with one thumb.
-    fn key_picker_rects(&self, size: (f32, f32)) -> (Vec<(&'static str, f32, f32, f32, f32)>, [f32; 4], [f32; 4]) {
+    fn key_picker_rects(
+        &self,
+        size: (f32, f32),
+    ) -> (Vec<(&'static str, f32, f32, f32, f32)>, [f32; 4], [f32; 4]) {
         let all = keybinds::available_keys();
         let page = self.key_picker.map_or(0, |p| p.page);
         let start = (page * KEY_PICKER_PAGE).min(all.len().saturating_sub(1).max(0));
@@ -5839,15 +5768,31 @@ impl OptionsUi {
             ui::button(batch, atlas, *x, *y, *w, *h, &label, true, hover);
         }
         for (rect, label) in [
-            (prev, if self.key_picker.map_or(0, |p| p.page) > 0 { "< Prev" } else { "" }),
+            (
+                prev,
+                if self.key_picker.map_or(0, |p| p.page) > 0 {
+                    "< Prev"
+                } else {
+                    ""
+                },
+            ),
             (next, "Next >"),
         ] {
             if label.is_empty() {
                 continue;
             }
             let hover = ui::hovered(cursor, rect[0], rect[1], rect[2], rect[3]);
-            ui::button(batch, atlas, rect[0], rect[1], rect[2], rect[3],
-                &Text::literal(label), true, hover);
+            ui::button(
+                batch,
+                atlas,
+                rect[0],
+                rect[1],
+                rect[2],
+                rect[3],
+                &Text::literal(label),
+                true,
+                hover,
+            );
         }
         let hint = Text::literal("Tap a key to bind it").with_color(text::YELLOW);
         let hint_w = atlas.font.width_text(&hint);
@@ -5879,7 +5824,13 @@ impl OptionsUi {
         }
         self.bind_key(s, name.to_string())
     }
-    fn click_key_picker(&mut self, s: &mut Settings, x: f32, y: f32, size: (f32, f32)) -> Option<Vec<Event>> {
+    fn click_key_picker(
+        &mut self,
+        s: &mut Settings,
+        x: f32,
+        y: f32,
+        size: (f32, f32),
+    ) -> Option<Vec<Event>> {
         self.key_picker?;
         let (rects, prev, next) = self.key_picker_rects(size);
         for &(name, rx, ry, rw, rh) in &rects {
@@ -5888,7 +5839,10 @@ impl OptionsUi {
             }
         }
         let mut page = self.key_picker.map_or(0, |p| p.page);
-        let pages = keybinds::available_keys().len().div_ceil(KEY_PICKER_PAGE).max(1);
+        let pages = keybinds::available_keys()
+            .len()
+            .div_ceil(KEY_PICKER_PAGE)
+            .max(1);
         if ui::hovered((x, y), prev[0], prev[1], prev[2], prev[3]) && page > 0 {
             page -= 1;
         } else if ui::hovered((x, y), next[0], next[1], next[2], next[3]) && page + 1 < pages {
@@ -7687,7 +7641,16 @@ mod tests {
         let (rects, _, _) = ui.key_picker_rects(size);
         let (name, x, y, w, h) = rects[0];
         assert_eq!(
-            ui.click(&mut s, &atlas, x + w / 2.0, y + h / 2.0, size, [960, 480], false, false),
+            ui.click(
+                &mut s,
+                &atlas,
+                x + w / 2.0,
+                y + h / 2.0,
+                size,
+                [960, 480],
+                false,
+                false
+            ),
             vec![Event::Changed]
         );
         assert_eq!(s.keys.get("key.jump"), name);
@@ -7828,10 +7791,7 @@ mod tests {
         // Vanilla's Options surfaces Mod Menu, Volt Settings (frosted-glass hub), and Credits.
         let main = pushes(&mut ui);
         assert!(main.contains(&Page::Graphics));
-        assert_eq!(
-            &main[main.len() - 3..],
-            [Page::Mods, Page::VoltGlass, Page::Credits]
-        );
+        assert_eq!(&main[main.len() - 2..], [Page::Mods, Page::VoltGlass]);
         ui.push(Page::Horizon);
         assert_eq!(
             pushes(&mut ui),

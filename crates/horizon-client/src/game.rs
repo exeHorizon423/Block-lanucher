@@ -183,17 +183,6 @@ mod moved_extras;
 mod moving_pistons;
 mod music;
 mod names;
-#[cfg(target_os = "android")]
-mod official_zoom;
-mod official_zoom_bridge;
-#[cfg(target_os = "android")]
-mod official_fps_overlay;
-#[cfg(target_os = "android")]
-mod official_keystrokes;
-#[cfg(target_os = "android")]
-mod official_minimap;
-mod official_hud_bridge;
-mod volt_builtins;
 mod native_hooks;
 mod native_lifecycle;
 mod native_menus;
@@ -203,14 +192,24 @@ mod native_panel;
 mod native_panel_recipes;
 mod native_recipes;
 mod native_server;
-mod native_visuals;
 mod native_shaders;
+mod native_visuals;
 mod native_world_read;
 mod natural_spawning;
 mod nautili;
 mod net_harness;
 mod nether_portal;
 mod no_resources;
+#[cfg(target_os = "android")]
+mod official_fps_overlay;
+mod official_hud_bridge;
+#[cfg(target_os = "android")]
+mod official_keystrokes;
+#[cfg(target_os = "android")]
+mod official_minimap;
+#[cfg(target_os = "android")]
+mod official_zoom;
+mod official_zoom_bridge;
 mod ominous_item_spawner;
 mod options;
 mod packs;
@@ -234,6 +233,7 @@ mod prediction;
 mod pumpkin;
 mod raids;
 mod recipe_book;
+mod recorder;
 mod remote;
 mod remote_camera;
 mod remote_chunks;
@@ -250,7 +250,6 @@ mod respawn_anchor;
 mod saves_control;
 mod saving;
 mod scoreboard;
-mod skin_models;
 mod screens;
 mod sculk;
 mod sculk_fixture;
@@ -263,6 +262,7 @@ mod shelf;
 mod shield;
 mod shoulders;
 mod sign_edit;
+mod skin_models;
 mod sniffers;
 mod spawner;
 mod spear;
@@ -289,7 +289,6 @@ mod text_displays;
 mod titles;
 mod tnt;
 mod totem;
-mod volt_gameplay;
 mod trading;
 mod transient_blocks;
 mod trial_spawner;
@@ -299,10 +298,11 @@ mod tutorial;
 mod tweaks;
 mod ui_control;
 mod vault;
-mod recorder;
 mod video_export;
-mod volt_hub;
 mod villagers;
+mod volt_builtins;
+mod volt_gameplay;
+mod volt_hub;
 mod wandering_trader;
 mod win;
 mod wind;
@@ -423,10 +423,6 @@ struct Options {
     window_size: [u32; 2],
     /// Multiplayer: `--server HOST[:PORT]` joins at start; `--name` is the offline player name.
     server: Option<String>,
-    /// Volt Replay: `--replay PATH` watches a recorded session at start.
-    replay: Option<String>,
-    /// Volt Replay: start the MP4 export as soon as the watch opens.
-    replay_export: bool,
     /// `--name`, `HORIZON_PLAYER_NAME` or the signed-in account's name; else
     /// [`Options::player_name`] uses the kept offline name.
     player_name: Option<String>,
@@ -569,8 +565,6 @@ impl Options {
                 .ok()
                 .and_then(|v| v.parse().ok()),
             server: None,
-            replay: None,
-            replay_export: false,
             player_name: std::env::var("HORIZON_PLAYER_NAME")
                 .ok()
                 .filter(|n| !n.is_empty()),
@@ -688,8 +682,6 @@ impl Options {
                                 o.benchmark = Some(value);
                             }
                             "--server" | "--quickPlayMultiplayer" => o.server = Some(value),
-                            "--replay" => o.replay = Some(value),
-                            "--replay-export" => o.replay_export = value == "1" || value == "true",
                             "--name" => o.player_name = Some(value),
                             "--session-file" => o.session_file = Some(value),
                             "--control-socket" => o.control = Some(value.into()),
@@ -4068,17 +4060,17 @@ impl Game<'_> {
         // the chosen ring around the player random-tick (crops, fire, leaf
         // decay...), so huge far-away farms stop costing CPU every game tick.
         // Scheduled ticks, block events and block entities are untouched.
-        let tick_ring = self
-            .settings
-            .extras
-            .block_tick_range
-            .limit()
-            .zip(self.player.as_ref().map(|p| {
-                (
-                    (p.position.x.floor() as i32).div_euclid(16),
-                    (p.position.z.floor() as i32).div_euclid(16),
-                )
-            }));
+        let tick_ring =
+            self.settings
+                .extras
+                .block_tick_range
+                .limit()
+                .zip(self.player.as_ref().map(|p| {
+                    (
+                        (p.position.x.floor() as i32).div_euclid(16),
+                        (p.position.z.floor() as i32).div_euclid(16),
+                    )
+                }));
         let ticking: Vec<_> = self
             .world
             .chunks
@@ -7070,7 +7062,14 @@ impl Game<'_> {
         if playing {
             self.toggles.screen_closed(options);
         } else {
-            self.toggles.screen_opened(options);
+            // On a phone Shift is a latch: opening the inventory keeps it on (and keeps
+            // the player sneaking on the server) instead of dropping it like a key release.
+            let keep_sneak = cfg!(target_os = "android")
+                && self.title.is_none()
+                && matches!(self.screen, Screen::Inventory | Screen::Creative)
+                && self.toggles.is_down(horizon_client::keymapping::SNEAK);
+            self.toggles
+                .screen_opened_keeping(options, [keep_sneak, false, false, false]);
         }
         self.sync_toggle(0);
         self.sync_toggle(1);
@@ -7505,12 +7504,8 @@ impl Game<'_> {
         // The Volt Hub: the floating V logo (or the open hub window) rides
         // over every in-game screen — pause, settings, inventory, chat and
         // full-screen menus — so the dashboard is always one tap away.
-        // A hidden GUI, a watched replay and the touch-layout editor stay clean.
-        if !self.ui.hide_gui
-            && self.replay_control().is_none()
-            && !self.touch_editing()
-            && !self.volt_studio_open()
-        {
+        // A hidden GUI and the touch-layout editor stay clean.
+        if !self.ui.hide_gui && !self.touch_editing() && !self.volt_studio_open() {
             horizon_client::hud::inset_overlay(&mut batch, margins, |b| self.draw_volt_hub(b));
         }
         horizon_client::hud::inset_overlay(&mut batch, margins, |b| {
@@ -7602,9 +7597,7 @@ impl Game<'_> {
         // the sleep overlay, debug screen and open screens still draw.
         let spectator = self.spectator();
         let (wi, hi) = (w as i32, h as i32);
-        // Replay Studio hides the gameplay HUD entirely (crosshair, hotbar,
-        // bars): a replay is footage, not play.
-        let show_hud = !self.ui.hide_gui && self.replay_control().is_none();
+        let show_hud = !self.ui.hide_gui;
         // max(Hud.leftHeight, Hud.rightHeight) after the bars: the item name and
         // the action bar sit above it.
         let mut bar_height = 39;
@@ -7681,15 +7674,6 @@ impl Game<'_> {
             });
             horizon_client::hud::inset_overlay(&mut batch, margins, |b| self.draw_extras(b));
             self.draw_mod_shapes(&mut batch);
-        }
-        // Replay Studio: the editor panel is the replay's whole interface,
-        // so it draws although the gameplay HUD above stayed hidden.
-        if !show_hud
-            && !self.ui.hide_gui
-            && self.title.is_none()
-            && self.replay_control().is_some()
-        {
-            horizon_client::hud::inset_overlay(&mut batch, margins, |b| self.draw_replay_hud(b));
         }
         if show_hud {
             // Hud.nextContextualInfoState: the jump bar, the experience bar or
@@ -7874,7 +7858,9 @@ impl Game<'_> {
             batch.text(atlas, text, (w - tw) / 2.0, h - 59.0, u32::MAX, true);
         }
         self.gui_layer("minecraft:chat", &mut batch, |g, batch| g.draw_chat(batch));
-        self.gui_layer("minecraft:tab_list", &mut batch, |g, batch| g.draw_tab_list(batch));
+        self.gui_layer("minecraft:tab_list", &mut batch, |g, batch| {
+            g.draw_tab_list(batch)
+        });
         // Screen.extractBlurredBackground blurs the world and HUD, while the
         // screen's background, widgets, toasts and debug overlay stay sharp.
         batch.blur_at = batch.vertices.len() as u32;
@@ -9914,11 +9900,13 @@ impl Game<'_> {
                         .iter()
                         .map(|i| (lerp(i.previous, i.position), "minecraft:item", item.0)),
                 );
-                casters.extend(
-                    self.orbs
-                        .iter()
-                        .map(|o| (lerp(o.previous, o.position), "minecraft:experience_orb", orb.0)),
-                );
+                casters.extend(self.orbs.iter().map(|o| {
+                    (
+                        lerp(o.previous, o.position),
+                        "minecraft:experience_orb",
+                        orb.0,
+                    )
+                }));
             }
             for (pos, id, radius) in casters {
                 let strength = horizon_client::shadows::shadow_params(id).1;
@@ -10021,11 +10009,8 @@ impl Game<'_> {
                     if off_screen(*state) {
                         return true;
                     }
-                    let rel = glam::DVec3::new(
-                        f64::from(p[0]),
-                        f64::from(p[1]),
-                        f64::from(p[2]),
-                    ) - camera;
+                    let rel = glam::DVec3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2]))
+                        - camera;
                     if rel.length_squared() > max_be_dist_sq {
                         return false;
                     }
@@ -12688,11 +12673,9 @@ impl Game<'_> {
     /// both hands in view space, converted to camera-relative world space.
     fn hand_geometry(&mut self, alpha: f64) -> Vec<Vertex> {
         let mut out = Vec::new();
-        // GameRenderer.renderItemInHand: F1 hides the hand with the HUD;
-        // Replay Studio hides it too (the recording is watched, not played).
+        // GameRenderer.renderItemInHand: F1 hides the hand with the HUD.
         if self.spectator()
             || self.ui.hide_gui
-            || self.replay_control().is_some()
             || self.sleeping.is_some()
             || !self.camera_type.first_person()
             || self
@@ -12892,12 +12875,10 @@ impl Game<'_> {
                     * glam::Mat4::from_rotation_z(roll)
                     * glam::Mat4::from_scale(glam::Vec3::splat(sc));
                 if vm_cfg.vm_classic_animations && using {
-                    local_pose = glam::Mat4::from_translation(glam::Vec3::new(
-                        -0.08 * sign,
-                        0.06,
-                        0.04,
-                    )) * local_pose
-                        * glam::Mat4::from_rotation_y((-18.0 * sign).to_radians());
+                    local_pose =
+                        glam::Mat4::from_translation(glam::Vec3::new(-0.08 * sign, 0.06, 0.04))
+                            * local_pose
+                            * glam::Mat4::from_rotation_y((-18.0 * sign).to_radians());
                 }
             }
             if self.settings.extras.volt_mods.low_shield_fire
@@ -13976,7 +13957,7 @@ impl Game<'_> {
                     );
                     return renderer.render(&loading_frame(&hud));
                 }
-                horizon_client::level_loading::draw_progress(
+                horizon_client::level_loading::draw_launch_progress(
                     &mut hud,
                     &self.gui.atlas,
                     if loader.cancelled {
@@ -13993,7 +13974,7 @@ impl Game<'_> {
         if self.pending_entry.is_some() {
             if let (Some(renderer), Some(loader)) = (&mut self.renderer, &self.rest_loader) {
                 let mut hud = HudBatch::new([renderer.config.width, renderer.config.height]);
-                horizon_client::level_loading::draw_progress(
+                horizon_client::level_loading::draw_launch_progress(
                     &mut hud,
                     &self.gui.atlas,
                     loader.progress.line(),
@@ -14244,6 +14225,7 @@ impl Game<'_> {
             self.pad.touch.mounted = self.riding.is_some();
             self.pad.touch.shield_available = self.touch_shield_available();
             self.pad.touch.sneaking = self.keys.contains(&KeyCode::ShiftLeft);
+            self.pad.touch_ui.shift_on = self.pad.touch.sneaking;
             // The Look button only exists while Freelook is enabled.
             self.pad.touch.freelook_available = self.settings.extras.volt_qol.freelook_enabled
                 || self
@@ -14704,8 +14686,7 @@ impl Game<'_> {
     /// `Screen.extractBlurredBackground` over the panorama or the world and
     /// HUD, when `menuBackgroundBlurriness` is at least 1.
     fn menu_blur(&self) -> Option<f32> {
-        if self.settings.extras.menu_bg_mode
-            == horizon_client::volt_features::MenuBgMode::FastDark
+        if self.settings.extras.menu_bg_mode == horizon_client::volt_features::MenuBgMode::FastDark
         {
             return None;
         }
@@ -14883,9 +14864,7 @@ impl Game<'_> {
                 Screen::Chat => self.close_chat(chat::ChatExit::Intentional),
                 Screen::Win => self.close_win_screen()?,
                 Screen::DebugOptions => self.close_debug_options(),
-                Screen::Mod if self.native_mod_screen.is_some() => {
-                    self.close_native_mod_screen()
-                }
+                Screen::Mod if self.native_mod_screen.is_some() => self.close_native_mod_screen(),
                 Screen::Mod => self.close_mod_screen(true),
             },
             KeyCode::Digit1
@@ -15416,7 +15395,12 @@ impl Game<'_> {
     }
 }
 impl Game<'_> {
-    pub(crate) fn window_event_impl(&mut self, event_loop: &ActiveEventLoop, id: WindowId, mut event: WindowEvent) {
+    pub(crate) fn window_event_impl(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        id: WindowId,
+        mut event: WindowEvent,
+    ) {
         if self.window.as_ref().is_none_or(|w| w.id() != id) {
             return;
         }
@@ -16368,7 +16352,8 @@ impl Game<'_> {
                             return Ok(());
                         }
                     }
-                    if pressed && self.volt_mod_input(&horizon_client::keybinds::mouse_name(button)) {
+                    if pressed && self.volt_mod_input(&horizon_client::keybinds::mouse_name(button))
+                    {
                         return Ok(());
                     }
                     if matches!(self.screen, Screen::Inventory | Screen::Creative)
@@ -16536,9 +16521,7 @@ impl Game<'_> {
                 }
                 // The debug options screen takes every key: Escape closes
                 // it, the rest edits its search box (game/debug_options.rs).
-                WindowEvent::KeyboardInput { event, .. }
-                    if self.screen == Screen::DebugOptions =>
-                {
+                WindowEvent::KeyboardInput { event, .. } if self.screen == Screen::DebugOptions => {
                     self.debug_options_key(&event)
                 }
                 // ConfirmScreen.keyPressed: Escape answers no.
@@ -17614,8 +17597,8 @@ impl<'a> Game<'a> {
             waypoints: Default::default(),
             locator_camera: None,
             recorder: None,
-            // The game runs chdir'ed into its data dir (like `screenshots`
-            // and `replays`): recorder paths are relative to it too.
+            // The game runs chdir'ed into its data dir (like `screenshots`):
+            // recorder paths are relative to it too.
             recorder_settings: recorder::Settings::load(std::path::Path::new("")),
             volt_hub: Default::default(),
             post_effects: Vec::new(),
@@ -17891,8 +17874,6 @@ enum PendingWorldEntry {
         /// A transfer's carried-over server cookies (`TransferState`).
         cookies: Option<horizon_client::net::Cookies>,
     },
-    /// Volt Replay: watch a recorded session file.
-    Replay { path: std::path::PathBuf },
 }
 
 struct WorldRestLoader {
@@ -17989,9 +17970,6 @@ impl Game<'_> {
                 cookies,
             }) => {
                 self.connect_server_with_cookies(&address, &name, cookies)?;
-            }
-            Some(PendingWorldEntry::Replay { path }) => {
-                self.connect_replay(path)?;
             }
             None => {}
         }
@@ -18651,7 +18629,11 @@ fn load_resources(
                 &render.sprite_mips,
                 (&forcefield.2, forcefield.0),
             )
-            .with_animations(&render.animations, render.sprite_size, &render.sprite_mips);
+            .with_animations(
+                &render.animations,
+                render.sprite_size,
+                &render.sprite_mips,
+            );
             render.pixels = Vec::new();
             prepared
         });
@@ -19275,10 +19257,6 @@ fn start_game<'a>(
         return Ok(None);
     }
     match game.options.world.clone() {
-        _ if game.options.replay.is_some() => {
-            let path = game.options.replay.clone().unwrap_or_default();
-            game.connect_replay(std::path::PathBuf::from(path))?;
-        }
         _ if game.options.server.is_some() => {
             let (address, name) = (
                 game.options.server.clone().unwrap_or_default(),
@@ -19752,7 +19730,6 @@ impl Loading {
         // StartupMenu owns world selection until it can hand it to Game.
         options.world = None;
         options.server = None;
-        options.replay = None;
         let gui = self.gui.take().ok_or("missing menu bundle")?;
         let window = self.window.clone().ok_or("window closed")?;
         let renderer_at = Instant::now();

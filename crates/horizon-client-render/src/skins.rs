@@ -352,8 +352,10 @@ pub fn resolve_ely_profile_by_name(name: &str) -> Option<ResolvedProfile> {
     if encoded_name.is_empty() {
         return None;
     }
-    let body = http_get(&format!("https://skinsystem.ely.by/textures/{encoded_name}"))
-        .or_else(|| http_get(&format!("http://skinsystem.ely.by/textures/{encoded_name}")))?;
+    let body = http_get(&format!(
+        "https://skinsystem.ely.by/textures/{encoded_name}"
+    ))
+    .or_else(|| http_get(&format!("http://skinsystem.ely.by/textures/{encoded_name}")))?;
     let tex_obj: serde_json::Value = serde_json::from_slice(&body).ok()?;
     if !tex_obj.is_object() || tex_obj.as_object().is_none_or(|o| o.is_empty()) {
         return None;
@@ -587,7 +589,12 @@ pub fn process_cape(width: u32, height: u32, rgba: &[u8]) -> Option<Vec<u8>> {
             // 1px left & right thickness edges
             let left_s = ((1 + fy) * 64 + 1) * 4;
             let right_s = ((1 + fy) * 64 + 10) * 4;
-            let left_px = [img[left_s], img[left_s + 1], img[left_s + 2], img[left_s + 3]];
+            let left_px = [
+                img[left_s],
+                img[left_s + 1],
+                img[left_s + 2],
+                img[left_s + 3],
+            ];
             let right_px = [
                 img[right_s],
                 img[right_s + 1],
@@ -746,6 +753,56 @@ pub fn set_offline_runtime(
             server_sync_cmd,
         });
     }
+}
+
+/// The player the main menus show as a 3D model: the launcher's active
+/// account, with the skin and cape it has equipped (`None` skin: the default
+/// Steve or Alex for `uuid`). The launcher sets it, the game's title reads it,
+/// so both always show the same character.
+#[derive(Clone)]
+pub struct MenuPlayer {
+    pub name: String,
+    pub uuid: u128,
+    /// 64x64 RGBA, whether the arms are slim, and a hash of the pixels.
+    pub skin: Option<(Vec<u8>, bool, u64)>,
+    /// 64x64 RGBA and a hash of the pixels.
+    pub cape: Option<(Vec<u8>, u64)>,
+}
+
+static MENU_PLAYER: std::sync::RwLock<Option<MenuPlayer>> = std::sync::RwLock::new(None);
+
+/// Record the active account's look; the pixels are only copied when
+/// something changed, so this is cheap to call every frame.
+pub fn set_menu_player(
+    name: &str,
+    uuid: u128,
+    skin: Option<(&[u8], bool, u64)>,
+    cape: Option<(&[u8], u64)>,
+) {
+    let same = MENU_PLAYER.read().ok().is_some_and(|g| {
+        g.as_ref().is_some_and(|p| {
+            p.name == name
+                && p.uuid == uuid
+                && p.skin.as_ref().map(|s| (s.1, s.2)) == skin.map(|s| (s.1, s.2))
+                && p.cape.as_ref().map(|c| c.1) == cape.map(|c| c.1)
+        })
+    });
+    if same {
+        return;
+    }
+    if let Ok(mut guard) = MENU_PLAYER.write() {
+        *guard = Some(MenuPlayer {
+            name: name.to_owned(),
+            uuid,
+            skin: skin.map(|(b, slim, h)| (b.to_vec(), slim, h)),
+            cape: cape.map(|(b, h)| (b.to_vec(), h)),
+        });
+    }
+}
+
+/// Run `f` on the menu player, if the launcher has set one.
+pub fn with_menu_player<R>(f: impl FnOnce(&MenuPlayer) -> R) -> Option<R> {
+    MENU_PLAYER.read().ok()?.as_ref().map(f)
 }
 
 pub fn current_offline_skin() -> Option<(Vec<u8>, bool, u64)> {

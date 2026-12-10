@@ -1,5 +1,5 @@
 //! Decoded pictures for the launcher's galleries: screenshots, world icons,
-//! server favicons, replay covers and catalog gallery shots.
+//! server favicons and catalog gallery shots.
 //!
 //! Every picture is decoded off-thread and letterboxed onto a fixed-size
 //! transparent canvas, so a dynamic atlas slot keeps one width and height and
@@ -16,12 +16,15 @@ pub enum Fit {
     Thumb,
     /// The full-screen viewer's picture.
     Full,
+    /// The launcher wallpaper: cropped to fill the canvas, never letterboxed.
+    Wallpaper,
 }
 impl Fit {
     pub fn canvas(self) -> (u32, u32) {
         match self {
             Fit::Thumb => (192, 108),
             Fit::Full => (896, 504),
+            Fit::Wallpaper => (960, 576),
         }
     }
     /// How many finished entries of this class stay cached.
@@ -29,6 +32,7 @@ impl Fit {
         match self {
             Fit::Thumb => 48,
             Fit::Full => 2,
+            Fit::Wallpaper => 1,
         }
     }
 }
@@ -48,7 +52,7 @@ pub struct Photo {
     pub loaded_at: std::time::Instant,
 }
 
-type Key = (String, bool);
+type Key = (String, Fit);
 type Decoded = Option<(u64, Vec<u8>)>;
 
 pub struct PhotoCache {
@@ -100,14 +104,14 @@ impl PhotoCache {
                 rgba,
                 loaded_at: std::time::Instant::now(),
             });
-            let full = key.1;
+            let fit = key.1;
             self.entries.insert(key.clone(), photo);
             self.order.push(key);
             // Evict the oldest finished entries of the same class past the cap.
-            let cap = if full { Fit::Full } else { Fit::Thumb }.capacity();
-            let mut count = self.order.iter().filter(|k| k.1 == full).count();
+            let cap = fit.capacity();
+            let mut count = self.order.iter().filter(|k| k.1 == fit).count();
             while count > cap {
-                let Some(pos) = self.order.iter().position(|k| k.1 == full) else {
+                let Some(pos) = self.order.iter().position(|k| k.1 == fit) else {
                     break;
                 };
                 let old = self.order.remove(pos);
@@ -127,8 +131,7 @@ impl PhotoCache {
     /// The decoded picture for `source` at `fit`, starting the decode on the
     /// first ask. None while loading or when the picture can't be read.
     pub fn get(&mut self, key: &str, source: &Source, fit: Fit) -> Option<&Photo> {
-        let full = fit == Fit::Full;
-        let k: Key = (key.to_owned(), full);
+        let k: Key = (key.to_owned(), fit);
         if !self.entries.contains_key(&k) && !self.pending.contains(&k) && self.pending.len() < 6 {
             let tx = self.tx.clone();
             let source = source.clone();
@@ -138,7 +141,7 @@ impl PhotoCache {
                 .name("volt-photo-decode".into())
                 .stack_size(2 * 1024 * 1024)
                 .spawn(move || {
-                    let decoded = decode(&source, cw, ch);
+                    let decoded = decode(&source, cw, ch, fit == Fit::Wallpaper);
                     let _ = tx.send((send_key, decoded));
                 })
                 .is_ok()
@@ -151,13 +154,13 @@ impl PhotoCache {
 
     /// Whether `key` finished decoding and failed (no picture to show).
     pub fn failed(&self, key: &str, fit: Fit) -> bool {
-        matches!(self.entries.get(&(key.to_owned(), fit == Fit::Full)), Some(None))
+        matches!(self.entries.get(&(key.to_owned(), fit)), Some(None))
     }
 }
 
 /// Reads, decodes and letterboxes one picture onto a `cw` x `ch` transparent
 /// canvas. Runs on the decode thread.
-fn decode(source: &Source, cw: u32, ch: u32) -> Decoded {
+fn decode(source: &Source, cw: u32, ch: u32, cover: bool) -> Decoded {
     let bytes: Vec<u8> = match source {
         Source::File(path) => {
             let meta = std::fs::metadata(path).ok()?;
@@ -201,6 +204,15 @@ fn decode(source: &Source, cw: u32, ch: u32) -> Decoded {
     reader.limits(limits);
     let decoded = reader.decode().ok()?;
     let (iw, ih) = (decoded.width().max(1), decoded.height().max(1));
+    if cover {
+        // Fill the whole canvas, cropping the overflow evenly on both sides.
+        let canvas = decoded
+            .resize_to_fill(cw, ch, image::imageops::FilterType::Triangle)
+            .to_rgba8()
+            .into_raw();
+        let hash = crate::skin_preview::fnv1a(&canvas);
+        return Some((hash, canvas));
+    }
     // Fit inside the canvas, keeping the aspect; small pictures (64 px world
     // icons, favicons) scale up with the blocky nearest filter they deserve.
     let scale = (cw as f32 / iw as f32).min(ch as f32 / ih as f32);
@@ -228,6 +240,16 @@ fn decode(source: &Source, cw: u32, ch: u32) -> Decoded {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn tiny_png(w: u32, h: u32) -> Vec<u8> {
+        let mut png = Vec::new();
+        let mut encoder = png::Encoder::new(&mut png, w, h);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_image_data(&vec![200; (w * h * 4) as usize]).unwrap();
+        drop(writer);
+        png
+    }
     #[test]
     fn letterboxes_onto_the_exact_canvas_and_caches_by_stamp() {
         // A 2x1 red PNG lands centred on the 192x108 thumb canvas.
@@ -239,13 +261,17 @@ mod tests {
             let mut writer = encoder.write_header().unwrap();
             writer.write_image_data(&[255, 0, 0, 255, 255, 0, 0, 255]).unwrap();
         }
-        let (hash, canvas) = decode(&Source::Bytes(png), 192, 108).unwrap();
+        let (hash, canvas) = decode(&Source::Bytes(png), 192, 108, false).unwrap();
         assert_eq!(canvas.len(), 192 * 108 * 4);
         assert_ne!(hash, 0);
         // The centre pixel is opaque red, the corner transparent.
         let centre = ((54 * 192 + 96) * 4) as usize;
         assert_eq!(&canvas[centre..centre + 4], &[255, 0, 0, 255]);
         assert_eq!(canvas[3], 0);
+        // The wallpaper class covers the canvas: no transparent corner.
+        let (_, cover) = decode(&Source::Bytes(tiny_png(2, 1)), 960, 576, true).unwrap();
+        assert_eq!(cover[3], 255);
+        assert_eq!(cover[cover.len() - 1], 255);
         let missing = file_key(std::path::Path::new("/nonexistent/volt-test.png"));
         assert!(missing.ends_with('@'));
     }

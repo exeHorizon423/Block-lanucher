@@ -25,6 +25,8 @@ pub struct TouchUi {
     pointer_drag: Option<(u64, bool)>,
     held_keys: BTreeMap<u64, KeyCode>,
     pub f3_latched: bool,
+    /// Shift (sneak) is on right now; the header's Shift button shows it. Set each frame.
+    pub shift_on: bool,
     /// The finger sliding along the hotbar: every slot it crosses is picked.
     pub hotbar_drag: Option<u64>,
 }
@@ -52,12 +54,12 @@ pub enum Action {
     More,
 }
 
-const KEYS: [(&str, KeyCode); 28] = [
+/// The keys panel. F3, F5 and Chat sit in the header row and Shift has its own header
+/// button, so none of them is repeated here.
+const KEYS: [(&str, KeyCode); 24] = [
     ("F1", KeyCode::F1),
     ("F2", KeyCode::F2),
-    ("F3", KeyCode::F3),
     ("F4", KeyCode::F4),
-    ("F5", KeyCode::F5),
     ("F6", KeyCode::F6),
     ("F7", KeyCode::F7),
     ("F8", KeyCode::F8),
@@ -69,11 +71,9 @@ const KEYS: [(&str, KeyCode); 28] = [
     ("Swap", KeyCode::KeyF),
     ("Drop", KeyCode::KeyQ),
     ("Adv", KeyCode::KeyL),
-    ("Chat", KeyCode::KeyT),
     ("/", KeyCode::Slash),
     ("Enter", KeyCode::Enter),
     ("Esc", KeyCode::Escape),
-    ("Shift", KeyCode::ShiftLeft),
     ("Ctrl", KeyCode::ControlLeft),
     ("Inv", KeyCode::KeyE),
     ("Pick", KeyCode::ContextMenu),
@@ -82,6 +82,22 @@ const KEYS: [(&str, KeyCode); 28] = [
     ("F3+A", KeyCode::KeyA),
     ("F3+T", KeyCode::KeyT),
 ];
+
+/// The header's Shift button: right after "..." when the panel is closed, after "Keys" when open.
+fn shift_button_x(expanded: bool) -> f32 {
+    if expanded { 190.0 } else { 39.0 }
+}
+const SHIFT_W: f32 = 36.0;
+/// The action of a keys-panel tile.
+fn key_action(label: &str, key: KeyCode) -> Action {
+    if label == "Pick" {
+        Action::Pick
+    } else if label.starts_with("F3+") {
+        Action::DebugCombo(key)
+    } else {
+        Action::Key(key)
+    }
+}
 
 // Shared draw/hit rectangles: utility-style buttons at the lower right.
 
@@ -332,6 +348,10 @@ impl TouchUi {
             if (3.0..36.0).contains(&p[0]) {
                 return Some(Action::More);
             }
+            let sx = shift_button_x(self.expanded);
+            if (sx..sx + SHIFT_W).contains(&p[0]) {
+                return Some(Action::Key(KeyCode::ShiftLeft));
+            }
             if self.expanded && (39.0..72.0).contains(&p[0]) {
                 return Some(Action::Key(KeyCode::F3));
             }
@@ -345,16 +365,16 @@ impl TouchUi {
                 return Some(Action::Keyboard);
             }
         }
-        if self.expanded && (3.0..203.0).contains(&p[0]) && (27.0..219.0).contains(&p[1]) {
+        let rows = KEYS.len() / 4 + 1;
+        if self.expanded
+            && (3.0..203.0).contains(&p[0])
+            && (27.0..27.0 + rows as f32 * 24.0).contains(&p[1])
+        {
             let i = ((p[1] - 27.0) / 24.0) as usize * 4 + ((p[0] - 3.0) / 50.0) as usize;
-            if i == 28 {
+            if i == KEYS.len() {
                 return Some(Action::LatchF3);
             }
-            return KEYS.get(i).map(|(_, k)| match i {
-                23 => Action::Pick,
-                24.. => Action::DebugCombo(*k),
-                _ => Action::Key(*k),
-            });
+            return KEYS.get(i).map(|(label, k)| key_action(label, *k));
         }
         None
     }
@@ -382,6 +402,14 @@ impl TouchUi {
                 width,
             );
         }
+        button(
+            b,
+            a,
+            if self.shift_on { "Shift*" } else { "Shift" },
+            shift_button_x(self.expanded),
+            3.0,
+            SHIFT_W,
+        );
         if menu {
             self.draw_menu_corner(b, a);
         }
@@ -391,7 +419,7 @@ impl TouchUi {
                 a,
                 if self.f3_latched { "F3 ON" } else { "HoldF3" },
                 3.0,
-                195.0,
+                27.0 + (KEYS.len() / 4) as f32 * 24.0,
                 48.0,
             );
             for (i, (label, _)) in KEYS.iter().enumerate() {
@@ -425,7 +453,11 @@ impl TouchUi {
         button(
             b,
             a,
-            if self.virtual_mouse { "Mouse ON" } else { "Mouse" },
+            if self.virtual_mouse {
+                "Mouse ON"
+            } else {
+                "Mouse"
+            },
             b.width - 108.0,
             3.0,
             50.0,
@@ -672,9 +704,12 @@ mod tests {
         assert!(u.action(480.0, 240.0, [10.0, 40.0], true).is_none());
         u.expanded = true;
         // Every drawn tile maps to a key, a debug combo or the F3 latch.
-        for row in 0..7 {
+        for row in 0..KEYS.len() / 4 {
             for col in 0..4 {
-                let p = [3.0 + col as f32 * 50.0 + 10.0, 27.0 + row as f32 * 24.0 + 10.0];
+                let p = [
+                    3.0 + col as f32 * 50.0 + 10.0,
+                    27.0 + row as f32 * 24.0 + 10.0,
+                ];
                 assert!(
                     u.action(480.0, 240.0, p, true).is_some(),
                     "tile {row},{col} produced no action"
@@ -686,6 +721,30 @@ mod tests {
             u.action(480.0, 240.0, [13.0, 37.0], true),
             Some(Action::Key(_))
         ));
+    }
+    #[test]
+    fn shift_has_its_own_header_button_and_the_panel_has_no_repeats() {
+        let mut u = TouchUi::default();
+        // Closed: Shift sits right after "...".
+        assert!(matches!(
+            u.action(480.0, 240.0, [50.0, 10.0], false),
+            Some(Action::Key(KeyCode::ShiftLeft))
+        ));
+        u.expanded = true;
+        assert!(matches!(
+            u.action(480.0, 240.0, [200.0, 10.0], false),
+            Some(Action::Key(KeyCode::ShiftLeft))
+        ));
+        let mut seen = std::collections::HashSet::new();
+        for (label, _) in KEYS {
+            assert!(seen.insert(label), "{label} is listed twice");
+        }
+        for gone in ["Shift", "F3", "F5", "Chat"] {
+            assert!(!KEYS.iter().any(|(l, _)| *l == gone), "{gone} is repeated");
+        }
+        for kept in ["F1", "F2", "F4", "Tab", "Ctrl", "Esc", "F3+B"] {
+            assert!(KEYS.iter().any(|(l, _)| *l == kept), "{kept} must stay");
+        }
     }
     #[test]
     fn slider_touch_does_not_synthesize_mouse_edges_during_key_capture() {

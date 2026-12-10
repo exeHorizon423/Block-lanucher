@@ -40,6 +40,13 @@ pub(crate) enum StudioAction {
     /// The floating cogwheel: opens / closes the context menu.
     ToggleContextMenu,
     AddButton,
+    /// Controls tab "Add Custom Key Button": opens the editor with the key
+    /// keyboard already up.
+    OpenWithKeyboard,
+    /// Context menu "Add custom button": opens the on-screen keyboard.
+    OpenKeyboard,
+    /// A key of that keyboard: adds a button bound to it.
+    AddKeyButton(&'static str),
     /// Adds a Pojav-style drawer (an expandable group of sub-buttons).
     AddDrawer,
     /// Context menu "Add joystick": shows the movement stick again.
@@ -51,6 +58,8 @@ pub(crate) enum StudioAction {
     /// A row in the Load / Select-default list.
     PickPreset(usize),
     SavePreset,
+    /// Top bar "Reset": puts the default (Java Edition) controls back.
+    ResetLayout,
     ExportJson,
     /// DELETE / CLONE chips on the selected button.
     DuplicateSelected,
@@ -83,8 +92,8 @@ pub(crate) enum StudioAction {
     OpenStrokeColor,
     PickColor(usize),
     ClearColor,
-    /// Joystick: W also sprints after a forward flick (Pojav forwardLock).
-    ToggleForwardLock,
+    /// Joystick mode: `true` = Auto Sprint + Lock, `false` = Normal.
+    SetJoystickMode(bool),
     /// Joystick: absolute D-pad style vs. free analog (Pojav `absolute`).
     ToggleDpadStyle,
     /// The top-right MOUSE pill (the in-game virtual mouse toggle preview).
@@ -220,6 +229,7 @@ pub(crate) struct ControlsStudio {
     pub selected: Option<StudioTarget>,
     /// Kept for the launcher's Back handler: any open dialog.
     pub bind_picker_open: bool,
+    keyboard_open: bool,
     pub editing_label: bool,
     pub label_draft: String,
     /// Which of the four Pojav keycode slots the picker writes (0..=3).
@@ -266,6 +276,7 @@ impl Default for ControlsStudio {
             settings: Settings::default(),
             selected: None,
             bind_picker_open: false,
+            keyboard_open: false,
             editing_label: false,
             label_draft: String::new(),
             bind_slot: 0,
@@ -296,7 +307,7 @@ impl Default for ControlsStudio {
 
 impl ControlsStudio {
     pub fn open_for_profile(&mut self, profile_home: &Path) {
-        self.settings = Settings::load_from(&profile_home.join("horizon-touch.json"));
+        self.settings = Settings::load_profile(&profile_home.join("horizon-touch.json"));
         self.profile_home = profile_home.to_path_buf();
         self.open = true;
         self.close_overlays();
@@ -310,6 +321,7 @@ impl ControlsStudio {
 
     fn close_overlays(&mut self) {
         self.bind_picker_open = false;
+        self.keyboard_open = false;
         self.context_menu = false;
         self.load_menu = None;
         self.color_menu = None;
@@ -322,6 +334,7 @@ impl ControlsStudio {
     /// Any dialog is open (drives the Back handler).
     fn overlay_open(&self) -> bool {
         self.bind_picker_open
+            || self.keyboard_open
             || self.context_menu
             || self.load_menu.is_some()
             || self.color_menu.is_some()
@@ -347,7 +360,6 @@ impl ControlsStudio {
             return true;
         }
         // Exit saves, like Pojav's "save and quit" choice: nothing is lost.
-        self.hide_stock_when_custom();
         self.settings.sanitize();
         let _ = apply_to_profile(&self.profile_home.clone(), &self.settings);
         self.open = false;
@@ -381,28 +393,6 @@ impl ControlsStudio {
             has_joystick: self.joystick_visible(),
             distinct: 0,
         });
-    }
-
-    /// Applying a layout with custom buttons makes the stock MCPE touch
-    /// controls vanish (visibility 2), exactly like an imported layout. The
-    /// pause button stays when no button binds Escape / menu, so the game
-    /// can always be paused.
-    fn hide_stock_when_custom(&mut self) {
-        if self.settings.custom_buttons.is_empty() {
-            return;
-        }
-        let move_idx = Control::Move as usize;
-        let move_vis = self.settings.button_visibility[move_idx];
-        self.settings.button_visibility = [2; 15];
-        self.settings.button_visibility[move_idx] = move_vis;
-        let has_menu = self.settings.custom_buttons.iter().any(|b| {
-            std::iter::once(&b.key)
-                .chain(b.extra_keys.iter())
-                .any(|tok| matches!(tok.as_str(), "key.keyboard.escape" | "special:menu"))
-        });
-        if !has_menu {
-            self.settings.button_visibility[Control::Pause as usize] = 1;
-        }
     }
 
     fn drawer_count(&self) -> usize {
@@ -962,8 +952,12 @@ impl ControlsStudio {
                 self.open_for_profile(profile_home);
                 None
             }
+            StudioAction::OpenWithKeyboard => {
+                self.open_for_profile(profile_home);
+                self.keyboard_open = true;
+                None
+            }
             StudioAction::ApplyAndClose => {
-                self.hide_stock_when_custom();
                 self.settings.sanitize();
                 match apply_to_profile(profile_home, &self.settings) {
                     Ok(()) => {
@@ -1091,6 +1085,24 @@ impl ControlsStudio {
                 self.mark_customized();
                 self.status_hint =
                     "Button added - drag to place it, tap it to edit keybinds and looks.".into();
+                None
+            }
+            StudioAction::OpenKeyboard => {
+                self.close_overlays();
+                self.keyboard_open = true;
+                None
+            }
+            StudioAction::AddKeyButton(token) => {
+                self.close_overlays();
+                let before = self.settings.custom_buttons.len();
+                self.handle_action(StudioAction::AddButton, root_home, profile_home);
+                if self.settings.custom_buttons.len() > before
+                    && let Some(btn) = self.settings.custom_buttons.last_mut()
+                {
+                    btn.key = token.to_owned();
+                    btn.label = Some(CustomButton::token_label(token));
+                    self.status_hint = "Key button added - drag it into place, then save.".into();
+                }
                 None
             }
             StudioAction::DuplicateSelected => {
@@ -1492,14 +1504,16 @@ impl ControlsStudio {
                 }
                 None
             }
-            StudioAction::ToggleForwardLock => {
-                self.settings.sprint_with_joystick = !self.settings.sprint_with_joystick;
+            StudioAction::SetJoystickMode(lock) => {
+                self.settings.auto_sprint_lock = lock;
+                // Pushing past the frame sprints in both lock and forward-lock flavours.
+                self.settings.sprint_with_joystick = lock;
                 self.mark_customized();
-                self.status_hint = if self.settings.sprint_with_joystick {
-                    "Forward lock ON: flicking the stick forward sprints (Pojav forwardLock)."
+                self.status_hint = if lock {
+                    "Auto Sprint + Lock: push the stick fully forward and let go; tap the lock to stop."
                         .into()
                 } else {
-                    "Forward lock OFF.".into()
+                    "Normal joystick.".into()
                 };
                 None
             }
@@ -1519,7 +1533,6 @@ impl ControlsStudio {
                 None
             }
             StudioAction::SavePreset => {
-                self.hide_stock_when_custom();
                 self.settings.sanitize();
                 let base = self
                     .settings
@@ -1555,6 +1568,26 @@ impl ControlsStudio {
                 }
                 None
             }
+            StudioAction::ResetLayout => {
+                // Only the layout goes back to the default; sensitivities and
+                // the virtual-mouse options stay as the player set them.
+                let default = Settings::java_default();
+                self.settings.layouts = default.layouts;
+                self.settings.custom_buttons = default.custom_buttons;
+                self.settings.button_visibility = default.button_visibility;
+                self.settings.imported_from = default.imported_from;
+                self.close_overlays();
+                self.selected = None;
+                self.dragging = None;
+                self.resizing = false;
+                self.slider_drag = None;
+                self.settings.sanitize();
+                self.status_hint = match apply_to_profile(profile_home, &self.settings) {
+                    Ok(()) => "Default controls restored.".into(),
+                    Err(e) => format!("Could not restore the default controls: {e}"),
+                };
+                None
+            }
             StudioAction::ExportJson => {
                 self.settings.sanitize();
                 let out_path = profile_home.join("volt-controls-export.json");
@@ -1576,6 +1609,7 @@ impl ControlsStudio {
 
     pub fn draw(&mut self, ui: &mut Ui, targets: &mut Vec<([f32; 4], Action)>) {
         let (w, h) = (ui.w, ui.h);
+        let narrow = w < 620.0;
         let scale = ui.density / ui.batch.scale;
         ui.batch
             .fill(ui.atlas, 0.0, 0.0, w * scale, h * scale, hex(0x0B0D13, 255));
@@ -1614,8 +1648,9 @@ impl ControlsStudio {
             let l2 = l2.as_str();
             let w1 = ui.measure(Face::LauncherRegular, 12.0, l1);
             let w2 = ui.measure(Face::LauncherRegular, 11.0, l2);
-            ui.text(Face::LauncherRegular, 12.0, (w - w1) / 2.0, 10.0, hex(0xE8E8F0, 220), l1);
-            ui.text(Face::LauncherRegular, 11.0, (w - w2) / 2.0, 26.0, hex(0xB8B8C4, 190), l2);
+            let hint_y = if narrow { 70.0 } else { 40.0 };
+            ui.text(Face::LauncherRegular, 12.0, (w - w1) / 2.0, hint_y, hex(0xE8E8F0, 220), l1);
+            ui.text(Face::LauncherRegular, 11.0, (w - w2) / 2.0, hint_y + 16.0, hex(0xB8B8C4, 190), l2);
         }
 
         // Top-right MOUSE pill (the virtual mouse, like Pojav's editor).
@@ -1633,6 +1668,31 @@ impl ControlsStudio {
         draw_label_centered(ui, back_r, 12.0, theme::TEXT(), "\u{2039}");
         t_main.push((back_r, Action::Studio(StudioAction::ApplyAndClose)));
         self.chrome_rects.push(back_r);
+
+        // Top bar: Save, Reset, Add Button and Add Joystick. On a narrow
+        // screen the bar drops to a second row under Back and MOUSE.
+        let bar = [
+            ("Save", StudioAction::SavePreset),
+            ("Reset", StudioAction::ResetLayout),
+            ("Add Button", StudioAction::AddButton),
+            ("Add Joystick", StudioAction::AddJoystick),
+        ];
+        let (bar_x, bar_y, bar_w) = if narrow {
+            (8.0, 38.0, w - 16.0)
+        } else {
+            (46.0, 8.0, (w - 46.0 - 84.0).min(460.0))
+        };
+        let gap = 6.0;
+        let slot = (bar_w - gap * 3.0) / 4.0;
+        for (i, (label, action)) in bar.into_iter().enumerate() {
+            let r = [bar_x + i as f32 * (slot + gap), bar_y, slot, 24.0];
+            let accent = if i == 0 { theme::CRIMSON() } else { hex(0x1E202C, 220) };
+            ui.rounded(r[0], r[1], r[2], r[3], 12.0, accent);
+            ui.border(r[0], r[1], r[2], r[3], 12.0, hex(0xFFFFFF, 90));
+            draw_label_centered(ui, r, 10.5, theme::TEXT(), label);
+            t_main.push((r, Action::Studio(action)));
+            self.chrome_rects.push(r);
+        }
 
         // The floating cogwheel, vertically centered at the left edge.
         let cog_r = [10.0, h * 0.5 - 18.0, 36.0, 36.0];
@@ -1653,6 +1713,10 @@ impl ControlsStudio {
         // The cogwheel context menu, sliding in at the right edge.
         if self.context_menu {
             self.draw_context_menu(ui, &mut t_overlay, w, h);
+        }
+
+        if self.keyboard_open {
+            self.draw_keyboard(ui, &mut t_overlay, w, h);
         }
 
         // Dialogs: keycode picker, Load list, color picker, image picker.
@@ -1876,7 +1940,8 @@ impl ControlsStudio {
         );
         ui.rounded(mx, 0.0, mw, h, 0.0, hex(0x14161E, 250));
         ui.rounded(mx, 0.0, 2.0, h, 0.0, theme::CRIMSON());
-        let rows: [(&str, StudioAction); 7] = [
+        let rows: [(&str, StudioAction); 8] = [
+            ("Add custom button", StudioAction::OpenKeyboard),
             ("Add button", StudioAction::AddButton),
             ("Add button drawer", StudioAction::AddDrawer),
             ("Add joystick", StudioAction::AddJoystick),
@@ -1903,6 +1968,52 @@ impl ControlsStudio {
             y += row_h;
         }
         // A tap left of the menu closes it, exactly like Pojav.
+        t_overlay.push(([0.0, 0.0, w, h], Action::Studio(StudioAction::CloseOverlay)));
+    }
+
+    /// A keyboard-shaped list of keys; tapping one adds a button for it.
+    fn draw_keyboard(
+        &mut self,
+        ui: &mut Ui,
+        t_overlay: &mut Vec<([f32; 4], Action)>,
+        w: f32,
+        h: f32,
+    ) {
+        let scale = ui.density / ui.batch.scale;
+        ui.batch
+            .fill(ui.atlas, 0.0, 0.0, w * scale, h * scale, hex(0x000000, 170));
+        let mw = w - 16.0;
+        let mh = (h * 0.86).min(340.0);
+        let (mx, my) = (8.0, (h - mh) * 0.5);
+        ui.rounded(mx, my, mw, mh, 12.0, hex(0x14161E, 252));
+        ui.border(mx, my, mw, mh, 12.0, theme::CRIMSON());
+        ui.text(
+            Face::LauncherMedium,
+            13.0,
+            mx + 14.0,
+            my + 9.0,
+            hex(0xE8E8F0, 250),
+            "Tap a key to add it as a button",
+        );
+        // Tapping outside the keys but inside the sheet does nothing; the
+        // first matching rect wins, so keys are pushed before the backdrops.
+        let top = my + 32.0;
+        let row_h = (mh - 40.0) / KEYBOARD_ROWS.len() as f32;
+        for (row, keys) in KEYBOARD_ROWS.iter().enumerate() {
+            let units: f32 = keys.iter().map(|k| k.2).sum();
+            let unit = (mw - 16.0) / units;
+            let mut x = mx + 8.0;
+            let y = top + row as f32 * row_h;
+            for &(label, token, width) in *keys {
+                let r = [x + 1.5, y + 1.5, unit * width - 3.0, row_h - 3.0];
+                ui.rounded(r[0], r[1], r[2], r[3], 5.0, hex(0x1E202C, 245));
+                ui.border(r[0], r[1], r[2], r[3], 5.0, hex(0xFFFFFF, 60));
+                draw_label_centered(ui, r, 10.0, theme::TEXT(), label);
+                t_overlay.push((r, Action::Studio(StudioAction::AddKeyButton(token))));
+                x += unit * width;
+            }
+        }
+        t_overlay.push(([mx, my, mw, mh], Action::Studio(StudioAction::OpenKeyboard)));
         t_overlay.push(([0.0, 0.0, w, h], Action::Studio(StudioAction::CloseOverlay)));
     }
 
@@ -2123,13 +2234,12 @@ impl ControlsStudio {
                     draw_slider_row(ui, [x, y, iw, 26.0], "Opacity", opacity.clamp(10.0, 100.0));
                 self.slider_rects.push((track, Slider::Opacity));
                 y += 30.0;
-                let r = draw_checkbox_row(
-                    ui,
-                    [x, y, iw, 19.0],
-                    "Forward lock (sprint)",
-                    self.settings.sprint_with_joystick,
-                );
-                t_main.push((r, Action::Studio(StudioAction::ToggleForwardLock)));
+                let lock = self.settings.auto_sprint_lock;
+                let r = draw_checkbox_row(ui, [x, y, iw, 19.0], "Normal", !lock);
+                t_main.push((r, Action::Studio(StudioAction::SetJoystickMode(false))));
+                y += 22.0;
+                let r = draw_checkbox_row(ui, [x, y, iw, 19.0], "Auto Sprint + Lock", lock);
+                t_main.push((r, Action::Studio(StudioAction::SetJoystickMode(true))));
                 y += 22.0;
                 let dpad = self.settings.mode == horizon_client::touch::Mode::Dpad;
                 let r = draw_checkbox_row(ui, [x, y, iw, 19.0], "D-pad style (absolute)", dpad);
@@ -2464,6 +2574,16 @@ impl ControlsStudio {
     }
 }
 
+/// The add-button keyboard: (label, key name, width in key units).
+const KEYBOARD_ROWS: [&[(&str, &str, f32)]; 6] = [
+    &[("Esc", "key.keyboard.escape", 1.3), ("F1", "key.keyboard.f1", 1.0), ("F2", "key.keyboard.f2", 1.0), ("F3", "key.keyboard.f3", 1.0), ("F4", "key.keyboard.f4", 1.0), ("F5", "key.keyboard.f5", 1.0), ("F6", "key.keyboard.f6", 1.0), ("F7", "key.keyboard.f7", 1.0), ("F8", "key.keyboard.f8", 1.0), ("F9", "key.keyboard.f9", 1.0), ("F10", "key.keyboard.f10", 1.0), ("F11", "key.keyboard.f11", 1.0), ("F12", "key.keyboard.f12", 1.0)],
+    &[("1", "key.keyboard.1", 1.0), ("2", "key.keyboard.2", 1.0), ("3", "key.keyboard.3", 1.0), ("4", "key.keyboard.4", 1.0), ("5", "key.keyboard.5", 1.0), ("6", "key.keyboard.6", 1.0), ("7", "key.keyboard.7", 1.0), ("8", "key.keyboard.8", 1.0), ("9", "key.keyboard.9", 1.0), ("0", "key.keyboard.0", 1.0), ("Back", "key.keyboard.backspace", 2.0)],
+    &[("Tab", "key.keyboard.tab", 1.5), ("Q", "key.keyboard.q", 1.0), ("W", "key.keyboard.w", 1.0), ("E", "key.keyboard.e", 1.0), ("R", "key.keyboard.r", 1.0), ("T", "key.keyboard.t", 1.0), ("Y", "key.keyboard.y", 1.0), ("U", "key.keyboard.u", 1.0), ("I", "key.keyboard.i", 1.0), ("O", "key.keyboard.o", 1.0), ("P", "key.keyboard.p", 1.0)],
+    &[("A", "key.keyboard.a", 1.0), ("S", "key.keyboard.s", 1.0), ("D", "key.keyboard.d", 1.0), ("F", "key.keyboard.f", 1.0), ("G", "key.keyboard.g", 1.0), ("H", "key.keyboard.h", 1.0), ("J", "key.keyboard.j", 1.0), ("K", "key.keyboard.k", 1.0), ("L", "key.keyboard.l", 1.0), ("Enter", "key.keyboard.enter", 2.0)],
+    &[("Shift", "key.keyboard.left.shift", 2.0), ("Z", "key.keyboard.z", 1.0), ("X", "key.keyboard.x", 1.0), ("C", "key.keyboard.c", 1.0), ("V", "key.keyboard.v", 1.0), ("B", "key.keyboard.b", 1.0), ("N", "key.keyboard.n", 1.0), ("M", "key.keyboard.m", 1.0), ("Up", "key.keyboard.up", 1.0)],
+    &[("Ctrl", "key.keyboard.left.control", 1.5), ("Alt", "key.keyboard.left.alt", 1.5), ("Space", "key.keyboard.space", 5.0), ("Left", "key.keyboard.left", 1.0), ("Down", "key.keyboard.down", 1.0), ("Right", "key.keyboard.right", 1.0)],
+];
+
 /// Keycode picker entries per page (4 columns x 9 rows).
 const PICKER_PER_PAGE: usize = 36;
 
@@ -2573,6 +2693,13 @@ fn wrap_text(ui: &Ui, text: &str, face: Face, size: f32, width: f32) -> Vec<Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn add_button_keyboard_keys_are_all_valid() {
+        for &(_, token, _) in KEYBOARD_ROWS.iter().copied().flatten() {
+            assert!(CustomButton::valid_token(token), "{token}");
+        }
+    }
 
     #[test]
     fn key_picker_includes_every_supported_physical_key() {

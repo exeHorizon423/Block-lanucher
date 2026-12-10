@@ -193,6 +193,9 @@ pub struct TouchControls {
     /// controller's stick-click is configured as hold-to-sneak.
     last_sneak_button: Option<Instant>,
     sprint_latched: bool,
+    /// Auto Sprint + Lock: the joystick was released pushed fully forward, so the character
+    /// keeps sprinting forward until the lock is tapped.
+    move_locked: bool,
 }
 impl TouchControls {
     /// Imported Java launcher layouts (Pojav / Zalith / FoldCraft) bind dedicated primary/secondary
@@ -280,6 +283,7 @@ impl TouchControls {
         self.fingers
             .retain(|_, (role, _)| matches!(role, Role::Ignore));
         self.sprint_latched = false;
+        self.move_locked = false;
         self.pending = PadState::default();
         self.aim = None;
         self.tap_aim = None;
@@ -497,6 +501,16 @@ impl TouchControls {
                     }
                 } else {
                     sprite(b, a, "ui/joystick_frame", [x, y, size, size], color);
+                    if self.move_locked() {
+                        // The lock: a gold disc in the middle of the frame. Tap it to stop.
+                        sprite(
+                            b,
+                            a,
+                            "ui/joystick_knob",
+                            [x + size * 0.38, y + size * 0.38, size * 0.24, size * 0.24],
+                            rgba(255, 200, 70, (opacity * 255.0).round() as u8),
+                        );
+                    }
                     sprite(
                         b,
                         a,
@@ -628,8 +642,7 @@ impl TouchControls {
             // The Mouse Settings page scales the ring and fades it, so a player
             // can make the cursor easier to see (or get it out of the way).
             let radius = self.settings.circle_size / 2.0 * self.settings.pointer_scale;
-            let alpha =
-                |base: u8| ((f32::from(base) * self.settings.pointer_opacity) as u8).max(8);
+            let alpha = |base: u8| ((f32::from(base) * self.settings.pointer_opacity) as u8).max(8);
             // Mouse Settings > Cursor style: a ring, a dot, a cross, or nothing
             // at all, so the pointer can be as loud or as quiet as the player
             // wants on a small screen.
@@ -645,9 +658,14 @@ impl TouchControls {
                     for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
                         let (x0, y0) = (center[0] + dx * gap, center[1] + dy * gap);
                         let (x1, y1) = (center[0] + dx * arm, center[1] + dy * arm);
-                        b.fill(a, x0.min(x1), y0.min(y1) - 0.5,
-                            (x1 - x0).abs().max(1.0), (y1 - y0).abs().max(1.0),
-                            rgba(255, 255, 255, alpha(210)));
+                        b.fill(
+                            a,
+                            x0.min(x1),
+                            y0.min(y1) - 0.5,
+                            (x1 - x0).abs().max(1.0),
+                            (y1 - y0).abs().max(1.0),
+                            rgba(255, 255, 255, alpha(210)),
+                        );
                     }
                 }
                 3 => {}
@@ -734,6 +752,14 @@ impl TouchControls {
         }
         if ended {
             self.sweeping.remove(&id);
+            if self.lock_enabled()
+                && let Some((Role::Move(anchor), last)) = self.fingers.get(&id)
+            {
+                let radius = self.placement(Control::Move).size / 2.0;
+                if (anchor[1] - last[1]) / radius > 1.0 {
+                    self.move_locked = true;
+                }
+            }
             if let Some((
                 Role::Look {
                     start,
@@ -767,6 +793,11 @@ impl TouchControls {
                 self.last_sneak_button = Some(Instant::now());
             }
             let role = match control {
+                // A tap on the locked joystick (its lock) stops the run.
+                Some(Control::Move) if self.move_locked => {
+                    self.move_locked = false;
+                    Role::Ignore
+                }
                 Some(Control::Move)
                     if !self
                         .fingers
@@ -900,6 +931,7 @@ impl TouchControls {
         self.sweeping.clear();
         self.last_sneak_button = None;
         self.sprint_latched = false;
+        self.move_locked = false;
         self.pending = PadState::default();
         self.aim = None;
         self.tap_aim = None;
@@ -967,9 +999,27 @@ impl TouchControls {
         }
         self.holding_use = true;
     }
+    /// Whether the joystick may lock forward (Auto Sprint + Lock, analog stick only).
+    fn lock_enabled(&self) -> bool {
+        self.settings.auto_sprint_lock && self.settings.mode != Mode::Dpad
+    }
+    /// The joystick is locked forward right now (for the lock marker).
+    pub fn move_locked(&self) -> bool {
+        self.move_locked && self.lock_enabled()
+    }
     pub fn state(&self) -> PadState {
         let mut state = PadState::default();
         if self.settings.sprint_toggle && self.settings.sprint_button && self.sprint_latched {
+            state.set(Button::LeftStick, true);
+        }
+        if self.move_locked
+            && self.lock_enabled()
+            && !self
+                .fingers
+                .values()
+                .any(|(r, _)| matches!(r, Role::Move(_)))
+        {
+            state.left = [0.0, 1.0];
             state.set(Button::LeftStick, true);
         }
         for (role, point) in self.fingers.values() {
@@ -1279,7 +1329,10 @@ mod tests {
 
         settings.sensitivity_horizontal = 2.0;
         let wide = camera_delta(drag, w, h, &settings);
-        assert!((wide[0] - base[0] * 2.0).abs() < 0.0001, "horizontal doubles");
+        assert!(
+            (wide[0] - base[0] * 2.0).abs() < 0.0001,
+            "horizontal doubles"
+        );
         assert!((wide[1] - base[1]).abs() < 0.0001, "vertical untouched");
         settings.sensitivity_horizontal = 1.0;
 
@@ -1563,7 +1616,10 @@ mod tests {
 
         t.update(9, attack, false, false);
         let slid = t.poll_state();
-        assert!(!slid.held(Button::South), "jump lets go as the thumb leaves");
+        assert!(
+            !slid.held(Button::South),
+            "jump lets go as the thumb leaves"
+        );
         assert_eq!(slid.triggers[1], 1.0, "attack takes the press");
 
         // Chat is not a held control: crossing it presses nothing.
@@ -1627,7 +1683,10 @@ mod tests {
         assert!(!t.visible(Control::Move));
         assert!(!t.visible(Control::Jump));
         assert!(!t.visible(Control::Debug));
-        assert!(!t.custom_visible(0), "in_game-only button hides on the title");
+        assert!(
+            !t.custom_visible(0),
+            "in_game-only button hides on the title"
+        );
         assert!(t.custom_visible(1), "in_menu button shows on the title");
         // The Volt Hub's "Show touch controls" switch still rules them all.
         t.controls_hidden = true;
@@ -1750,6 +1809,33 @@ mod tests {
         assert_eq!(t.state().triggers[1], 1.0);
         t.update(3, [0.80, 0.64], false, true);
         assert_eq!(t.state().triggers[1], 0.0);
+    }
+    #[test]
+    fn forward_lock_keeps_running_until_the_lock_is_tapped() {
+        let mut t = TouchControls::default();
+        t.settings.auto_sprint_lock = true;
+        t.settings.sprint_with_joystick = true;
+        let c = t.placement(Control::Move).center;
+        let r = t.placement(Control::Move).size / 2.0;
+        // Push well past the frame, straight up, then let go.
+        t.update(1, c, true, false);
+        t.update(1, [c[0], c[1] - r * 1.4], false, false);
+        t.update(1, [c[0], c[1] - r * 1.4], false, true);
+        let s = t.state();
+        assert!(t.move_locked());
+        assert_eq!(s.left, [0.0, 1.0]);
+        assert!(s.held(Button::LeftStick));
+        // Tapping the joystick stops the run and does not start a new one.
+        t.update(2, c, true, false);
+        t.update(2, c, false, true);
+        assert!(!t.move_locked());
+        assert_eq!(t.state().left, [0.0, 0.0]);
+        // Off by default: the same push does not lock.
+        let mut n = TouchControls::default();
+        n.update(1, c, true, false);
+        n.update(1, [c[0], c[1] - r * 1.4], false, false);
+        n.update(1, [c[0], c[1] - r * 1.4], false, true);
+        assert!(!n.move_locked());
     }
     #[test]
     fn joystick_camera_and_jump_have_independent_owners() {
@@ -2133,10 +2219,10 @@ mod tests {
         let mut touch = TouchControls::default();
         touch.settings.mode = Mode::Tap;
         assert!(!touch.crosshair());
-        touch.settings.custom_buttons.push(CustomButton::new(
-            "special:mouse_sec".into(),
-            0,
-        ));
+        touch
+            .settings
+            .custom_buttons
+            .push(CustomButton::new("special:mouse_sec".into(), 0));
         assert!(touch.has_custom_crosshair_controls());
         assert!(touch.crosshair());
         // Camera thumb resting on empty look area must NOT overwrite center aim!

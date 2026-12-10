@@ -382,6 +382,18 @@ pub fn draw(
         batch.fill(atlas, left, top, 200.0, 2.0, opaque(0));
         let done = (progress * 200.0).round();
         batch.fill(atlas, left, top, done, 2.0, opaque(0x00FF00));
+        // The loaded share as a number, climbing as chunks arrive.
+        let percent = (progress.clamp(0.0, 1.0) * 100.0).floor() as i32;
+        let label = Text::literal(&format!("{percent}%"));
+        let lw = atlas.font.width_text(&label) as i32;
+        batch.text_styled(
+            atlas,
+            &label,
+            (x_center - lw / 2) as f32,
+            top + 8.0,
+            u32::MAX,
+            true,
+        );
     }
 }
 
@@ -403,7 +415,128 @@ pub fn draw_loading_overlay(
         batch.height,
         brand_background(dark),
     );
-    draw_progress(batch, atlas, line, progress);
+    draw_launch_progress(batch, atlas, line, progress);
+}
+
+/// The line the rocket loading screen shows under the rocket.
+pub const LAUNCH_MESSAGE: &str = "Please wait, loading world assets...";
+
+/// The startup loading screen with a launching rocket: the rocket (pixel art
+/// from a few dozen filled rectangles, so no texture), its flickering
+/// exhaust, a glow and rising smoke over the usual progress bar; the stage's
+/// own line sits small under the bar.
+pub fn draw_launch_progress(batch: &mut HudBatch, atlas: &HudAtlas, line: &str, progress: f32) {
+    use crate::hud::rgba;
+    use std::sync::OnceLock;
+    static START: OnceLock<std::time::Instant> = OnceLock::new();
+    let t = START
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_secs_f32();
+    let (cx, cy) = ((batch.width / 2.0).floor(), (batch.height / 2.0).floor());
+    let px = 3.0;
+    // Gentle bob and sway, so the rocket looks like it is flying.
+    let sway = (t * 0.9).sin() * 5.0;
+    let bob = (t * 2.0).sin() * 3.0;
+    let x0 = (cx + sway - 3.5 * px).floor();
+    let y0 = (cy - 112.0 + bob).floor();
+    // A soft glow behind the exhaust.
+    let pulse = (t * 6.0).sin() * 0.5 + 0.5;
+    for k in 0..4 {
+        let r = 10.0 + k as f32 * 9.0 + pulse * 3.0;
+        let alpha = (46.0 - k as f32 * 10.0) as u8;
+        batch.fill(
+            atlas,
+            x0 + 3.5 * px - r,
+            y0 + 13.0 * px - r * 0.5,
+            r * 2.0,
+            r * 1.4,
+            rgba(255, 150, 40, alpha),
+        );
+    }
+    // Smoke puffs drifting down and away from the exhaust.
+    for i in 0..8 {
+        let age = (t * 0.9 + i as f32 / 8.0).fract();
+        let size = 3.0 + age * 9.0;
+        let drift = ((i * 7 % 5) as f32 - 2.0) * age * 5.0;
+        let alpha = ((1.0 - age) * 110.0) as u8;
+        batch.fill(
+            atlas,
+            (x0 + 3.5 * px - size / 2.0 + drift).floor(),
+            (y0 + 14.0 * px + age * 38.0).floor(),
+            size.floor(),
+            size.floor(),
+            rgba(200, 200, 205, alpha),
+        );
+    }
+    // Exhaust flame: three tongues of different length.
+    let flick = |phase: f32| 0.7 + 0.3 * (t * 17.0 + phase).sin().abs();
+    for (col, len, phase) in [(2.0, 4.0, 0.0), (3.0, 6.0, 1.3), (4.0, 4.0, 2.1)] {
+        let l = (len * flick(phase)).round();
+        batch.fill(
+            atlas,
+            x0 + col * px,
+            y0 + 12.0 * px,
+            px,
+            l * px * 0.8,
+            rgba(255, 190, 40, 255),
+        );
+        batch.fill(
+            atlas,
+            x0 + col * px + 1.0,
+            y0 + 12.0 * px,
+            px - 2.0,
+            l * px * 0.45,
+            rgba(255, 245, 190, 255),
+        );
+    }
+    // The rocket: nose, hull with a window, fins and the nozzle.
+    const BODY: [&str; 12] = [
+        "...R...", "..RRR..", "..WWW..", "..WBW..", "..WWW..", "..WWW..", ".RWWWR.", "RRWWWRR",
+        "R.WWW.R", "..WWW..", "..GGG..", "..G.G..",
+    ];
+    for (row, line) in BODY.iter().enumerate() {
+        for (col, ch) in line.bytes().enumerate() {
+            let color = match ch {
+                b'R' => rgba(224, 48, 48, 255),
+                b'W' => rgba(240, 240, 244, 255),
+                b'B' => rgba(79, 195, 247, 255),
+                b'G' => rgba(120, 120, 130, 255),
+                _ => continue,
+            };
+            batch.fill(
+                atlas,
+                x0 + col as f32 * px,
+                y0 + row as f32 * px,
+                px,
+                px,
+                color,
+            );
+        }
+    }
+    // Hull shading on the right edge.
+    for row in [2, 3, 4, 5, 9] {
+        batch.fill(
+            atlas,
+            x0 + 4.0 * px,
+            y0 + row as f32 * px,
+            px,
+            px,
+            rgba(190, 192, 205, 255),
+        );
+    }
+    draw_progress(batch, atlas, LAUNCH_MESSAGE, progress);
+    // The stage the loader is on, small, under the bar.
+    let text = Text::literal(line);
+    let tw = atlas.font.width_text(&text) as i32;
+    batch.text_styled(
+        atlas,
+        &text,
+        (cx as i32 - tw / 2) as f32,
+        cy - 50.0 + 20.0,
+        rgba(255, 255, 255, 170),
+        true,
+    );
 }
 
 /// The startup loading screen: the stage's line and a progress bar, centred

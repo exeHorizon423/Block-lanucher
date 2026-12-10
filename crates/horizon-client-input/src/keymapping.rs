@@ -185,6 +185,15 @@ impl ToggleKeys {
             key.release(option);
         }
     }
+    /// A screen opens like `screen_opened`, but the marked slots stay as they are (a latch
+    /// the player turned on is not dropped by the screen).
+    pub fn screen_opened_keeping(&mut self, needs_toggle: [bool; 4], keep: [bool; 4]) {
+        for ((key, option), keep) in self.0.iter_mut().zip(needs_toggle).zip(keep) {
+            if !keep {
+                key.release(option);
+            }
+        }
+    }
     /// `Gui.setScreen(null)` in a level:
     /// `KeyMapping.restoreToggleStatesOnScreenClosed`.
     pub fn screen_closed(&mut self, needs_toggle: [bool; 4]) {
@@ -258,6 +267,29 @@ mod tests {
         keys.key(SNEAK, KeyAction::Release, true, false);
         keys.screen_closed(off);
         assert!(!keys.is_down(SNEAK));
+    }
+    /// A latch kept through a screen: opening the inventory with sneak held on a phone
+    /// leaves it on, and closing the screen does not flip it.
+    #[test]
+    fn a_kept_latch_survives_a_screen_both_ways() {
+        for option in [false, true] {
+            let opts = [option; 4];
+            let mut keys = ToggleKeys::default();
+            keys.key(SNEAK, KeyAction::Press, false, option);
+            assert!(keys.is_down(SNEAK));
+            keys.screen_opened_keeping(opts, [true, false, false, false]);
+            assert!(keys.is_down(SNEAK), "still on with the screen open");
+            keys.screen_closed(opts);
+            assert!(
+                keys.is_down(SNEAK),
+                "still on after it closes (option {option})"
+            );
+            // Released normally afterwards.
+            keys.key(SNEAK, KeyAction::Press, false, option);
+            if option {
+                assert!(!keys.is_down(SNEAK));
+            }
+        }
     }
     /// After the pad's toggle is over (toggled up, or reset by a respawn
     /// with no screen to restore it), the shift key holds again.

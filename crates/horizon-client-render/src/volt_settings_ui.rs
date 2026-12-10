@@ -12,7 +12,7 @@ use crate::{
     graphics_ui::Columns,
     hud::{HudAtlas, HudBatch},
     lang,
-    options_volt_pages::{BOOST_PLUS_ITEMS, CHAT_SECTIONS, MODS_SECTIONS, QOL_SECTIONS, VoltAct},
+    options_volt_pages::{BOOST_PLUS_ITEMS, VoltAct},
     settings::{Opt, Settings},
     text::Text,
     ui,
@@ -24,49 +24,26 @@ pub enum VoltTab {
     #[default]
     Boost,
     Visuals,
-    Shaders,
-    HudQol,
-    ChatVoice,
-    Maps,
-    Controls,
-    Extras,
 }
 
 impl VoltTab {
-    pub const ALL: [Self; 8] = [
-        Self::Boost,
-        Self::Visuals,
-        Self::Shaders,
-        Self::HudQol,
-        Self::ChatVoice,
-        Self::Maps,
-        Self::Controls,
-        Self::Extras,
-    ];
+    pub const ALL: [Self; 2] = [Self::Boost, Self::Visuals];
 
     pub const fn name(self) -> &'static str {
         match self {
             Self::Boost => "Boost",
             Self::Visuals => "Visuals",
-            Self::Shaders => "Shaders",
-            Self::HudQol => "HUD & QoL",
-            Self::ChatVoice => "Chat",
-            Self::Maps => "Maps",
-            Self::Controls => "Controls",
-            Self::Extras => "Extras",
         }
     }
 
     pub const fn about(self) -> &'static str {
         match self {
-            Self::Boost => "Resolution Scaler (25%..=200%), Volt Boost FPS profiles (LOD kept OFF) & Vulkan culling.",
-            Self::Visuals => "Volt Shaders gateway, Connected Glass, Better Grass, 3D Items, Fullbright & Dynamic Lights.",
-            Self::Shaders => "Native WGSL Volt Shaders (Potato..Custom, Moving Vegetation, BSL & Complementary lighting).",
-            Self::HudQol => "PvP HUDs, Zoomify, Freelook, Viewmodel customization, Sound Physics & Mod Menu.",
-            Self::ChatVoice => "Chat Heads, timestamps, quick-chat bar & spam compaction.",
-            Self::Maps => "Xaero's Minimap, Xaero's World Map & 3D world waypoints.",
-            Self::Controls => "Controls Studio presets (Pojav, Zalith, FCL, PvP Claw), touch layout & gamepads.",
-            Self::Extras => "Mod Menu (51 native Rust mods), Shader Packs, Video Settings, inventory & system tools.",
+            Self::Boost => {
+                "Resolution Scaler (25%..=200%), Volt Boost FPS profiles (LOD kept OFF) & Vulkan culling."
+            }
+            Self::Visuals => {
+                "Volt Shaders gateway, Connected Glass, Better Grass, 3D Items, Fullbright & Dynamic Lights."
+            }
         }
     }
 }
@@ -173,7 +150,7 @@ fn e_mod(id: VoltModId, cost: Cost) -> VoltEntry {
     }
 }
 
-fn tab_groups(s: &Settings) -> Vec<(VoltTab, Vec<(&'static str, Vec<VoltEntry>)>)> {
+fn tab_groups(_s: &Settings) -> Vec<(VoltTab, Vec<(&'static str, Vec<VoltEntry>)>)> {
     use Cost::*;
 
     // 1. BOOST
@@ -193,10 +170,7 @@ fn tab_groups(s: &Settings) -> Vec<(VoltTab, Vec<(&'static str, Vec<VoltEntry>)>
         ),
         (
             "Vulkan FPS Engine+",
-            BOOST_PLUS_ITEMS
-                .iter()
-                .map(|&a| e_volt(a, Saves))
-                .collect(),
+            BOOST_PLUS_ITEMS.iter().map(|&a| e_volt(a, Saves)).collect(),
         ),
         (
             "Performance Mods (Live Sync)",
@@ -259,7 +233,6 @@ fn tab_groups(s: &Settings) -> Vec<(VoltTab, Vec<(&'static str, Vec<VoltEntry>)>
             "Visual Mods & Lighting",
             vec![
                 e_mod(VoltModId::Fullbright, None),
-                e_mod(VoltModId::LambDynamicLights, Low),
                 e_mod(VoltModId::LowFire, None),
                 e_mod(VoltModId::NoFog, Saves),
                 e_mod(VoltModId::BetterClouds, Low),
@@ -271,288 +244,9 @@ fn tab_groups(s: &Settings) -> Vec<(VoltTab, Vec<(&'static str, Vec<VoltEntry>)>
         ),
     ];
 
-    // 3. SHADERS (Standing rule: when Enable Shaders is OFF, hide ALL child customization controls!)
-    let shaders_groups = if !s.extras.volt_shaders.enabled {
-        vec![(
-            "Volt Native WGSL Shaders",
-            vec![e_ext(ExtraItem::VoltShaderEnable, None)],
-        )]
-    } else {
-        vec![
-            (
-                "Master & Profiles",
-                vec![
-                    e_ext(ExtraItem::VoltShaderEnable, Medium),
-                    e_ext(ExtraItem::VoltShaderProfile, Medium),
-                    e_volt(VoltAct::ShaderStyle, Low),
-                    e_volt(VoltAct::ShaderEyeComfort, None),
-                    e_ext(ExtraItem::VoltShaderReset, None),
-                ],
-            ),
-            (
-                "Moving Vegetation & Wind",
-                vec![
-                    e_ext(ExtraItem::VoltShaderWavePlants, Low),
-                    e_ext(ExtraItem::VoltShaderWaveLeaves, Low),
-                    e_ext(ExtraItem::VoltShaderWaveWater, Low),
-                    e_ext(ExtraItem::VoltShaderStormWind, None),
-                    e_opt(
-                        Opt::VoltShaderWindSpeed,
-                        None,
-                        "Controls waving speed of grass, crops, vines and tree leaves.",
-                    ),
-                    e_opt(
-                        Opt::VoltShaderWindStrength,
-                        None,
-                        "Controls sway amplitude of foliage in calm and stormy weather.",
-                    ),
-                ],
-            ),
-            (
-                "BSL & Complementary Lighting & PBR",
-                vec![
-                    e_ext(ExtraItem::VoltShaderSunShading, Low),
-                    e_ext(ExtraItem::VoltShaderFoliageGlow, Low),
-                    e_opt(
-                        Opt::VoltShaderShadowRichness,
-                        Low,
-                        "Controls ambient shadow depth on unlit block faces.",
-                    ),
-                    e_volt(VoltAct::ShaderAutoPbr, Low),
-                    e_volt(VoltAct::ShaderGlowingOres, Low),
-                    e_volt(VoltAct::ShaderOreGlow, None),
-                    e_volt(VoltAct::ShaderCloudShadows, Low),
-                    e_ext(ExtraItem::VoltShaderRainWetness, Low),
-                    e_ext(ExtraItem::VoltShaderTorchStyle, None),
-                    e_opt(
-                        Opt::VoltShaderTorchIntensity,
-                        None,
-                        "Controls block-light warmth and falloff strength.",
-                    ),
-                    e_opt(
-                        Opt::VoltShaderEmissiveGlow,
-                        Low,
-                        "Controls self-illumination boost on lava, lanterns and glowing blocks.",
-                    ),
-                ],
-            ),
-            (
-                "Atmosphere, Clouds & Aurora",
-                vec![
-                    e_volt(VoltAct::ShaderCloudsMode, Low),
-                    e_volt(VoltAct::ShaderCloudCoverage, None),
-                    e_ext(ExtraItem::VoltShaderCustomSky, Low),
-                    e_ext(ExtraItem::VoltShaderSunHalo, Low),
-                    e_ext(ExtraItem::VoltShaderAurora, Low),
-                    e_volt(VoltAct::ShaderNightSkyPlus, Low),
-                    e_volt(VoltAct::ShaderRainbow, Low),
-                    e_ext(ExtraItem::VoltShaderDepthHaze, None),
-                    e_opt(
-                        Opt::VoltShaderSunsetGlow,
-                        None,
-                        "Golden-hour horizon warmth at sunrise and sunset.",
-                    ),
-                ],
-            ),
-            (
-                "Water & Post-Processing",
-                vec![
-                    e_ext(ExtraItem::VoltShaderWaterRipples, Low),
-                    e_volt(VoltAct::ShaderWaterFoam, Low),
-                    e_ext(ExtraItem::VoltShaderWaterGlint, Low),
-                    e_ext(ExtraItem::VoltShaderClearWater, None),
-                    e_ext(ExtraItem::VoltShaderUnderwaterRefract, Low),
-                    e_opt(
-                        Opt::VoltShaderWaterReflection,
-                        Medium,
-                        "Sky and sun reflection strength across water surfaces.",
-                    ),
-                    e_ext(ExtraItem::VoltShaderTonemap, None),
-                    e_ext(ExtraItem::VoltShaderBloom, Medium),
-                    e_ext(ExtraItem::VoltShaderSunRays, Medium),
-                    e_ext(ExtraItem::VoltShaderVignette, None),
-                    e_opt(Opt::VoltShaderVibrance, None, "Smart color boost preserving skin and sky tones."),
-                    e_opt(Opt::VoltShaderSaturation, None, "Global color saturation."),
-                    e_opt(Opt::VoltShaderContrast, None, "Midtone contrast curve."),
-                    e_opt(Opt::VoltShaderExposure, None, "Overall shader brightness exposure."),
-                    e_opt(Opt::VoltShaderWarmth, None, "Color temperature balance."),
-                ],
-            ),
-        ]
-    };
-
-    // 4. HUD & QoL
-    let mut hud_groups = vec![
-        (
-            "Built-in Mod Menu & PvP HUDs",
-            vec![
-                VoltEntry {
-                    kind: VoltRowKind::OpenModMenu,
-                    cost: None,
-                    desc: "Open the full Split-Pane Mod Menu to browse, search and toggle all 51 native Rust mods.",
-                },
-                e_mod(VoltModId::InventoryHudPlus, Low),
-                e_mod(VoltModId::ArmorHud, None),
-                e_mod(VoltModId::StatusEffectTimer, None),
-                e_mod(VoltModId::KeystrokesHud, None),
-                e_mod(VoltModId::CpsDisplay, None),
-                e_mod(VoltModId::PingDisplay, None),
-                e_mod(VoltModId::FpsDisplay, None),
-                e_mod(VoltModId::CoordinatesHud, None),
-                e_mod(VoltModId::DurabilityDisplay, None),
-                e_mod(VoltModId::CustomCrosshair, None),
-                e_mod(VoltModId::DynamicCrosshair, None),
-                e_mod(VoltModId::BetterF3, None),
-            ],
-        ),
-    ];
-    for &(sec_name, acts) in QOL_SECTIONS {
-        hud_groups.push((sec_name, acts.iter().map(|&a| e_volt(a, Low)).collect()));
-    }
-    for &(sec_name, acts) in MODS_SECTIONS {
-        hud_groups.push((sec_name, acts.iter().map(|&a| e_volt(a, None)).collect()));
-    }
-
-    // 5. CHAT & VOICE
-    let mut chat_groups = vec![(
-        "Chat Mods",
-        vec![e_mod(VoltModId::ChatHeads, None), e_mod(VoltModId::BetterPingDisplay, None)],
-    )];
-    for &(sec_name, acts) in CHAT_SECTIONS {
-        chat_groups.push((sec_name, acts.iter().map(|&a| e_volt(a, Low)).collect()));
-    }
-
-    // 6. MAPS & WAYPOINTS
-    let mut map_rows = vec![
-        e_mod(VoltModId::XaerosMinimap, Low),
-        e_mod(VoltModId::XaerosWorldMap, Low),
-        VoltEntry {
-            kind: VoltRowKind::OpenWorldMap,
-            cost: None,
-            desc: "Open Xaero's World Map fullscreen explored-chunk viewer.",
-        },
-        VoltEntry {
-            kind: VoltRowKind::OpenWaypointsManager,
-            cost: None,
-            desc: "Manage saved per-world waypoints, colors, death markers and quick teleport.",
-        },
-    ];
-    for r in extras::minimap_rows() {
-        if let Ok(item) = r {
-            map_rows.push(e_ext(item, Low));
-        }
-    }
-    let mut wp_rows = Vec::new();
-    for r in extras::waypoint_rows() {
-        if let Ok(item) = r {
-            wp_rows.push(e_ext(item, Low));
-        }
-    }
-    let maps_groups = vec![
-        ("Xaero's Minimap & World Map", map_rows),
-        ("3D World Waypoints", wp_rows),
-    ];
-
-    // 7. CONTROLS (Touch Presets + Gamepad)
-    let mut touch_vec = vec![
-        e_opt(
-            Opt::TouchPreset,
-            None,
-            "One-tap mobile HUD layout presets: Pojav, Zalith, FCL, PvP Claw & Volt Default.",
-        ),
-        e_opt(Opt::TouchMode, None, "Touch aiming & interaction scheme."),
-        e_opt(Opt::TouchSensitivity, None, "Touch camera look sensitivity for both axes together."),
-        e_opt(
-            Opt::TouchSensitivityHorizontal,
-            None,
-            "Left/right camera sensitivity on its own. Raise it to turn faster sideways without changing vertical aim.",
-        ),
-        e_opt(
-            Opt::TouchSensitivityVertical,
-            None,
-            "Up/down camera sensitivity on its own. Raise it to look up and down faster without changing horizontal aim.",
-        ),
-        e_opt(Opt::TouchButtonScale, None, "Scale of on-screen touch action buttons."),
-        e_opt(Opt::TouchCircleSize, None, "Size of the touch interaction circle."),
-        e_opt(Opt::TouchAnalog, None, "Smooth 360-degree analog joystick movement."),
-        e_opt(Opt::TouchOffhand, None, "Show quick offhand swap button on touch HUD."),
-        e_opt(Opt::TouchShield, None, "Show dedicated Shield guard button on touch HUD."),
-        e_opt(Opt::TouchSprintButton, None, "Show dedicated Sprint button on touch HUD."),
-        e_opt(Opt::TouchSprintToggle, None, "Latch Sprint on tap instead of holding."),
-        e_opt(Opt::AndroidGyroscope, None, "Precision gyroscope motion aiming on Android."),
-        e_opt(Opt::AndroidGyroSensitivity, None, "Gyroscope aiming speed."),
-    ];
-    if cfg!(target_os = "android") {
-        touch_vec.push(VoltEntry {
-            kind: VoltRowKind::OpenTouchEditor,
-            cost: None,
-            desc: "Drag, resize and customize every on-screen touch button directly.",
-        });
-    }
-    let controls_groups = vec![
-        ("Touch Controls & Presets", touch_vec),
-        (
-            "Controller & Gamepad",
-            vec![
-                VoltEntry {
-                    kind: VoltRowKind::OpenPadBinds,
-                    cost: None,
-                    desc: "Configure controller button bindings.",
-                },
-                e_opt(Opt::PadEnabled, None, "Enable gamepad / controller input."),
-                e_opt(Opt::PadLookSensitivity, None, "Controller right-stick look speed."),
-                e_opt(Opt::PadVibration, None, "Controller haptic rumble feedback."),
-                e_opt(Opt::PadMoveDeadzone, None, "Left stick inner deadzone."),
-                e_opt(Opt::PadLookDeadzone, None, "Right stick inner deadzone."),
-            ],
-        ),
-    ];
-
-    // 8. EXTRAS
-    let mut ext_rows = vec![
-        VoltEntry {
-            kind: VoltRowKind::OpenModMenu,
-            cost: None,
-            desc: "Open the in-game Mod Menu (51 native Rust mods with live toggles).",
-        },
-        e_mod(VoltModId::MouseTweaks, None),
-        e_mod(VoltModId::ItemScroller, None),
-        e_mod(VoltModId::Controlling, None),
-        e_mod(VoltModId::BetterStats, None),
-        e_mod(VoltModId::ScreenshotToClipboard, None),
-        e_mod(VoltModId::BetterMountHud, None),
-        e_mod(VoltModId::NotEnoughAnimations, None),
-        e_mod(VoltModId::LanguageReload, Saves),
-        e_mod(VoltModId::FastQuit, Saves),
-    ];
-    for r in extras::rows() {
-        if let Ok(item) = r {
-            ext_rows.push(e_ext(item, None));
-        }
-    }
-    // The Android launcher ships without any Discord integration.
-    if !cfg!(target_os = "android") {
-        ext_rows.push(e_ext(ExtraItem::DiscordPresence, None));
-    }
-    ext_rows.push(e_ext(ExtraItem::NoAi, None));
-    if !s.extras.no_ai {
-        ext_rows.push(VoltEntry {
-            kind: VoltRowKind::OpenAgent,
-            cost: None,
-            desc: "Configure AI Agent socket & connection status.",
-        });
-    }
-    let extras_groups = vec![("Mods, Inventory & System Extras", ext_rows)];
-
     vec![
         (VoltTab::Boost, boost_groups),
         (VoltTab::Visuals, visuals_groups),
-        (VoltTab::Shaders, shaders_groups),
-        (VoltTab::HudQol, hud_groups),
-        (VoltTab::ChatVoice, chat_groups),
-        (VoltTab::Maps, maps_groups),
-        (VoltTab::Controls, controls_groups),
-        (VoltTab::Extras, extras_groups),
     ]
 }
 
@@ -581,7 +275,11 @@ fn opt_fallback_caption(opt: Opt) -> Option<&'static str> {
     })
 }
 
-fn entry_parts(kind: VoltRowKind, s: &Settings, binding: Option<&'static str>) -> (String, Option<String>) {
+fn entry_parts(
+    kind: VoltRowKind,
+    s: &Settings,
+    binding: Option<&'static str>,
+) -> (String, Option<String>) {
     match kind {
         VoltRowKind::Opt(opt) => {
             let lbl = opt.label(s).plain();
@@ -596,9 +294,7 @@ fn entry_parts(kind: VoltRowKind, s: &Settings, binding: Option<&'static str>) -
                 }
                 None => {
                     let clean = if lbl.contains('.') {
-                        opt_fallback_caption(opt)
-                            .map(str::to_owned)
-                            .unwrap_or(lbl)
+                        opt_fallback_caption(opt).map(str::to_owned).unwrap_or(lbl)
                     } else {
                         lbl
                     };
@@ -730,6 +426,7 @@ impl VoltSettingsUi {
     }
 
     pub fn open(&mut self, tab: VoltTab) {
+        crate::graphics_ui::window_center();
         *self = Self {
             tab,
             ..Self::default()
@@ -850,7 +547,9 @@ impl VoltSettingsUi {
         // Fit all 8 tabs cleanly between the search bar and Undo/Done even at 240p GUI height
         let start_y = cols.side_y + 44.0;
         let avail = (cols.button(1)[1] - 4.0 - start_y).max(96.0);
-        let step = (avail / VoltTab::ALL.len() as f32).clamp(12.0, 17.0).floor();
+        let step = (avail / VoltTab::ALL.len() as f32)
+            .clamp(12.0, 17.0)
+            .floor();
         let th = (step - 1.0).clamp(11.0, 15.0);
         [cols.side_x, start_y + i as f32 * step, style::CONTROL_W, th]
     }
@@ -949,7 +648,7 @@ impl VoltSettingsUi {
         );
         batch.text_styled(
             atlas,
-            &Text::literal("Volt Settings"),
+            &Text::literal("FPS Setting"),
             sx,
             sy + 10.0,
             style::MUTED,
@@ -1123,7 +822,17 @@ impl VoltSettingsUi {
             if hov || dragging_this || (focused && described.is_none()) {
                 described = Some(entry);
             }
-            self.draw_row(batch, atlas, s, &cols, entry, y, hov, focused, dragging_this);
+            self.draw_row(
+                batch,
+                atlas,
+                s,
+                &cols,
+                entry,
+                y,
+                hov,
+                focused,
+                dragging_this,
+            );
         }
 
         if lines.is_empty() {
@@ -1164,7 +873,13 @@ impl VoltSettingsUi {
         // Bottom-left Undo + Done
         let done_rect = cols.button(0);
         let done_lbl = Text::literal(lang::get("gui.done"));
-        let done_hov = ui::hovered(cursor, done_rect[0], done_rect[1], done_rect[2], done_rect[3]);
+        let done_hov = ui::hovered(
+            cursor,
+            done_rect[0],
+            done_rect[1],
+            done_rect[2],
+            done_rect[3],
+        );
         crate::widgets::record(&done_lbl.plain(), done_rect, true);
         crate::widgets::target(done_rect);
         style::button(batch, atlas, done_rect, &done_lbl, (done_hov, true, true));
@@ -1172,8 +887,13 @@ impl VoltSettingsUi {
         if self.changed {
             let undo_rect = cols.button(1);
             let undo_lbl = Text::literal(lang::get("Undo"));
-            let undo_hov =
-                ui::hovered(cursor, undo_rect[0], undo_rect[1], undo_rect[2], undo_rect[3]);
+            let undo_hov = ui::hovered(
+                cursor,
+                undo_rect[0],
+                undo_rect[1],
+                undo_rect[2],
+                undo_rect[3],
+            );
             crate::widgets::record(&undo_lbl.plain(), undo_rect, true);
             crate::widgets::target(undo_rect);
             style::undo_button(batch, atlas, undo_rect, &undo_lbl, undo_hov);
@@ -1289,7 +1009,14 @@ impl VoltSettingsUi {
             Some(entry) => {
                 let (name, _) = entry_parts(entry.kind, s, None);
                 let head = style::fit(atlas, &name, w - 120.0);
-                batch.text_styled(atlas, &Text::literal(&head), left, y + 7.0, style::WHITE, true);
+                batch.text_styled(
+                    atlas,
+                    &Text::literal(&head),
+                    left,
+                    y + 7.0,
+                    style::WHITE,
+                    true,
+                );
                 let cx = left + atlas.font.width(&head) + 8.0;
                 style::fill(
                     batch,
@@ -1349,6 +1076,10 @@ impl VoltSettingsUi {
         self.keep(s);
         let (cols, lines, content) = self.layout(s, w, h);
         if drag {
+            if crate::graphics_ui::window_held() {
+                crate::graphics_ui::window_drag((x, y));
+                return Vec::new();
+            }
             if self.scroll.held() {
                 self.scroll.drag(y, cols.top, cols.bottom, content);
                 self.scroll_visual = self.scroll.amount;
@@ -1364,6 +1095,11 @@ impl VoltSettingsUi {
         }
 
         let at = |[rx, ry, rw, rh]: [f32; 4]| ui::hovered((x, y), rx, ry, rw, rh);
+
+        if at(cols.handle()) && !at(cols.search()) {
+            crate::graphics_ui::window_grab((x, y));
+            return Vec::new();
+        }
 
         if cols.scrolls()
             && self
@@ -1432,7 +1168,10 @@ impl VoltSettingsUi {
                 vec![VoltUiAction::ButtonClick, VoltUiAction::OpenWorldMap]
             }
             VoltRowKind::OpenWaypointsManager => {
-                vec![VoltUiAction::ButtonClick, VoltUiAction::OpenWaypointsManager]
+                vec![
+                    VoltUiAction::ButtonClick,
+                    VoltUiAction::OpenWaypointsManager,
+                ]
             }
             VoltRowKind::OpenPadBinds => {
                 vec![VoltUiAction::ButtonClick, VoltUiAction::OpenPadBinds]
@@ -1484,6 +1223,7 @@ impl VoltSettingsUi {
     }
 
     pub fn release(&mut self) -> bool {
+        crate::graphics_ui::window_drop();
         self.scroll.release();
         self.dragging.take().is_some()
     }
@@ -1545,23 +1285,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_eight_tabs_build_rows_and_shaders_gate_children_when_off() {
-        let mut s = Settings::default();
+    fn only_boost_and_visuals_tabs_remain_and_build_rows() {
+        let s = Settings::default();
         let mut ui = VoltSettingsUi::default();
-        assert_eq!(VoltTab::ALL.len(), 8);
+        assert_eq!(VoltTab::ALL, [VoltTab::Boost, VoltTab::Visuals]);
         for tab in VoltTab::ALL {
             ui.tab = tab;
             let (_, rows, content) = ui.layout(&s, 854.0, 480.0);
             assert!(!rows.is_empty(), "{tab:?} must expose rows");
             assert!(content > 0.0);
         }
-        // Enable Shaders defaults to OFF and hides child shader controls until turned ON.
-        assert!(!s.extras.volt_shaders.enabled);
-        ui.tab = VoltTab::Shaders;
-        let (_, off_rows, _) = ui.layout(&s, 854.0, 480.0);
-        s.extras.volt_shaders.enabled = true;
-        let (_, on_rows, _) = ui.layout(&s, 854.0, 480.0);
-        assert!(on_rows.len() > off_rows.len() + 10);
     }
 
     #[test]

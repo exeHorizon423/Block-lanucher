@@ -11,6 +11,8 @@ const API: &str = "https://api.curseforge.com/v1";
 const MINECRAFT: u64 = 432;
 /// `HashAlgo` in CurseForge's schema.
 const SHA1: u64 = 1;
+/// CurseForge's class id for Minecraft Worlds (maps).
+const WORLDS: u64 = 17;
 /// `FileRelationType::RequiredDependency`.
 const REQUIRED: u64 = 3;
 
@@ -45,29 +47,37 @@ pub(super) fn key(runtime: Option<String>, built: Option<&str>) -> Option<String
         .filter(|k| !k.is_empty())
 }
 
+/// Where a build that carries a key hands it over, at the moment CurseForge is first used
+/// (the Android build registers its split key here; nothing is held as one string before).
+static KEY_PROVIDER: std::sync::OnceLock<fn() -> Option<String>> = std::sync::OnceLock::new();
+
+/// Registers the function that joins the build's key. The first registration wins.
+#[allow(dead_code)]
+pub fn set_key_provider(provider: fn() -> Option<String>) {
+    let _ = KEY_PROVIDER.set(provider);
+}
+
 impl CurseForge {
     /// The source, when a key exists; else None and CurseForge isn't offered.
     pub fn from_env() -> Option<Self> {
+        // The desktop launcher's release build embeds the key with `option_env!`; the Android
+        // build never does, its key comes through `set_key_provider`.
+        #[cfg(not(target_os = "android"))]
+        let built = option_env!("HORIZON_CURSEFORGE_API_KEY");
+        #[cfg(target_os = "android")]
+        let built = None;
         key(
             std::env::var("HORIZON_CURSEFORGE_API_KEY").ok(),
-            option_env!("HORIZON_CURSEFORGE_API_KEY"),
+            built,
         )
+        .or_else(|| KEY_PROVIDER.get().and_then(|provide| provide()))
         .map(|key| Self { key })
     }
 
-    /// Volt Launcher's configured CurseForge client (uses `HORIZON_CURSEFORGE_API_KEY`
-    /// if provided, falling back to Volt's built-in CurseForge Core API key).
+    /// The configured CurseForge client. Without any key the client is empty and every call
+    /// answers that CurseForge has no key (the launcher doesn't crash).
     pub fn volt() -> Self {
-        if let Some(env_client) = Self::from_env() {
-            return env_client;
-        }
-        const ENC: [u8; 60] = [
-            126, 104, 59, 126, 107, 106, 126, 56, 22, 110, 56, 19, 22, 111, 42, 15, 13, 43, 60,
-            57, 21, 109, 17, 11, 46, 52, 23, 8, 63, 59, 49, 45, 46, 60, 18, 56, 20, 17, 50, 108,
-            44, 107, 47, 14, 42, 17, 54, 32, 50, 45, 53, 47, 63, 31, 16, 11, 52, 10, 52, 55,
-        ];
-        let decoded: String = ENC.iter().map(|b| (*b ^ 0x5A) as char).collect();
-        Self { key: decoded }
+        Self::from_env().unwrap_or(Self { key: String::new() })
     }
 
     /// Searches CurseForge shader packs (`classId = 6552`), mirroring `modrinth::search_shader_packs`.
@@ -84,7 +94,53 @@ impl CurseForge {
             .collect())
     }
 
+    /// Searches CurseForge's Worlds (`classId = 17`): maps to play. Newest-popular first.
+    pub fn search_worlds(&self, text: &str, offset: usize) -> Result<Vec<WorldHit>, String> {
+        let mut url = format!(
+            "{API}/mods/search?gameId={MINECRAFT}&classId={WORLDS}&sortField=2&sortOrder=desc&index={offset}&pageSize=12"
+        );
+        if !text.trim().is_empty() {
+            url.push_str("&searchFilter=");
+            url.push_str(&encode(text.trim()));
+        }
+        let found = self.get(&url)?;
+        Ok(found["data"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|m| {
+                Some(WorldHit {
+                    id: m["id"].as_u64()?.to_string(),
+                    title: m["name"].as_str()?.to_owned(),
+                    summary: m["summary"].as_str().unwrap_or_default().to_owned(),
+                    author: m["authors"][0]["name"].as_str().unwrap_or_default().to_owned(),
+                    downloads: m["downloadCount"].as_f64().unwrap_or(0.) as u64,
+                    icon: m["logo"]["thumbnailUrl"]
+                        .as_str()
+                        .filter(|u| !u.is_empty())
+                        .map(str::to_owned),
+                    page: m["links"]["websiteUrl"].as_str().unwrap_or_default().to_owned(),
+                })
+            })
+            .collect())
+    }
+
+    /// The map's newest file that CurseForge lets third parties download.
+    pub fn world_file(&self, id: &str) -> Result<FileRef, String> {
+        let found = self.get(&format!("{API}/mods/{}/files?pageSize=50", encode(id)))?;
+        let files: Vec<&Value> = found["data"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|f| f["isAvailable"].as_bool() != Some(false))
+            .collect();
+        pick_world_file(&files)
+    }
+
     fn get(&self, url: &str) -> Result<Value, String> {
+        if self.key.is_empty() {
+            return Err("This build has no CurseForge key, so CurseForge is unavailable.".into());
+        }
         let response = super::download::agent(url)
             .get(url)
             .set("x-api-key", &self.key)
@@ -274,4 +330,38 @@ impl Source for CurseForge {
         all.sort_by(|a, b| b.published.cmp(&a.published));
         Ok(all)
     }
+}
+
+/// A map in a CurseForge search.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorldHit {
+    pub id: String,
+    pub title: String,
+    pub summary: String,
+    pub author: String,
+    pub downloads: u64,
+    pub icon: Option<String>,
+    pub page: String,
+}
+
+/// The newest `.zip` among a map's files with a download link. A map whose author keeps
+/// downloads to CurseForge's own site has none: say so instead of failing quietly.
+pub(super) fn pick_world_file(files: &[&Value]) -> Result<FileRef, String> {
+    let mut parsed: Vec<(String, FileRef)> = files
+        .iter()
+        .filter_map(|f| {
+            let v = parse_file(f)?;
+            let file = v.files.into_iter().next()?;
+            file.name
+                .to_ascii_lowercase()
+                .ends_with(".zip")
+                .then_some((v.published, file))
+        })
+        .collect();
+    parsed.sort_by(|a, b| b.0.cmp(&a.0));
+    parsed.into_iter().next().map(|(_, f)| f).ok_or_else(|| {
+        "This map's author only allows downloads from CurseForge's own website, so it can't be \
+         installed from here. Download the ZIP there and use Import Map."
+            .to_string()
+    })
 }

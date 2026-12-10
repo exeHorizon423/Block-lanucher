@@ -3,7 +3,7 @@
 //! next to `options.txt` so that file stays exactly vanilla's, and the logic
 //! behind them. Every gameplay extra is off by default.
 use crate::volt_features::{
-    AutoDrsMode, AudioVoiceCap, BlockEntityCap, ChunkUploadCap, DynamicIdleFps, EntityCap,
+    AudioVoiceCap, AutoDrsMode, BlockEntityCap, ChunkUploadCap, DynamicIdleFps, EntityCap,
     FastShadowMode, FrameDistance, GlintTrimMode, ItemRenderCap, MenuBgMode, MinimapEntities,
     MinimapFrame, MinimapTerrainMode, ParticleBudget, PerfHudMode, TickRange, VoltBoostPreset,
     WaypointColor,
@@ -17,12 +17,8 @@ pub const WAYPOINT_KEY: &str = "volt.waypoint_add";
 pub const MINIMAP_ZOOM_KEY: &str = "volt.minimap_zoom";
 
 /// The minimap's sizes in GUI pixels, and its zooms in blocks per pixel.
-pub const MINIMAP_SIZES: [(u8, &str); 4] = [
-    (64, "Small"),
-    (96, "Medium"),
-    (128, "Large"),
-    (160, "XL"),
-];
+pub const MINIMAP_SIZES: [(u8, &str); 4] =
+    [(64, "Small"), (96, "Medium"), (128, "Large"), (160, "XL")];
 pub const MINIMAP_ZOOMS: [f32; 4] = [0.5, 1.0, 2.0, 4.0];
 pub const MINIMAP_OPACITIES: [u8; 4] = [50, 75, 90, 100];
 pub const WAYPOINT_SCALES: [u8; 3] = [75, 100, 125];
@@ -506,9 +502,7 @@ impl Extras {
                         e.perf_hud = v;
                     }
                 }
-                "voltPerfHudCorner" => {
-                    e.perf_hud_corner = Corner::parse(value, e.perf_hud_corner)
-                }
+                "voltPerfHudCorner" => e.perf_hud_corner = Corner::parse(value, e.perf_hud_corner),
                 "voltCullLeaves" => e.cull_leaves = flag(e.cull_leaves),
                 "voltFrustumMesh" => e.frustum_priority_mesh = flag(e.frustum_priority_mesh),
                 "voltCaveSkyCull" => e.cave_sky_cull = flag(e.cave_sky_cull),
@@ -571,9 +565,7 @@ impl Extras {
                         e.fast_shadows = v;
                     }
                 }
-                "voltDistantMobThrottle" => {
-                    e.distant_mob_throttle = flag(e.distant_mob_throttle)
-                }
+                "voltDistantMobThrottle" => e.distant_mob_throttle = flag(e.distant_mob_throttle),
                 "voltBlockTickRange" => {
                     if let Some(v) = TickRange::parse(value) {
                         e.block_tick_range = v;
@@ -671,8 +663,7 @@ impl Extras {
                     e.volt_shaders.foliage_subsurface = flag(e.volt_shaders.foliage_subsurface)
                 }
                 "voltShaderTorchStyle" => {
-                    if let Some(v) =
-                        horizon_shader_api::volt_shaders::TorchLightStyle::parse(value)
+                    if let Some(v) = horizon_shader_api::volt_shaders::TorchLightStyle::parse(value)
                     {
                         e.volt_shaders.torch_style = v;
                     }
@@ -716,17 +707,14 @@ impl Extras {
                         e.volt_shaders.sunset_glow = v.clamp(0, 200);
                     }
                 }
-                "voltShaderSunHalo" => {
-                    e.volt_shaders.sun_halo = flag(e.volt_shaders.sun_halo)
-                }
+                "voltShaderSunHalo" => e.volt_shaders.sun_halo = flag(e.volt_shaders.sun_halo),
                 "voltShaderAurora" => {
                     if let Some(v) = horizon_shader_api::volt_shaders::AuroraMode::parse(value) {
                         e.volt_shaders.aurora = v;
                     }
                 }
                 "voltShaderDepthHaze" => {
-                    if let Some(v) = horizon_shader_api::volt_shaders::DepthHazeMode::parse(value)
-                    {
+                    if let Some(v) = horizon_shader_api::volt_shaders::DepthHazeMode::parse(value) {
                         e.volt_shaders.depth_haze = v;
                     }
                 }
@@ -855,9 +843,7 @@ impl Extras {
                 "voltQolFreelook" => {
                     e.volt_qol.freelook_enabled = flag(e.volt_qol.freelook_enabled)
                 }
-                "voltQolInspector" => {
-                    e.volt_qol.world_inspector = flag(e.volt_qol.world_inspector)
-                }
+                "voltQolInspector" => e.volt_qol.world_inspector = flag(e.volt_qol.world_inspector),
                 "voltQolBlueprint" => {
                     e.volt_qol.blueprint_enabled = flag(e.volt_qol.blueprint_enabled)
                 }
@@ -883,30 +869,6 @@ impl Extras {
                     }
                 }
                 "voltQolLetterbox" => e.volt_qol.cam_letterbox = flag(e.volt_qol.cam_letterbox),
-                "voltQolReplay" => e.volt_qol.replay_buffer = flag(e.volt_qol.replay_buffer),
-                "voltQolReplayButton" => {
-                    e.volt_qol.replay_button = flag(e.volt_qol.replay_button)
-                }
-                "voltQolReplayBtnX" => {
-                    if let Ok(v) = value.parse::<u16>() {
-                        e.volt_qol.replay_btn_x_pct = v.clamp(0, 100);
-                    }
-                }
-                "voltQolReplayBtnY" => {
-                    if let Ok(v) = value.parse::<u16>() {
-                        e.volt_qol.replay_btn_y_pct = v.clamp(0, 100);
-                    }
-                }
-                "voltQolReplayBtnSize" => {
-                    if let Ok(v) = value.parse::<u16>() {
-                        e.volt_qol.replay_btn_size = v.clamp(22, 72);
-                    }
-                }
-                "voltQolReplayBtnOpacity" => {
-                    if let Ok(v) = value.parse::<u16>() {
-                        e.volt_qol.replay_btn_opacity_pct = v.clamp(25, 100);
-                    }
-                }
                 "voltQolCaveReverb" => {
                     e.volt_qol.sound_cave_reverb = flag(e.volt_qol.sound_cave_reverb)
                 }
@@ -1203,10 +1165,19 @@ impl Extras {
         push("voltMergeDropped", bool_text(self.merge_dropped));
         push("voltFrameDropped", bool_text(self.frame_dropped));
         push("voltFrameDroppedDist", self.frame_dropped_distance.as_str());
-        push("voltFrameBlockEntities", bool_text(self.frame_block_entities));
-        push("voltFrameBlockEntitiesDist", self.frame_block_entities_distance.as_str());
+        push(
+            "voltFrameBlockEntities",
+            bool_text(self.frame_block_entities),
+        );
+        push(
+            "voltFrameBlockEntitiesDist",
+            self.frame_block_entities_distance.as_str(),
+        );
         push("voltFrameParticles", bool_text(self.frame_particles));
-        push("voltFrameParticlesDist", self.frame_particles_distance.as_str());
+        push(
+            "voltFrameParticlesDist",
+            self.frame_particles_distance.as_str(),
+        );
         push("voltCullSignText", bool_text(self.cull_sign_text));
         push("voltFastShadows", self.fast_shadows.as_str());
         push(
@@ -1317,10 +1288,7 @@ impl Extras {
             "voltShaderSunsetGlow",
             &self.volt_shaders.sunset_glow.to_string(),
         );
-        push(
-            "voltShaderSunHalo",
-            bool_text(self.volt_shaders.sun_halo),
-        );
+        push("voltShaderSunHalo", bool_text(self.volt_shaders.sun_halo));
         push("voltShaderAurora", self.volt_shaders.aurora.as_str());
         push("voltShaderDepthHaze", self.volt_shaders.depth_haze.as_str());
         push("voltShaderTonemap", self.volt_shaders.tonemap.as_str());
@@ -1418,10 +1386,7 @@ impl Extras {
         push("voltQolZoomFov", &self.volt_qol.zoom_fov_pct.to_string());
         push("voltQolZoomSmooth", bool_text(self.volt_qol.zoom_smooth));
         push("voltQolFreelook", bool_text(self.volt_qol.freelook_enabled));
-        push(
-            "voltQolInspector",
-            bool_text(self.volt_qol.world_inspector),
-        );
+        push("voltQolInspector", bool_text(self.volt_qol.world_inspector));
         push(
             "voltQolBlueprint",
             bool_text(self.volt_qol.blueprint_enabled),
@@ -1444,27 +1409,6 @@ impl Extras {
         );
         push("voltQolCamRoll", &self.volt_qol.cam_roll_deg.to_string());
         push("voltQolLetterbox", bool_text(self.volt_qol.cam_letterbox));
-        push("voltQolReplay", bool_text(self.volt_qol.replay_buffer));
-        push(
-            "voltQolReplayButton",
-            bool_text(self.volt_qol.replay_button),
-        );
-        push(
-            "voltQolReplayBtnX",
-            &self.volt_qol.replay_btn_x_pct.to_string(),
-        );
-        push(
-            "voltQolReplayBtnY",
-            &self.volt_qol.replay_btn_y_pct.to_string(),
-        );
-        push(
-            "voltQolReplayBtnSize",
-            &self.volt_qol.replay_btn_size.to_string(),
-        );
-        push(
-            "voltQolReplayBtnOpacity",
-            &self.volt_qol.replay_btn_opacity_pct.to_string(),
-        );
         push(
             "voltQolCaveReverb",
             bool_text(self.volt_qol.sound_cave_reverb),
@@ -1538,7 +1482,10 @@ impl Extras {
         push("voltModCpsHud", bool_text(self.volt_mods.cps_hud));
         push("voltModReachHud", bool_text(self.volt_mods.reach_hud));
         push("voltModFpsPill", bool_text(self.volt_mods.fps_ping_pill));
-        push("voltModKeystrokes", bool_text(self.volt_mods.keystrokes_hud));
+        push(
+            "voltModKeystrokes",
+            bool_text(self.volt_mods.keystrokes_hud),
+        );
         push("voltModCrosshair", self.volt_mods.custom_crosshair.as_str());
         push(
             "voltModLowShieldFire",
@@ -1572,18 +1519,12 @@ impl Extras {
             "voltModDamageDir",
             bool_text(self.volt_mods.damage_direction_hud),
         );
-        push(
-            "voltModChatCalc",
-            bool_text(self.volt_mods.chat_calculator),
-        );
+        push("voltModChatCalc", bool_text(self.volt_mods.chat_calculator));
         push(
             "voltModEnchantGuide",
             bool_text(self.volt_mods.enchant_guide),
         );
-        push(
-            "voltModSlimeTech",
-            bool_text(self.volt_mods.slime_tech_hud),
-        );
+        push("voltModSlimeTech", bool_text(self.volt_mods.slime_tech_hud));
         push(
             "voltModDeathTracker",
             bool_text(self.volt_mods.death_tracker),
@@ -1895,14 +1836,14 @@ impl Extras {
         let cores = std::thread::available_parallelism()
             .map(|n| n.get())
             .unwrap_or(4);
-        let chosen = if cfg!(target_pointer_width = "32") || total_ram_mib.is_some_and(|m| m <= 4200)
-        {
-            VoltBoostPreset::LowRam
-        } else if total_ram_mib.is_some_and(|m| m <= 6400) || cores <= 6 {
-            VoltBoostPreset::UltraFps
-        } else {
-            VoltBoostPreset::Balanced
-        };
+        let chosen =
+            if cfg!(target_pointer_width = "32") || total_ram_mib.is_some_and(|m| m <= 4200) {
+                VoltBoostPreset::LowRam
+            } else if total_ram_mib.is_some_and(|m| m <= 6400) || cores <= 6 {
+                VoltBoostPreset::UltraFps
+            } else {
+                VoltBoostPreset::Balanced
+            };
         self.apply_volt_preset(chosen);
         if self.perf_hud == PerfHudMode::Off {
             self.perf_hud = PerfHudMode::Compact;
@@ -2633,9 +2574,7 @@ impl Item {
             Item::WaypointBeams => {
                 "Draws vertical translucent beacon light columns at nearby active waypoints."
             }
-            Item::WaypointLabels => {
-                "Shows floating diamond icons and nameplates in 3D space."
-            }
+            Item::WaypointLabels => "Shows floating diamond icons and nameplates in 3D space.",
             Item::WaypointDistance => {
                 "Displays live distance in metres next to each waypoint label."
             }
@@ -2648,9 +2587,7 @@ impl Item {
             Item::WaypointOnMinimap => {
                 "Pins active waypoints onto the Volt Minimap and clamps distant markers onto the map border."
             }
-            Item::WaypointScale => {
-                "Adjusts HUD marker and nameplate size (75%, 100% or 125%)."
-            }
+            Item::WaypointScale => "Adjusts HUD marker and nameplate size (75%, 100% or 125%).",
             Item::WaypointMaxDistance => {
                 "Hides in-world waypoint markers beyond the chosen distance (Unlimited, 256m, 512m, 1024m or 2048m)."
             }
@@ -2667,8 +2604,12 @@ impl Item {
             Item::MinimapCorner => {
                 "Screen corner where the minimap and its info pills dock, automatically avoiding status effects."
             }
-            Item::MinimapSize => "Minimap side length in GUI pixels (Small 64, Medium 96, Large 128, XL 160).",
-            Item::MinimapShape => "Switches between a crisp square minimap and a circular compass minimap.",
+            Item::MinimapSize => {
+                "Minimap side length in GUI pixels (Small 64, Medium 96, Large 128, XL 160)."
+            }
+            Item::MinimapShape => {
+                "Switches between a crisp square minimap and a circular compass minimap."
+            }
             Item::MinimapZoom => {
                 "Map scale in blocks per pixel (0.5x zoomed-in detail up to 4x wide-area overview)."
             }
@@ -2678,7 +2619,9 @@ impl Item {
             Item::MinimapFrameStyle => {
                 "Chooses between Volt Crimson, Classic Dark and ultra-clean Minimal border bezels."
             }
-            Item::MinimapOpacity => "Controls minimap terrain translucency (50%, 75%, 90% or 100%).",
+            Item::MinimapOpacity => {
+                "Controls minimap terrain translucency (50%, 75%, 90% or 100%)."
+            }
             Item::MinimapTerrain => {
                 "Auto switches to a cave slice when underground; Surface always shows top sky-lit blocks; Cave always slices near head height."
             }
@@ -2688,10 +2631,18 @@ impl Item {
             Item::MinimapEntityRadar => {
                 "Plots live dots for nearby Players (cyan), Hostile mobs (red), Passive mobs (green) and Dropped items (gold)."
             }
-            Item::MinimapCoords => "Shows a compact X, Y, Z coordinate readout pill beneath the minimap.",
-            Item::MinimapBiome => "Shows your cardinal heading and current biome beneath the minimap.",
-            Item::MinimapTime => "Shows the current in-game Day number and 24-hour clock beneath the minimap.",
-            Item::MinimapZoomKey => "Press in-game to cycle minimap zoom levels on the fly. Escape unbinds.",
+            Item::MinimapCoords => {
+                "Shows a compact X, Y, Z coordinate readout pill beneath the minimap."
+            }
+            Item::MinimapBiome => {
+                "Shows your cardinal heading and current biome beneath the minimap."
+            }
+            Item::MinimapTime => {
+                "Shows the current in-game Day number and 24-hour clock beneath the minimap."
+            }
+            Item::MinimapZoomKey => {
+                "Press in-game to cycle minimap zoom levels on the fly. Escape unbinds."
+            }
             // Volt Boost:
             Item::VoltPreset => {
                 "Applies a curated one-tap Volt Boost profile (OFF, Balanced, Competitive PvP, Ultra FPS, Battery Saver or Low-RAM Rescue). Performance profiles also arm the Mod Lag Shield, pausing cosmetic mods' per-frame work."
@@ -2937,7 +2888,6 @@ impl Item {
             Item::VoltBadgeOpacity => {
                 "How solid the floating V badge looks. Holding the badge changes the same value."
             }
-
         }
     }
     /// The frame-time cost the main switch of an extra shows.
@@ -3039,10 +2989,14 @@ impl Item {
         match self {
             Item::MotionBlurStrength => format!("{}/10", e.motion_blur_strength.clamp(1, 10)),
             Item::MotionBlurAlgorithm => {
-                crate::motion_blur::Algorithm::from_index(e.motion_blur_algorithm).label().into()
+                crate::motion_blur::Algorithm::from_index(e.motion_blur_algorithm)
+                    .label()
+                    .into()
             }
             Item::MotionBlurProfile => {
-                crate::motion_blur::Profile::from_index(e.motion_blur_profile).label().into()
+                crate::motion_blur::Profile::from_index(e.motion_blur_profile)
+                    .label()
+                    .into()
             }
             Item::VoltBadgeSize => format!("{} px", e.volt_badge_size),
             Item::VoltBadgeOpacity => format!("{}%", e.volt_badge_opacity),
@@ -3225,7 +3179,9 @@ impl Item {
             Item::WaypointEdgeArrows => e.waypoint_edge_arrows = !e.waypoint_edge_arrows,
             Item::WaypointOnMinimap => e.waypoint_on_minimap = !e.waypoint_on_minimap,
             Item::WaypointHudButton => e.waypoint_hud_button = !e.waypoint_hud_button,
-            Item::WaypointScale => e.waypoint_scale = step(&WAYPOINT_SCALES, e.waypoint_scale, back),
+            Item::WaypointScale => {
+                e.waypoint_scale = step(&WAYPOINT_SCALES, e.waypoint_scale, back)
+            }
             Item::WaypointMaxDistance => {
                 e.waypoint_max_distance = step(&WAYPOINT_DISTANCES, e.waypoint_max_distance, back)
             }

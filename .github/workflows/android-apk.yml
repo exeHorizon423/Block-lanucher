@@ -988,6 +988,9 @@ jobs:
         env:
           ABI: ${{ matrix.abi }}
           PROFILE: ${{ needs.plan.outputs.profile }}
+          # Read by crates/horizon-client/build.rs only: it splits and masks the key
+          # into the library; the key itself is never printed or kept as one string.
+          HORIZON_CURSEFORGE_API_KEY: ${{ secrets.HORIZON_CURSEFORGE_API_KEY }}
         run: |
           python3 - <<'PY'
           from collections import deque

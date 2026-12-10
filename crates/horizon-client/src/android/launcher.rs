@@ -84,6 +84,15 @@ pub(super) struct Launcher {
     update_download: Option<mpsc::Receiver<crate::volt_updater::DownloadUpdate>>,
     pub(super) controls_studio: controls_studio::ControlsStudio,
     pub(super) pending_play: bool,
+    /// When the launch screen started; set only for a launch that has no download to wait for.
+    pub(super) launch_anim: Option<Instant>,
+    /// The first-run "custom background?" question has not been answered yet.
+    pub(super) bg_setup_pending: bool,
+    pub(super) edition_notice_pending: bool,
+    /// Wallpaper parallax: the tilt target and the smoothed value shown, each -1..=1.
+    pub(super) parallax: [f32; 2],
+    pub(super) parallax_shown: [f32; 2],
+    pub(super) parallax_at: Instant,
     pub(super) pending_activate: Option<(f64, f64, Option<usize>)>,
     pub(super) pending_escape: bool,
     pub(super) transition_guard_until: Option<Instant>,
@@ -155,6 +164,8 @@ impl Launcher {
         horizon_client::android_runtime::configure_graphics_api(
             catalog.config.renderer.graphics_api(),
         );
+        let bg_setup_pending = !home.join(pages::BACKGROUND_SETUP_MARKER).exists();
+        let edition_notice_pending = !home.join(pages::EDITION_NOTICE_MARKER).exists();
         let update_check_rx = Some(crate::volt_updater::spawn_startup_check(home.clone()));
         crate::configure_input_mode(catalog.config.input_host);
         crate::device_runtime::configure(catalog.config.device);
@@ -216,6 +227,12 @@ impl Launcher {
             update_download: None,
             controls_studio: Default::default(),
             pending_play: false,
+            launch_anim: None,
+            bg_setup_pending,
+            edition_notice_pending,
+            parallax: [0.0; 2],
+            parallax_shown: [0.0; 2],
+            parallax_at: Instant::now(),
             pending_activate: None,
             pending_escape: false,
             transition_guard_until: None,
@@ -272,6 +289,7 @@ impl Launcher {
         self.focus = None;
         self.pending_focus = None;
         self.pending_play = false;
+        self.launch_anim = None;
         self.pending_activate = None;
         self.pending_escape = false;
         self.transition_guard_until = None;
@@ -312,6 +330,7 @@ impl Launcher {
         log::error!("{error}");
         crate::diagnostics::record_error(&error.to_string());
         self.error = Some(error.to_string());
+        self.launch_anim = None;
         let _ = std::fs::write(self.home.join("android-error.txt"), error.to_string());
     }
 
@@ -906,8 +925,15 @@ impl ApplicationHandler for Launcher {
             if horizon_client::official_install::ready(&self.home) && !crate::engine_data_ready() {
                 self.catalog.status = "Preparing bundled Minecraft 26.3 engine...".into();
                 self.needs_redraw = true;
+            } else if self
+                .launch_anim
+                .is_some_and(|start| start.elapsed().as_secs_f32() < horizon_client::volt_world::LAUNCH_MIN_SECS)
+            {
+                // Let the launch screen play out before handing over to the game.
+                self.needs_redraw = true;
             } else {
                 self.pending_play = false;
+                self.launch_anim = None;
                 if let Err(error) = self.action(events) {
                     self.fail(error);
                 }
@@ -1020,10 +1046,11 @@ impl ApplicationHandler for Launcher {
                 }
                 Ok(None) => {
                     self.manual_check_rx = None;
-                    self.catalog.status = "You're on the latest version.".into();
+                    self.catalog.status = "Update Not Found".into();
                 }
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.manual_check_rx = None;
+                    self.catalog.status = "Could not reach GitHub to check for updates.".into();
                 }
                 Err(mpsc::TryRecvError::Empty) => {}
             }

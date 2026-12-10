@@ -45,13 +45,7 @@ pub(super) struct StartupMenu {
 
 impl StartupMenu {
     pub fn new(options: &Options, pack_error: Option<&str>) -> Result<Self> {
-        let pending = if let Some(path) = &options.replay {
-            // Volt Replay: --replay outranks --server; the launcher sends
-            // only one of them.
-            Some(PendingWorldEntry::Replay {
-                path: std::path::PathBuf::from(path),
-            })
-        } else if let Some(address) = &options.server {
+        let pending = if let Some(address) = &options.server {
             Some(PendingWorldEntry::Server {
                 address: address.clone(),
                 name: options.player_name(),
@@ -518,8 +512,11 @@ impl Loading {
                 Event::OpenShaderOptions => {
                     let macros = horizon_shaders::Macros::standard();
                     let name = self.settings.horizon.shader_pack.clone();
-                    self.settings.shader_options =
-                        super::shader_packs::read_shader_options(&name, &self.settings.language, &macros);
+                    self.settings.shader_options = super::shader_packs::read_shader_options(
+                        &name,
+                        &self.settings.language,
+                        &macros,
+                    );
                 }
                 Event::ShaderOptions => {
                     if let Some(options) = self.settings.shader_options.take() {
@@ -558,21 +555,6 @@ impl Loading {
                     #[cfg(target_os = "android")]
                     self.menu.click_sound(self.settings.volumes);
                 }
-                Event::ListReplays => {
-                    self.settings.replays = Game::scan_replay_list();
-                }
-                Event::WatchReplay(i) => {
-                    if let Some(entry) = self.settings.replays.get(i) {
-                        // The game is not running yet: queue the replay like
-                        // `--replay`; the handoff plays it once loaded.
-                        self.menu.pending = Some(PendingWorldEntry::Replay {
-                            path: entry.path.clone(),
-                        });
-                        self.menu.options_open = false;
-                        self.menu.dragging = false;
-                        self.save_menu_settings();
-                    }
-                }
                 Event::CopyAgentDetails | Event::WaypointAction(_) | Event::Volume(..) => {}
             }
         }
@@ -586,7 +568,10 @@ impl Loading {
         let Some(gui) = &self.gui else {
             return false;
         };
-        let events = self.menu.options.key(&mut self.settings, &gui.atlas, key, None);
+        let events = self
+            .menu
+            .options
+            .key(&mut self.settings, &gui.atlas, key, None);
         self.menu_option_events(events);
         true
     }
@@ -909,7 +894,8 @@ impl Loading {
                         }
                         Action::More => self.menu.touch.expanded = !self.menu.touch.expanded,
                         Action::Keyboard => {
-                            if self.menu.options.selected_key.is_some() || crate::platform::active() {
+                            if self.menu.options.selected_key.is_some() || crate::platform::active()
+                            {
                                 // The IME produces text, not a physical keycode
                                 // the binding picker can store.
                                 crate::platform::hide();
@@ -1270,25 +1256,6 @@ impl Loading {
                 self.progress.fraction(),
                 self.settings.file.bool("darkMojangStudiosBackground"),
             );
-            // The Volt Hub chip shows from the very first loading frame, in
-            // the same default spot the in-world hub uses, so the V logo is
-            // on screen instantly instead of appearing only once the world
-            // renders. It becomes interactive the moment the game takes over.
-            {
-                let gw = batch.width;
-                let scale = batch.scale;
-                let mut ui = horizon_client::ui_theme::Ui::new(&gui.atlas, batch, (0.0, 0.0));
-                let kd = scale / ui.density;
-                const S: f32 = 26.0;
-                let (bx, by) = (((gw - S) / 2.0).floor(), 4.0_f32);
-                let (x, y, s) = (bx * kd, by * kd, S * kd);
-                ui.rounded(x, y, s, s, s * 0.28, 0xE618100E);
-                // Crimson outline, ABGR of #DC143C at 90% alpha.
-                ui.border(x, y, s, s, s * 0.28, 0xE53C14DC);
-                let pad = s * 0.12;
-                ui.volt_logo(x + pad, y + pad, s - pad * 2.0, s - pad * 2.0);
-                ui.finish();
-            }
         } else if let Some((win, frame)) = &mut self.menu.win {
             let now = Instant::now();
             // 20 ticks a second: the startup menu runs no tick rate.
@@ -1523,7 +1490,7 @@ mod tests {
             options: Default::default(),
         };
         title.type_text("My world");
-        loading.set_ui(gui(&root), root);
+        loading.set_ui(gui(&root), root, None);
         let action = loading.menu.title.as_ref().unwrap().create_action();
         loading.menu.queue_entry(action, "Player".into());
         assert!(

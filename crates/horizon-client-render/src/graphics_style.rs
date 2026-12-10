@@ -8,7 +8,21 @@ use crate::{
     text::Text,
     ui,
 };
-use horizon_theme::BLOCKS_DARK as B;
+use horizon_theme::{BLOCKS_DARK, Blocks};
+
+/// Vanilla Minecraft's grey: dark grey panels, grey buttons, white text and
+/// dark borders. Only the colours these settings screens draw with are set;
+/// the launcher and the website keep the theme's own palette.
+const B: Blocks = Blocks {
+    page: 0x1b1b1b,
+    ink: 0xffffff,
+    ink_soft: 0xd8d8d8,
+    muted: 0xa0a0a0,
+    outline: 0x000000,
+    accent: 0xe8e8e8,
+    face: 0x707070,
+    ..BLOCKS_DARK
+};
 
 /// What a setting costs in frame time, shown beside its description in the bottom dock.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,7 +64,7 @@ pub const fn hex(c: u32, a: u8) -> u32 {
 /// Frosted dark glass plate & bottom description dock.
 pub const GLASS: u32 = hex(B.page, 146);
 /// 1 px subtle glass edge.
-pub const EDGE: u32 = hex(B.ink, 30);
+pub const EDGE: u32 = hex(0x000000, 210);
 /// Group sub-panel inside the plate.
 pub const GROUP: u32 = hex(B.ink, 13);
 /// Hovered or active row highlight.
@@ -63,16 +77,16 @@ pub const ROW_RULE: u32 = hex(B.ink, 16);
 /// Sunk field / stepper well.
 pub const WELL: u32 = hex(B.outline, 118);
 /// Secondary button, slider track & handle.
-pub const BUTTON: u32 = hex(B.ink, 22);
-pub const BUTTON_HOVER: u32 = hex(B.ink, 44);
-pub const TRACK: u32 = hex(B.ink, 68);
+pub const BUTTON: u32 = hex(0x6c6c6c, 255);
+pub const BUTTON_HOVER: u32 = hex(0x8b8b8b, 255);
+pub const TRACK: u32 = hex(0x000000, 170);
 pub const HANDLE: u32 = hex(B.ink, 255);
 /// Primary Done button (Horizon/Volt violet).
 pub const FACE: u32 = hex(B.face, 255);
-pub const FACE_HOVER: u32 = hex(0x6a50e6, 255);
-/// Warm amber Undo button (Image 1).
-pub const UNDO_FACE: u32 = hex(0x6b4c1e, 235);
-pub const UNDO_HOVER: u32 = hex(0x886126, 250);
+pub const FACE_HOVER: u32 = hex(0x8b8b8b, 255);
+/// Undo button: plain grey like every other vanilla button.
+pub const UNDO_FACE: u32 = hex(0x5a5a5a, 255);
+pub const UNDO_HOVER: u32 = hex(0x7a7a7a, 255);
 /// Tick-box off border & shadow outline.
 const BOX_EDGE: u32 = hex(B.ink_soft, 96);
 const OUTLINE: u32 = hex(B.outline, 255);
@@ -81,7 +95,7 @@ pub const WHITE: u32 = u32::MAX;
 pub const MUTED: u32 = hex(B.muted, 255);
 pub const SOFT: u32 = hex(B.ink_soft, 255);
 pub const GREY: u32 = hex(0xaaaaaa, 255);
-pub const VEIL: u32 = hex(B.page, 88);
+pub const VEIL: u32 = hex(0x000000, 96);
 
 /// Layout constants in GUI pixels (Image 1).
 pub const TITLED: f32 = 300.0;
@@ -141,7 +155,9 @@ pub fn scrollbar_thumb(top: f32, bottom: f32, content: f32, scroll: f32) -> Opti
         return None;
     }
     let max_bar = view - 6.0;
-    let bar = ((view * view) / content).clamp(24.0_f32.min(max_bar), max_bar).floor();
+    let bar = ((view * view) / content)
+        .clamp(24.0_f32.min(max_bar), max_bar)
+        .floor();
     let max_scroll = (content - view).max(1.0);
     let ratio = (scroll / max_scroll).clamp(0.0, 1.0);
     let y = top + ((view - bar) * ratio).floor();
@@ -232,16 +248,16 @@ pub fn switch_pill(
 ) {
     let t = anim.clamp(0.0, 1.0);
     let track_col = if on {
-        hex(0x1f9d8b, 255)
+        hex(0x3f8f3f, 255)
     } else {
-        hex(0x283244, 255)
+        hex(0x3a3a3a, 255)
     };
     fill(batch, atlas, [x, y, w, h], track_col);
     ring(
         batch,
         atlas,
         [x, y, w, h],
-        if on { hex(0x4de3c8, 255) } else { BOX_EDGE },
+        if on { hex(0x6fcf6f, 255) } else { BOX_EDGE },
     );
     let knob_w = (h - 4.0).max(6.0);
     let travel = (w - 4.0 - knob_w).max(0.0);
@@ -259,7 +275,13 @@ pub fn button(
     button_styled(batch, atlas, rect, label, (hover, live, primary, false));
 }
 
-pub fn undo_button(batch: &mut HudBatch, atlas: &HudAtlas, rect: [f32; 4], label: &Text, hover: bool) {
+pub fn undo_button(
+    batch: &mut HudBatch,
+    atlas: &HudAtlas,
+    rect: [f32; 4],
+    label: &Text,
+    hover: bool,
+) {
     button_styled(batch, atlas, rect, label, (hover, true, false, true));
 }
 
