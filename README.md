@@ -1,8 +1,22 @@
+<div align="center">
+
 # BLOCK LAUNCHER
 
-An Android (ARM64) launcher and game client for **Minecraft Rust Edition 26.3**. The game engine is
-written in Rust (wgpu), not Java. The launcher is a fork of VOLT UI Bypass Edition built on the
-Horizon engine.
+**Minecraft Rust Edition 26.3 for Android (ARM64)**
+
+A launcher and game client whose engine is written in Rust (wgpu), not Java.
+
+![Platform](https://img.shields.io/badge/platform-Android%20ARM64-3ddc84)
+![Engine](https://img.shields.io/badge/engine-Rust%20%2B%20wgpu-orange)
+![Minecraft](https://img.shields.io/badge/Minecraft-26.3-62b47a)
+
+<img src="docs/images/main-menu.jpg" alt="BLOCK LAUNCHER main menu: Play, Worlds, Create Profile, Mods, Skins, Shaders, Resource Packs, Controls, Virtual Mouse, Accounts, Settings" width="760">
+
+<sub>The main menu launcher.</sub>
+
+</div>
+
+A fork of VOLT UI Bypass Edition, built on the Horizon engine.
 
 > **Not real Java.** This is a Rust re-implementation. Vanilla Java Edition is the specification,
 > but mods and maps that need Java code can't run here. Minecraft itself isn't included: the game's
@@ -59,10 +73,38 @@ key and package name), so your data stays.
 - Many maps need command blocks, data packs or mods that the engine may not fully run.
 - CurseForge needs the build's API key; without it, map search is off and the rest works.
 
-## Building
-CI builds the APK (`.github/workflows/android-apk.yml`, ARM64). The CurseForge key is supplied as the
-repository secret `HORIZON_CURSEFORGE_API_KEY` and is split into masked pieces at build time. It is
-never stored in the source.
+## Building the APK
+
+### Requirements
+- Android SDK and NDK, a JDK, Python 3, and Rust 1.95 (pinned in `rust-toolchain.toml`).
+- Gradle 8.14 (the build script finds the cached copy, or pass `--gradle PATH`).
+- The Android target: `rustup target add aarch64-linux-android`
+
+### Build with Gradle (one command)
+`tools/android_build.py` compiles the Rust library, stages the assets and then runs Gradle
+(`gradle -p packaging/android -Pabi=arm64-v8a assembleDebug`) for you:
+
+```sh
+python3 tools/android_build.py --abi arm64-v8a --public --profile release \
+  --sdk "$ANDROID_HOME" --java-home "$JAVA_HOME"
+```
+
+The signed APK is written to `.local/android/horizon-android-public.apk`. Use `--profile fast` for a
+quicker, less optimized build, and `--check` to only type-check the Android target.
+
+### Build on GitHub
+Run the **Android APK** workflow (`.github/workflows/android-apk.yml`) from the Actions tab, or:
+
+```sh
+gh workflow run android-apk.yml --ref <branch> -f abis=arm64-v8a -f profile=release -f publish_release=false
+```
+
+The APK is attached to the run as an artifact.
+
+### CurseForge key
+Map search needs a CurseForge API key. Add it as the repository secret `HORIZON_CURSEFORGE_API_KEY`.
+The build splits it into masked pieces and it is never stored in the source. Without it the APK
+still builds and everything except map search works.
 
 ## Credits
 Based on the open-source Horizon engine and the VOLT launcher. Minecraft is a trademark of Mojang
